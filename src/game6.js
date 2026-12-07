@@ -223,7 +223,7 @@ function computeAdvice() {
   if (!state.starving && foodTotal() < foodNeed() * 4 && buildingsList.every(e => e.b.type !== 'coop' && e.b.type !== 'pigsty')) out.push('🐔 식량이 빠듯합니다. <b>양계장</b>·<b>돼지 농장</b>을 지어 달걀·고기를 보태세요.');
   if (!state.research && TECHS.some(t => techState(t) === 'available' && canAfford(t.cost))) out.push('🔬 연구할 수 있는 기술이 있습니다. <kbd>T</kbd>');
   if (warEligible()) out.push('⚔️ <b>영지전</b>을 시작할 수 있습니다!');
-  if (!out.length) out.push('<span class="good">✔ 영지가 안정적으로 운영 중입니다.</span> 생산을 늘려 ${warCondText()}을 모으세요.');
+  if (!out.length) out.push(`<span class="good">✔ 영지가 안정적으로 운영 중입니다.</span> 생산을 늘려 ${warCondText()}을 모으세요.`);
   return out.slice(0, 5);
 }
 
