@@ -283,13 +283,33 @@ function recalcPopCap() {
 }
 
 // ── 영지 초기 배치 (원본) ──────────────────────────────
+// 시작 시설과 너무 멀지 않게: 기존 시설 묶음의 경계 상자에서 1~START_NEAR칸 떨어진 자리 중 무작위
+const START_NEAR = 3;
+function estateClusterBox(estateIndex) {
+  const o = getEstateOrigin(estateIndex);
+  let c0 = Infinity, r0 = Infinity, c1 = -Infinity, r1 = -Infinity;
+  for (const e of buildingsList) {
+    if (e.b.type === 'belt' || e.b.type === 'wall' || e.b.type === 'market') continue;   // 시장 위치는 기준에서 제외 (영주성이 시장 따라 멀어지지 않게)
+    if (e.c < o.c || e.c >= o.c + FIELD_COLS || e.r < o.r || e.r >= o.r + FIELD_ROWS) continue;
+    const s = buildingFootprint(e.b.type);
+    c0 = Math.min(c0, e.c); r0 = Math.min(r0, e.r); c1 = Math.max(c1, e.c + s.w - 1); r1 = Math.max(r1, e.r + s.h - 1);
+  }
+  return c0 === Infinity ? null : { c0, r0, c1, r1 };
+}
 function findFreeSpot(estateIndex, type) {
   const o = getEstateOrigin(estateIndex);
   const s = buildingFootprint(type);
-  const cand = [];
+  const box = estateClusterBox(estateIndex);
+  const all = [], near = [];
   for (let r = o.r; r <= o.r + FIELD_ROWS - s.h; r++) for (let c = o.c; c <= o.c + FIELD_COLS - s.w; c++) {
-    if (footprintValid(c, r, type)) cand.push({ c, r });
+    if (!footprintValid(c, r, type)) continue;
+    all.push({ c, r });
+    if (box) {
+      const gap = Math.max(box.c0 - (c + s.w - 1), c - box.c1, box.r0 - (r + s.h - 1), r - box.r1) - 1;
+      if (gap >= 1 && gap <= START_NEAR) near.push({ c, r });
+    }
   }
+  const cand = near.length ? near : all;
   return cand.length ? cand[Math.floor(Math.random() * cand.length)] : null;
 }
 function createLordCastle(estateIndex) {
