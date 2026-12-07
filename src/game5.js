@@ -1,0 +1,250 @@
+
+// ── 자동 도로 (도로망 기술) ────────────────────────────
+let autoRoadSource = null;
+let autoRoadPlanKey = '', autoRoadPlan = null;
+function planAutoRoad(src, dst) {
+  const key = `${gridVersion}|${src.c},${src.r}|${dst.c},${dst.r}`;
+  if (key === autoRoadPlanKey) return autoRoadPlan;
+  const sb = grid[src.r]?.[src.c];
+  if (!sb) return null;
+  const ss = buildingFootprint(sb.type);
+  const passable = (x, y) => isUnlockedTile(x, y) && (!occ[y][x] || occ[y][x].building.type === 'belt');
+  const dist = new Map(), prev = new Map(), dq = [];
+  const K = (x, y) => y * COLS + x;
+  for (let y = src.r - 1; y <= src.r + ss.h; y++) for (let x = src.c - 1; x <= src.c + ss.w; x++) {
+    const edge = ((x === src.c - 1 || x === src.c + ss.w) && y >= src.r && y < src.r + ss.h) || ((y === src.r - 1 || y === src.r + ss.h) && x >= src.c && x < src.c + ss.w);
+    if (!edge || !passable(x, y)) continue;
+    const w = occ[y][x] ? 0 : 1;
+    if (!dist.has(K(x, y)) || dist.get(K(x, y)) > w) { dist.set(K(x, y), w); prev.set(K(x, y), -1); w ? dq.push([x, y]) : dq.unshift([x, y]); }
+  }
+  let goal = null;
+  const done = new Set();
+  while (dq.length) {
+    const [x, y] = dq.shift();
+    const k = K(x, y);
+    if (done.has(k)) continue;
+    done.add(k);
+    if (DIRS.some(d => { const o = getBuildingAt(x + d.dx, y + d.dy); return o && o.building === dst.building; })) { goal = k; break; }
+    for (const d of DIRS) {
+      const nx = x + d.dx, ny = y + d.dy;
+      if (!passable(nx, ny)) continue;
+      const nk = K(nx, ny), nd = dist.get(k) + (occ[ny][nx] ? 0 : 1);
+      if (!dist.has(nk) || nd < dist.get(nk)) { dist.set(nk, nd); prev.set(nk, k); occ[ny][nx] ? dq.unshift([nx, ny]) : dq.push([nx, ny]); }
+    }
+  }
+  let plan = null;
+  if (goal !== null) {
+    const newTiles = [];
+    for (let k = goal; k !== -1; k = prev.get(k)) { const x = k % COLS, y = Math.floor(k / COLS); if (!occ[y][x]) newTiles.push({ c: x, r: y }); }
+    plan = { newTiles };
+  }
+  autoRoadPlanKey = key; autoRoadPlan = plan;
+  return plan;
+}
+function handleAutoRoadClick(c, r) {
+  const h = getBuildingAt(c, r);
+  if (!h || h.building.type === 'belt') { toast('시설을 클릭하세요. (길은 출발/도착점이 될 수 없습니다)'); return; }
+  if (!autoRoadSource) { autoRoadSource = { c: h.c, r: h.r }; toast(`출발: ${BUILDINGS[h.building.type]?.name || '영주성'} → 도착 시설을 클릭하세요`); refreshModeHud(); return; }
+  const sb = grid[autoRoadSource.r]?.[autoRoadSource.c];
+  if (!sb || h.building === sb) { autoRoadSource = { c: h.c, r: h.r }; return; }
+  const plan = planAutoRoad(autoRoadSource, h);
+  if (!plan) { notify('두 시설을 잇는 빈 경로가 없습니다. (잠긴 땅·다른 건물로 막힘)', 'warn', true); return; }
+  const tier = ROAD_TIERS[autoRoadTier], cost = plan.newTiles.length * tier.cost;
+  if (state.gold < cost) { notify(`금화가 부족합니다. (필요 💰${cost})`, 'warn', true); return; }
+  for (const p of plan.newTiles) {
+    if (!placeBuilding(p.c, p.r, 'belt', 0, true, true)) continue;
+    grid[p.r][p.c].road = autoRoadTier; state.gold -= tier.cost; state.counters.consumed.gold += tier.cost;
+  }
+  notify(plan.newTiles.length ? `🛣️ 자동 도로 부설: ${tier.name} ${plan.newTiles.length}칸 (💰${cost})` : '이미 도로로 연결되어 있습니다.', 'good', true);
+  autoRoadSource = null; refreshModeHud();
+}
+
+// ── 선택 · 도구 ────────────────────────────────────────
+function setTool(key) {
+  if (key && BUILDINGS[key] && BUILDINGS[key].tech && !hasTech(BUILDINGS[key].tech)) { toast(`🔒 ${TECH_BY_ID[BUILDINGS[key].tech].name} 연구가 필요합니다.`, 'warn'); return; }
+  if (key === 'autoroad' && !hasTech('roads')) { toast('🔒 도로망 연구가 필요합니다.', 'warn'); return; }
+  state.selectedTool = key || null;
+  autoRoadSource = null;
+  document.querySelectorAll('.bbtn').forEach(b => b.classList.toggle('active', b.dataset.tool === state.selectedTool));
+  refreshModeHud();
+}
+function selectTool(key) { setTool(state.selectedTool === key ? null : key); }
+function deselectTool() { setTool(null); selectBuilding(null); }
+function selectBuilding(pos) {
+  state.selectedBuilding = pos ? { c: pos.c, r: pos.r } : null;
+  renderInspector();
+}
+function roadTierButtons(auto) {
+  const cur = auto ? autoRoadTier : roadTier, fn = auto ? 'setAutoRoadTier' : 'setRoadTier';
+  return `<span class="tiers">${ROAD_ORDER.map(k => `<button class="tierbtn${k === cur ? ' on' : ''}" onclick="${fn}('${k}', true)" title="${ROAD_TIERS[k].desc}"><img src="${ART['t_' + k].src}" alt="">${ROAD_TIERS[k].name} <small>💰${ROAD_TIERS[k].cost}</small></button>`).join('')}</span>`;
+}
+function refreshModeHud() {
+  const t = state.selectedTool, el = document.getElementById('mode-text');
+  let html;
+  if (!t) html = '🔍 <b>조사 모드</b> — 시설을 클릭해 정보 확인 · 숫자키로 건설 · <kbd>H</kbd> 도움말';
+  else if (t === 'belt') html = `🛤️ <b>${ROAD_TIERS[roadTier].name}</b> 💰${ROAD_TIERS[roadTier].cost}/칸 — 드래그로 연속 설치 · 기존 길 위로 끌면 업그레이드 · <kbd>1</kbd> 등급 전환 ${roadTierButtons()}`;
+  else if (t === 'demolish') html = '🧨 <b>철거</b> — 클릭: 시설 철거(50% 환급) · 드래그: 길만 철거';
+  else if (t === 'move-building') html = '↔️ <b>이동</b> — 새 위치를 클릭 · 우클릭 취소';
+  else if (t === 'autoroad') html = (autoRoadSource ? '🛣️ <b>자동 도로</b> — 도착 시설을 클릭' : '🛣️ <b>자동 도로</b> — 출발 시설을 클릭') + ` · 까는 길 <kbd>1</kbd> ${roadTierButtons(true)}`;
+  else html = `${BUILDINGS[t].icon} <b>${BUILDINGS[t].name} 건설</b> — 💰${BUILDINGS[t].cost} · 클릭으로 배치 · 우클릭/<kbd>Q</kbd> 취소`;
+  el.innerHTML = html;
+}
+
+// ── 마우스 입력 ────────────────────────────────────────
+const hoverTile = { c: -1, r: -1 };
+const mouse = { x: 0, y: 0, down: null, startX: 0, startY: 0, camX: 0, camY: 0, panning: false, paint: null, inCanvas: false };
+function tileFromEvent(e) {
+  const rect = canvas.getBoundingClientRect();
+  const w = screenToWorld(e.clientX - rect.left, e.clientY - rect.top);
+  return { c: Math.floor(w.x / TILE_SIZE), r: Math.floor(w.y / TILE_SIZE) };
+}
+function paintAt(c, r) {
+  if (mouse.paint === 'belt') {
+    const ex = getBuildingAt(c, r);
+    if (!ex && isUnlockedTile(c, r)) {
+      if (state.gold < BUILDINGS.belt.cost) { if (!mouse.warnedGold) { notify('금화가 부족합니다!', 'warn', true); mouse.warnedGold = true; } return; }
+      placeBuilding(c, r, 'belt', 0, false, true);
+    } else if (ex && ex.building.type === 'belt' && ROAD_ORDER.indexOf(roadTier) > ROAD_ORDER.indexOf(roadOf(ex.building))) {
+      if (!upgradeRoad(c, r, roadTier, true) && !mouse.warnedGold) { notify('금화가 부족합니다!', 'warn', true); mouse.warnedGold = true; }
+    }
+  } else if (mouse.paint === 'demolish') {
+    const h = getBuildingAt(c, r);
+    if (h && h.building.type === 'belt') removeBuilding(c, r, true);
+  }
+}
+function paintLine(a, b) {
+  let { c, r } = a;
+  while (c !== b.c) { c += Math.sign(b.c - c); paintAt(c, r); }
+  while (r !== b.r) { r += Math.sign(b.r - r); paintAt(c, r); }
+}
+canvas.addEventListener('mousedown', e => {
+  if (!gameStarted || state.gameOver) return;
+  e.preventDefault();
+  hideTip();
+  mouse.down = e.button; mouse.startX = e.clientX; mouse.startY = e.clientY;
+  mouse.camX = camera.x; mouse.camY = camera.y; mouse.panning = false; mouse.warnedGold = false;
+  const t = tileFromEvent(e);
+  if (e.button === 0 && (state.selectedTool === 'belt' || state.selectedTool === 'demolish')) {
+    mouse.paint = state.selectedTool; mouse.lastTile = t;
+    if (state.selectedTool === 'belt') paintAt(t.c, t.r);
+    else removeBuilding(t.c, t.r); // 첫 클릭은 어떤 시설이든 철거
+    updateUI(true);
+  }
+});
+window.addEventListener('mousemove', e => {
+  mouse.x = e.clientX; mouse.y = e.clientY;
+  if (mouse.down !== null && !mouse.paint) {
+    const dx = e.clientX - mouse.startX, dy = e.clientY - mouse.startY;
+    if (!mouse.panning && Math.hypot(dx, dy) >= 4) { mouse.panning = true; canvas.style.cursor = 'grabbing'; }
+    if (mouse.panning) { camera.x = mouse.camX + dx; camera.y = mouse.camY + dy; }
+  }
+  if (e.target === canvas) {
+    const t = tileFromEvent(e);
+    hoverTile.c = t.c; hoverTile.r = t.r; mouse.inCanvas = true;
+    if (mouse.paint && (t.c !== mouse.lastTile.c || t.r !== mouse.lastTile.r)) { paintLine(mouse.lastTile, t); mouse.lastTile = t; updateUI(true); }
+    if (mouse.down === null) updateTip(); else hideTip();
+  } else if (mouse.inCanvas) { mouse.inCanvas = false; hoverTile.c = hoverTile.r = -1; hideTip(); }
+});
+window.addEventListener('mouseup', e => {
+  if (mouse.down === null || e.button !== mouse.down) return;
+  const wasPan = mouse.panning, wasPaint = mouse.paint, button = mouse.down;
+  mouse.down = null; mouse.panning = false; mouse.paint = null; canvas.style.cursor = 'crosshair';
+  if (wasPaint || wasPan || e.target !== canvas || state.gameOver) return;
+  const { c, r } = tileFromEvent(e);
+  if (button === 2) { // 우클릭: 도구 취소 → 선택 해제
+    if (state.selectedTool) setTool(null); else selectBuilding(null);
+    return;
+  }
+  if (button !== 0) return;
+  handleClick(c, r);
+  updateUI(true);
+});
+function handleClick(c, r) {
+  const tool = state.selectedTool;
+  if (tool === 'move-building') { moveSelectedBuilding(c, r); return; }
+  if (tool === 'autoroad') { handleAutoRoadClick(c, r); return; }
+  const found = getBuildingAt(c, r);
+  if (tool && BUILDINGS[tool]) {
+    if (found && !footprintValid(c, r, tool)) { selectBuilding(found); return; }
+    placeBuilding(c, r, tool, 0, false);
+    return;
+  }
+  if (found) selectBuilding(found);
+  else selectBuilding(null);
+}
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  const rect = canvas.getBoundingClientRect();
+  zoomAtPoint(e.clientX - rect.left, e.clientY - rect.top, camera.zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15));
+}, { passive: false });
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('mouseleave', () => { hideTip(); });
+let miniDrag = false;
+function minimapJump(e) {
+  const rect = minimap.getBoundingClientRect();
+  const mx = (e.clientX - rect.left) / rect.width * minimap.width, my = (e.clientY - rect.top) / rect.height * minimap.height;
+  const sc = MINI_SC();
+  centerOnProj(mx / sc - PROJ_W / 2, (my - 4) / sc);
+}
+minimap.addEventListener('mousedown', e => { miniDrag = true; minimapJump(e); });
+window.addEventListener('mousemove', e => { if (miniDrag) minimapJump(e); });
+window.addEventListener('mouseup', () => { miniDrag = false; });
+
+// ── 툴팁 ───────────────────────────────────────────────
+const tipEl = document.getElementById('tip');
+function hideTip() { tipEl.style.display = 'none'; }
+function showTipAt(html, x, y) {
+  tipEl.innerHTML = html; tipEl.style.display = 'block';
+  const w = tipEl.offsetWidth, h = tipEl.offsetHeight;
+  tipEl.style.left = Math.min(window.innerWidth - w - 8, x + 16) + 'px';
+  tipEl.style.top = Math.min(window.innerHeight - h - 8, y + 16) + 'px';
+}
+function updateTip() {
+  if (!gameStarted || mouse.down !== null) return hideTip();
+  const { c, r } = hoverTile;
+  if (c < 0) return hideTip();
+  if (!isUnlockedTile(c, r)) {
+    const i = estateIndexAt(c, r);
+    if (i < 0) return hideTip();
+    return showTipAt(`<b>🌲 ${ESTATE_NAMES[i]}</b><br>${i === state.estates ? '다음 영지전으로 획득할 수 있는 땅입니다.<br><span class="muted">조건: ${warCondText()}</span>' : '아직 개척되지 않은 땅입니다.'}`, mouse.x, mouse.y);
+  }
+  const h = getBuildingAt(c, r);
+  if (!h || (state.selectedTool && state.selectedTool !== 'demolish')) return hideTip();
+  showTipAt(buildingSummaryHTML(h), mouse.x, mouse.y);
+}
+function buildingSummaryHTML(h) {
+  const b = h.building;
+  if (b.type === 'lordCastle') return `<b>🏰 영주성</b><br>영지의 중심 · 중앙 저장소<br><span class="muted">생산품이 도로를 따라 이곳에 모입니다.</span>`;
+  const info = BUILDINGS[b.type];
+  let s = `<b>${info.icon} ${info.name}</b>`;
+  const st = facilityStatus.get(b);
+  if (WORKER_BUILDING_TYPES.has(b.type) && st) s += ` · <span style="color:${STATUS_META[st].color}">${STATUS_META[st].label}</span>`;
+  s += `<br><span class="muted">${info.desc}</span>`;
+  if (b.type === 'farm' || b.type === 'mine') s += `<br>보관 스택: ${Math.floor(+b[(b.type === 'farm' ? 'wheat' : 'ore') + 'Stack'] || 0)}개`;
+  if (b.type === 'bakery' || b.type === 'smithy') s += `<br>원료 ${Math.floor(b.buffer || 0)} · 보관 ${Math.floor(+b[(b.type === 'bakery' ? 'bread' : 'gear') + 'Stack'] || 0)}`;
+  if (WORKER_BUILDING_TYPES.has(b.type)) s += `<br><span class="muted">우선순위 ${PRIO_LABEL[prioOf(b)]} · <kbd>Z</kbd>/<kbd>C</kbd> 조정 · <kbd>X</kbd> 철거</span>`;
+  return s;
+}
+document.getElementById('resources').addEventListener('mousemove', e => {
+  const chip = e.target.closest('.chip');
+  if (!chip) return hideTip();
+  showTipAt(resourceTipHTML(chip.dataset.tip), e.clientX, e.clientY);
+});
+document.getElementById('resources').addEventListener('mouseleave', hideTip);
+function resourceTipHTML(k) {
+  const R = rates();
+  if (RES[k]) {
+    const x = R[k];
+    let s = `<b>${RES[k].icon} ${RES[k].name}</b> ${Math.floor(state[k])}`;
+    if (x) s += `<br>생산 +${x.prod.toFixed(1)}/분 · 소비 −${x.cons.toFixed(1)}/분<br>순변화 ${x.net >= 0 ? '+' : ''}${x.net.toFixed(1)}/분 <span class="muted">(최근 1분)</span>`;
+    else s += '<br><span class="muted">통계 수집 중…</span>';
+    if (FOOD_VALUE[k]) s += `<br>식량 가치 ${FOOD_VALUE[k]} · 보유 식량 합계 ${foodTotal().toFixed(1)}<br><span class="muted">15초마다 식량 ${foodNeed().toFixed(1)} 소비 (달걀 → 빵 → 고기 순)</span>`;
+    if (BUY_PRICE[k]) s += `<br><span class="muted">시장 구매 💰${BUY_PRICE[k]} · ${HIRE_COST[k]}개 → 영지민 1명</span>`;
+    if (SELL_PRICE[k]) s += `<br><span class="muted">시장 단가 💰${SELL_PRICE[k]}</span>`;
+    return s;
+  }
+  if (k === 'pop') return `<b>👥 인구</b> ${state.pop} / ${state.popCap} (최대 ${getMaxPopCap()})<br>병사 ${state.army} · 노동 가능 ${availableWorkers()}<br>시설 필요 인력 ${workerDemand()} · 유휴 ${unassignedWorkers()}<br><span class="muted">인력이 모자라면 식량 → 채취 → 공방 → 시장 순으로 배정</span>`;
+  if (k === 'army') return `<b>🛡️ 병사</b> ${state.army}<br>성벽이 무너진 뒤 습격을 막습니다.<br><span class="muted">${inGrace() ? `초반 유예 중 — Wave ${GRACE_WAVES + 1}부터 습격` : `다음 적 전투력 ≈ ${state.wave * 3 + Math.floor(state.pop / 15)}`}</span>`;
+  if (k === 'wall') return `<b>🧱 성벽</b> ${state.wallHp}/${WALL_MAX}<br>성벽이 있으면 습격 피해를 성벽이 받습니다.<br>수리: 💰${REPAIR_COST} → HP +${repairAmount()}`;
+  return '';
+}

@@ -1,0 +1,791 @@
+
+// ── 그리기 (아이소메트릭 픽셀 아트) ─────────────────────
+let showOverlay = false;
+function toggleOverlay() { showOverlay = !showOverlay; document.getElementById('btn-overlay').style.borderColor = showOverlay ? '#ffd98a' : ''; toast(showOverlay ? '🛤️ 물류 경로 표시 ON' : '물류 경로 표시 OFF'); }
+
+// 결정적 난수 (타일마다 같은 무늬)
+function hash2(a, b, s = 0) { let h = (a * 374761393 + b * 668265263 + s * 2147483647) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+function mkCanvas(w, h) { const c = document.createElement('canvas'); c.width = Math.ceil(w); c.height = Math.ceil(h); return c; }
+function shade(hex, f) {
+  const n = parseInt(hex.slice(1), 16);
+  const r = Math.min(255, Math.round((n >> 16) * f)), g = Math.min(255, Math.round(((n >> 8) & 255) * f)), b = Math.min(255, Math.round((n & 255) * f));
+  return `rgb(${r},${g},${b})`;
+}
+const OUTLINE = '#22170e';
+function poly(g, pts, fill, stroke, lw = 1) {
+  g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath();
+  if (fill) { g.fillStyle = fill; g.fill(); }
+  if (stroke) { g.strokeStyle = stroke; g.lineWidth = lw; g.lineJoin = 'round'; g.stroke(); }
+}
+function seg(g, a, b, color, lw = 1) { g.strokeStyle = color; g.lineWidth = lw; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); }
+const lerp2 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+function quadMap(A, B, C, D) { return (s, t) => lerp2(lerp2(A, B, s), lerp2(D, C, s), t); } // A-B 아래변, D-C 윗변
+const dist2 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+// ── 벽·지붕 재질 (아트 픽셀 공간: 타일 반폭 16, 반높이 8) ──
+const MAT = {
+  stone:   '#8a867b', plaster: '#cfb58a', plank: '#7b5533', timber: '#5a3a20', darkstone: '#6d6a62',
+  thatch:  '#c9a24c', terra: '#a6532e', shingle: '#6b4b31', slate: '#5d6470'
+};
+function wallFace(g, A, B, C, D, mat, f, seed) {
+  const M = quadMap(A, B, C, D), L = dist2(A, B), Hh = dist2(A, D);
+  poly(g, [A, B, C, D], shade(MAT[mat === 'timbered' ? 'plaster' : mat], f));
+  if (mat === 'stone' || mat === 'darkstone') {
+    const rows = Math.max(1, Math.round(Hh / 3));
+    for (let i = 1; i < rows; i++) seg(g, M(0, i / rows), M(1, i / rows), shade('#4a463f', f), 0.8);
+    for (let i = 0; i < rows; i++) {
+      const n = Math.max(2, Math.round(L / 5));
+      for (let k = 0; k < n; k++) {
+        const s = (k + (i % 2 ? 0.5 : 0)) / n;
+        if (s <= 0.02 || s >= 0.98) continue;
+        seg(g, M(s, i / rows), M(s, (i + 1) / rows), shade('#4a463f', f), 0.8);
+        if (hash2(i, k, seed) > 0.72) { const p = M(s + 0.5 / n, (i + 0.5) / rows); g.fillStyle = shade('#a7a297', f); g.fillRect(p[0] - 1, p[1] - 0.5, 2, 1); }
+      }
+    }
+  } else if (mat === 'plank') {
+    const n = Math.max(3, Math.round(L / 3));
+    for (let k = 1; k < n; k++) seg(g, M(k / n, 0), M(k / n, 1), shade('#4e3420', f), 0.8);
+    seg(g, M(0, 0.55), M(1, 0.55), shade('#3f2a18', f), 1.4);
+  } else if (mat === 'timbered') {
+    const tc = shade(MAT.timber, f);
+    seg(g, M(0, 0.04), M(1, 0.04), tc, 1.6); seg(g, M(0, 0.97), M(1, 0.97), tc, 1.6);
+    seg(g, M(0.02, 0), M(0.02, 1), tc, 1.6); seg(g, M(0.98, 0), M(0.98, 1), tc, 1.6);
+    const n = Math.max(2, Math.round(L / 9));
+    for (let k = 1; k < n; k++) seg(g, M(k / n, 0), M(k / n, 1), tc, 1.4);
+    for (let k = 0; k < n; k++) if ((k + seed) % 2 === 0) seg(g, M(k / n, 0.05), M((k + 1) / n, 0.95), tc, 1.2);
+  }
+  poly(g, [A, B, C, D], null, OUTLINE, 1);
+}
+function opening(g, M, s0, t0, s1, t1, kind, f) {
+  const q = [M(s0, t0), M(s1, t0), M(s1, t1), M(s0, t1)];
+  if (kind === 'door') {
+    poly(g, q, shade('#5a3a22', f), OUTLINE, 1);
+    const Q = quadMap(...q);
+    for (let k = 1; k < 3; k++) seg(g, Q(k / 3, 0), Q(k / 3, 1), shade('#3a2414', f), 0.8);
+    g.fillStyle = '#d6c08a'; const p = Q(0.78, 0.45); g.fillRect(p[0] - 0.5, p[1] - 0.5, 1, 1);
+  } else if (kind === 'barn') {
+    poly(g, q, shade('#5e3e22', f), OUTLINE, 1);
+    const Q = quadMap(...q);
+    seg(g, Q(0.5, 0), Q(0.5, 1), shade('#3a2414', f), 1);
+    seg(g, Q(0, 0), Q(0.5, 1), shade('#c9a66b', f * 0.8), 1); seg(g, Q(0.5, 0), Q(0, 1), shade('#c9a66b', f * 0.8), 1);
+    seg(g, Q(0.5, 0), Q(1, 1), shade('#c9a66b', f * 0.8), 1); seg(g, Q(1, 0), Q(0.5, 1), shade('#c9a66b', f * 0.8), 1);
+  } else if (kind === 'gate') {
+    poly(g, q, '#1a130d', OUTLINE, 1);
+    const Q = quadMap(...q);
+    for (let k = 1; k < 4; k++) seg(g, Q(k / 4, 0), Q(k / 4, 1), '#5c5a55', 0.8);
+    for (let k = 1; k < 4; k++) seg(g, Q(0, k / 4), Q(1, k / 4), '#5c5a55', 0.8);
+  } else if (kind === 'glow') {
+    poly(g, q, '#2a1408', OUTLINE, 1);
+    const Q = quadMap(...q);
+    poly(g, [Q(0.15, 0.05), Q(0.85, 0.05), Q(0.75, 0.6), Q(0.25, 0.6)], '#e8762a');
+    poly(g, [Q(0.3, 0.05), Q(0.7, 0.05), Q(0.6, 0.35), Q(0.4, 0.35)], '#ffd15a');
+  } else {
+    poly(g, q, '#2a2119', shade(MAT.timber, f), 1.2);
+    const Q = quadMap(...q);
+    seg(g, Q(0.5, 0), Q(0.5, 1), shade(MAT.timber, f), 0.8);
+    g.fillStyle = 'rgba(255,214,140,.35)'; const p = Q(0.25, 0.7); g.fillRect(p[0] - 0.5, p[1] - 0.5, 1, 1);
+  }
+}
+function roofPlane(g, eL, eR, rR, rL, mat, f) {
+  const M = quadMap(eL, eR, rR, rL), Hh = dist2(eL, rL), L = dist2(eL, eR);
+  poly(g, [eL, eR, rR, rL], shade(MAT[mat], f));
+  const rows = Math.max(2, Math.round(Hh / (mat === 'thatch' ? 2.6 : 3)));
+  for (let i = 1; i < rows; i++) {
+    const t = i / rows;
+    seg(g, M(0, t), M(1, t), shade(MAT[mat], f * 0.7), 0.9);
+    if (mat === 'thatch') seg(g, M(0, t + 0.35 / rows), M(1, t + 0.35 / rows), shade(MAT[mat], f * 1.18), 0.6);
+    if (mat === 'terra' || mat === 'shingle' || mat === 'slate') {
+      const n = Math.max(3, Math.round(L / 3.4));
+      for (let k = 0; k < n; k++) { const s = (k + (i % 2 ? 0.5 : 0)) / n; if (s > 0.02 && s < 0.98) seg(g, M(s, t - 1 / rows), M(s, t), shade(MAT[mat], f * 0.72), 0.7); }
+    }
+  }
+  if (mat === 'thatch') { // 들쭉날쭉한 처마
+    const n = Math.max(4, Math.round(L / 2.5));
+    for (let k = 0; k < n; k++) { const a = M(k / n, 0), b = M((k + 1) / n, 0), m = M((k + 0.5) / n, -0.06); poly(g, [a, b, m], shade(MAT.thatch, f * 0.75)); }
+  }
+  poly(g, [eL, eR, rR, rL], null, OUTLINE, 1);
+}
+
+// 상자(벽체) + 박공 지붕
+function house3d(g, P, o) {
+  const { u0, v0, u1, v1, zt, rise, roof, wall, ridge = 'u', over = 0.1, seed = 0 } = o;
+  const z0 = o.z0 || 0;
+  // 그림자
+  poly(g, [P(u0 + 0.05, v1, 0), P(u1 + 0.25, v1 + 0.25, 0), P(u1 + 0.25, v0 + 0.1, 0), P(u1, v0, 0)], 'rgba(0,0,0,.22)');
+  const lowerMat = o.base || null, baseH = o.baseH || 0;
+  const faces = (mat, za, zb) => {
+    wallFace(g, P(u0, v1, za), P(u1, v1, za), P(u1, v1, zb), P(u0, v1, zb), mat, 1.0, seed);
+    wallFace(g, P(u1, v1, za), P(u1, v0, za), P(u1, v0, zb), P(u1, v1, zb), mat, 0.74, seed + 1);
+  };
+  if (lowerMat) { faces(lowerMat, z0, baseH); faces(wall, baseH, zt); } else faces(wall, z0, zt);
+  const L = quadMap(P(u0, v1, 0), P(u1, v1, 0), P(u1, v1, zt), P(u0, v1, zt));
+  const R = quadMap(P(u1, v1, 0), P(u1, v0, 0), P(u1, v0, zt), P(u1, v1, zt));
+  (o.left || []).forEach(d => opening(g, L, d[1], d[2] / zt, d[3], d[4] / zt, d[0], 1.0));
+  (o.right || []).forEach(d => opening(g, R, d[1], d[2] / zt, d[3], d[4] / zt, d[0], 0.74));
+  if (!roof) { poly(g, [P(u0, v0, zt), P(u1, v0, zt), P(u1, v1, zt), P(u0, v1, zt)], shade(MAT[wall] || MAT.stone, 1.12), OUTLINE); return; }
+  const ov = over;
+  if (roof === 'pyramid') {
+    const ap = P((u0 + u1) / 2, (v0 + v1) / 2, zt + rise);
+    const a = P(u0 - ov, v0 - ov, zt), b = P(u1 + ov, v0 - ov, zt), c = P(u1 + ov, v1 + ov, zt), d = P(u0 - ov, v1 + ov, zt);
+    roofPlane(g, a, b, ap, ap, o.roofMat, 0.6); roofPlane(g, d, a, ap, ap, o.roofMat, 0.7);
+    roofPlane(g, d, c, ap, ap, o.roofMat, 1.0); roofPlane(g, c, b, ap, ap, o.roofMat, 0.75);
+    return;
+  }
+  if (ridge === 'u') {
+    const vm = (v0 + v1) / 2;
+    roofPlane(g, P(u1 + ov, v0 - ov, zt), P(u0 - ov, v0 - ov, zt), P(u0 - ov, vm, zt + rise), P(u1 + ov, vm, zt + rise), roof, 0.6);
+    wallFace(g, P(u1, v1, zt), P(u1, v0, zt), P(u1, vm, zt + rise), P(u1, vm, zt + rise), wall === 'stone' ? 'stone' : (wall === 'plank' ? 'plank' : 'plaster'), 0.74, seed);
+    roofPlane(g, P(u0 - ov, v1 + ov, zt), P(u1 + ov, v1 + ov, zt), P(u1 + ov, vm, zt + rise), P(u0 - ov, vm, zt + rise), roof, 1.0);
+  } else {
+    const um = (u0 + u1) / 2;
+    roofPlane(g, P(u0 - ov, v1 + ov, zt), P(u0 - ov, v0 - ov, zt), P(um, v0 - ov, zt + rise), P(um, v1 + ov, zt + rise), roof, 0.62);
+    wallFace(g, P(u0, v1, zt), P(u1, v1, zt), P(um, v1, zt + rise), P(um, v1, zt + rise), wall === 'stone' ? 'stone' : (wall === 'plank' ? 'plank' : 'plaster'), 1.0, seed);
+    roofPlane(g, P(u1 + ov, v1 + ov, zt), P(u1 + ov, v0 - ov, zt), P(um, v0 - ov, zt + rise), P(um, v1 + ov, zt + rise), roof, 0.8);
+  }
+}
+function chimney(g, P, u, v, zb, zt, smoke) {
+  const s = 0.13;
+  wallFace(g, P(u - s, v + s, zb), P(u + s, v + s, zb), P(u + s, v + s, zt), P(u - s, v + s, zt), 'stone', 0.95, 3);
+  wallFace(g, P(u + s, v + s, zb), P(u + s, v - s, zb), P(u + s, v - s, zt), P(u + s, v + s, zt), 'stone', 0.7, 4);
+  poly(g, [P(u - s, v - s, zt), P(u + s, v - s, zt), P(u + s, v + s, zt), P(u - s, v + s, zt)], '#2b2520', OUTLINE);
+  if (smoke) smoke.push(P(u, v, zt + 1));
+}
+function merlons(g, P, ua, va, ub, vb, z, n, mat = 'stone') {
+  for (let k = 0; k < n; k++) {
+    if (k % 2) continue;
+    const t0 = k / n, t1 = (k + 1) / n;
+    const u0 = ua + (ub - ua) * t0, u1 = ua + (ub - ua) * t1, v0 = va + (vb - va) * t0, v1 = va + (vb - va) * t1;
+    const pu0 = Math.min(u0, u1), pu1 = Math.max(u0, u1) + (ua === ub ? 0.14 : 0), pv0 = Math.min(v0, v1), pv1 = Math.max(v0, v1) + (va === vb ? 0.14 : 0);
+    house3d(g, P, { u0: pu0, v0: pv0, u1: pu1, v1: pv1, zt: z + 3, z0: z, wall: mat, roof: null });
+  }
+}
+function cobbleLot(g, P, u0, v0, u1, v1, seed, base = '#7c7668') {
+  poly(g, [P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1)], '#5e584c');
+  for (let i = 0; i < (u1 - u0) * (v1 - v0) * 26; i++) {
+    const u = u0 + 0.05 + hash2(i, 1, seed) * (u1 - u0 - 0.1), v = v0 + 0.05 + hash2(i, 2, seed) * (v1 - v0 - 0.1);
+    const p = P(u, v); const w = 3 + Math.floor(hash2(i, 3, seed) * 2);
+    g.fillStyle = shade(base, 0.85 + hash2(i, 4, seed) * 0.3); g.fillRect(Math.round(p[0] - w / 2), Math.round(p[1] - 1), w, 2);
+    g.fillStyle = '#3e3a32'; g.fillRect(Math.round(p[0] - w / 2), Math.round(p[1] + 1), w, 1);
+  }
+}
+function dirtLot(g, P, u0, v0, u1, v1, seed) {
+  poly(g, [P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1)], '#8a6a34');
+  for (let i = 0; i < (u1 - u0) * (v1 - v0) * 14; i++) {
+    const p = P(u0 + hash2(i, 5, seed) * (u1 - u0), v0 + hash2(i, 6, seed) * (v1 - v0));
+    g.fillStyle = hash2(i, 7, seed) > 0.5 ? '#6f5428' : '#a07e40'; g.fillRect(Math.round(p[0]), Math.round(p[1]), 2, 1);
+  }
+}
+
+// ── 절차적 건물 캔버스 (사용자 이미지가 없는 건물) ──
+// 반환: { cv, ax, ay, smoke: [[x,y]...], props: [{key,u,v,h}] }  ax,ay: 앞 꼭짓점(아트 픽셀)
+const procCache = new Map();
+const PROC_RES = 2;   // 아트 1px = 캔버스 2px (= 투영 1px) → 사용자 이미지와 밀도 맞춤
+function procBuilding(type, variant = 0) {
+  const key = type + ':' + variant;
+  if (procCache.has(key)) return procCache.get(key);
+  const s = buildingFootprint(type), W = (s.w + s.h) * 16, top = type === 'lordCastle' ? 92 : type === 'smithy' ? 70 : 52;
+  const cv = mkCanvas((W + 8) * PROC_RES, ((s.w + s.h) * 8 + top + 6) * PROC_RES), g = cv.getContext('2d');
+  g.scale(PROC_RES, PROC_RES);
+  const ox = 4 + s.h * 16, oy = top;
+  const P = (u, v, z = 0) => [ox + (u - v) * 16, oy + (u + v) * 8 - z];
+  const smoke = [], props = [];
+  if (type === 'house') {
+    const roofs = ['thatch', 'terra', 'shingle'];
+    house3d(g, P, { u0: 0.14, v0: 0.18, u1: 0.86, v1: 0.84, zt: 15, base: 'stone', baseH: 6, wall: 'timbered', roof: roofs[variant % 3], rise: 11, ridge: variant % 2 ? 'v' : 'u', seed: variant,
+      left: [['door', 0.38, 0, 0.6, 9.5]], right: [['win', 0.35, 8, 0.62, 12.5]] });
+    chimney(g, P, 0.62, 0.34, 16, 30, smoke);
+  } else if (type === 'warehouse') {
+    dirtLot(g, P, 0.05, 0.05, 1.95, 1.95, 11);
+    house3d(g, P, { u0: 0.12, v0: 0.15, u1: 1.88, v1: 1.45, zt: 17, base: 'stone', baseH: 4, wall: 'plank', roof: 'terra', rise: 13, ridge: 'u', seed: 5,
+      left: [['barn', 0.36, 0, 0.64, 13]], right: [['win', 0.4, 8, 0.6, 12]] });
+    props.push({ key: 'p_barrel', u: 1.75, v: 1.8, h: 11 }, { key: 'p_sack', u: 0.35, v: 1.82, h: 10 }, { key: 'p_barrel2', u: 1.95, v: 1.55, h: 10 }, { key: 'p_sack', u: 0.6, v: 1.9, h: 9 });
+  } else if (type === 'smithy') {
+    cobbleLot(g, P, 0.05, 0.05, 2.95, 2.95, 21);
+    house3d(g, P, { u0: 0.2, v0: 0.2, u1: 1.85, v1: 2.05, zt: 19, base: 'stone', baseH: 9, wall: 'timbered', roof: 'shingle', rise: 15, ridge: 'v', seed: 2,
+      left: [['door', 0.15, 0, 0.38, 11], ['win', 0.58, 11, 0.82, 16]], right: [['win', 0.2, 12, 0.4, 16.5], ['win', 0.62, 12, 0.82, 16.5]] });
+    // 화덕 + 큰 굴뚝
+    house3d(g, P, { u0: 2.05, v0: 0.45, u1: 2.75, v1: 1.35, zt: 11, wall: 'stone', roof: null, seed: 7, left: [['glow', 0.22, 1, 0.78, 8]] });
+    chimney(g, P, 2.4, 0.75, 11, 40, smoke);
+    props.push({ key: 'p_anvil', u: 2.35, v: 2.0, h: 9 }, { key: 'p_ore', u: 0.55, v: 2.55, h: 9 }, { key: 'p_logs', u: 2.55, v: 2.75, h: 8 }, { key: 'p_barrel', u: 1.4, v: 2.6, h: 10 });
+  } else if (type === 'lordCastle') {
+    cobbleLot(g, P, 0, 0, 4, 4, 31, '#8a8476');
+    const T = 0.85, H = 16;
+    // 뒤쪽 성벽 → 본성 → 앞쪽 성벽 순
+    house3d(g, P, { u0: T / 2, v0: 0.05, u1: 4 - T / 2, v1: 0.35, zt: H, wall: 'stone', roof: null, seed: 1 });
+    house3d(g, P, { u0: 0.05, v0: T / 2, u1: 0.35, v1: 4 - T / 2, zt: H, wall: 'stone', roof: null, seed: 2 });
+    merlons(g, P, T / 2, 0.05, 4 - T / 2, 0.05, H, 11); merlons(g, P, 0.05, T / 2, 0.05, 4 - T / 2, H, 11);
+    const tower = (u, v) => {
+      house3d(g, P, { u0: u, v0: v, u1: u + T, v1: v + T, zt: 26, wall: 'stone', roof: 'pyramid', roofMat: 'terra', rise: 14, over: 0.08, seed: Math.round(u * 3 + v),
+        left: [['win', 0.4, 15, 0.6, 20]], right: [['win', 0.4, 15, 0.6, 20]] });
+    };
+    tower(0, 0);
+    // 본성(킵)
+    house3d(g, P, { u0: 1.15, v0: 1.0, u1: 2.85, v1: 2.75, zt: 36, base: 'darkstone', baseH: 12, wall: 'stone', roof: 'pyramid', roofMat: 'terra', rise: 22, over: 0.12, seed: 9,
+      left: [['door', 0.4, 0, 0.6, 11], ['win', 0.18, 20, 0.32, 27], ['win', 0.68, 20, 0.82, 27]], right: [['win', 0.2, 20, 0.34, 27], ['win', 0.66, 20, 0.8, 27]] });
+    const flag = P(2, 1.875, 36 + 22);
+    seg(g, flag, [flag[0], flag[1] - 14], '#3a2a1a', 1.2);
+    poly(g, [[flag[0], flag[1] - 14], [flag[0] + 10, flag[1] - 11], [flag[0], flag[1] - 8]], '#b8322c', OUTLINE, 0.8);
+    chimney(g, P, 1.45, 1.3, 30, 48, smoke);
+    tower(4 - T, 0); tower(0, 4 - T);
+    house3d(g, P, { u0: T / 2, v0: 3.65, u1: 4 - T / 2, v1: 3.95, zt: H, wall: 'stone', roof: null, seed: 3, left: [['gate', 0.38, 0, 0.62, 12]] });
+    house3d(g, P, { u0: 3.65, v0: T / 2, u1: 3.95, v1: 4 - T / 2, zt: H, wall: 'stone', roof: null, seed: 4 });
+    merlons(g, P, T / 2, 3.95 - 0.14, 4 - T / 2, 3.95 - 0.14, H, 11); merlons(g, P, 3.95 - 0.14, T / 2, 3.95 - 0.14, 4 - T / 2, H, 11);
+    tower(4 - T, 4 - T);
+  }
+  const fp = P(s.w, s.h);
+  let topRow = 0;
+  { const d = g.getImageData(0, 0, cv.width, cv.height).data; outer: for (let y = 0; y < cv.height; y++) for (let x = 0; x < cv.width; x++) if (d[(y * cv.width + x) * 4 + 3] > 40) { topRow = y / PROC_RES; break outer; } }
+  const out = { cv, ax: fp[0], ay: fp[1], top: topRow, smoke: smoke.map(p => [p[0] - fp[0], p[1] - fp[1]]), props };
+  procCache.set(key, out);
+  return out;
+}
+
+// ── 나무 (잠긴 영지 숲) ──
+const treeCache = [];
+function treeSprite(i) {
+  if (treeCache[i]) return treeCache[i];
+  const cv = mkCanvas(26, 42), g = cv.getContext('2d');
+  g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(13, 38, 9, 3.5, 0, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#4a3220'; g.fillRect(11, 28, 4, 10); g.fillStyle = '#2e1f12'; g.fillRect(14, 28, 1, 10);
+  if (i % 3 === 2) { // 활엽수
+    const blobs = [[13, 18, 10], [7, 22, 6], [19, 22, 6], [13, 10, 7]];
+    blobs.forEach(([x, y, r]) => { g.fillStyle = '#1d2f14'; g.beginPath(); g.arc(x, y, r + 1, 0, Math.PI * 2); g.fill(); });
+    blobs.forEach(([x, y, r]) => { g.fillStyle = '#35532a'; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); });
+    blobs.forEach(([x, y, r]) => { g.fillStyle = '#4b7036'; g.beginPath(); g.arc(x - r * 0.3, y - r * 0.35, r * 0.55, 0, Math.PI * 2); g.fill(); });
+  } else { // 침엽수
+    const layers = i % 3 ? [[30, 12], [23, 10], [16, 8], [9, 5]] : [[31, 11], [25, 9], [19, 7], [13, 5]];
+    layers.forEach(([y, r]) => {
+      poly(g, [[13, y - r * 1.25], [13 - r - 1, y + 1], [13 + r + 1, y + 1]], '#16240f');
+      poly(g, [[13, y - r * 1.2], [13 - r, y], [13 + r, y]], '#2c4721');
+      poly(g, [[13, y - r * 1.2], [13 - r, y], [13 - r * 0.2, y]], '#3d6129');
+    });
+  }
+  return (treeCache[i] = cv);
+}
+
+// ── 지면 베이크 (영지 수가 바뀔 때만 다시 그림) ──
+const BAKE_S = 2;                 // 베이크 1px = 투영 2px (= 아트 1px)
+const BAKE_PAD = 40;
+let groundBake = null, groundKey = '', groundReady = false;
+const FOREST_TREES = ['f_pine1', 'f_pine2', 'f_pine3', 'f_round', 'f_oak', 'f_dark', 'f_pine1', 'f_pine2', 'f_round'];
+const FOREST_PROPS = ['f_rock', 'f_rock2', 'f_log', 'f_stump', 'f_bush', 'f_shrub', 'f_bush'];
+function groundKeyNow() { return String(Math.max(1, Math.min(MAX_ESTATES, state.estates))); }
+function bakeGround() {
+  const W = PROJ_W / BAKE_S + BAKE_PAD * 2, H = PROJ_H / BAKE_S + BAKE_PAD * 2 + 40;
+  const cv = groundBake && groundBake.width === W ? groundBake : mkCanvas(W, H);
+  const g = cv.getContext('2d');
+  g.clearRect(0, 0, cv.width, cv.height);
+  const P = (u, v) => [BAKE_PAD + PROJ_W / BAKE_S / 2 + (u - v) * 16, BAKE_PAD + (u + v) * 8];
+  // 받침(흙 옆면)
+  const L = P(0, ROWS), B = P(COLS, ROWS), R = P(COLS, 0), D = 34;
+  poly(g, [L, B, R, [R[0], R[1] + D], [B[0], B[1] + D], [L[0], L[1] + D]], '#5b3d22');
+  poly(g, [B, R, [R[0], R[1] + D], [B[0], B[1] + D]], '#4a3019');
+  for (let k = 1; k < 4; k++) { const t = k * 8; seg(g, [L[0], L[1] + t], [B[0], B[1] + t], 'rgba(30,18,8,.45)', 1); seg(g, [B[0], B[1] + t], [R[0], R[1] + t], 'rgba(30,18,8,.45)', 1); }
+  for (let i = 0; i < 260; i++) {
+    const t = hash2(i, 9), side = t < 0.5, a = side ? lerp2(L, B, t * 2) : lerp2(B, R, (t - 0.5) * 2);
+    g.fillStyle = hash2(i, 8) > 0.5 ? '#7a6a58' : '#3b2614'; g.fillRect(Math.round(a[0]), Math.round(a[1] + 4 + hash2(i, 7) * (D - 8)), 3, 2);
+  }
+  poly(g, [L, B, R, [R[0], R[1] + D], [B[0], B[1] + D], [L[0], L[1] + D]], null, OUTLINE, 1.5);
+  // 타일 — 사용자 제공 풀밭 텍스처(위에서 본 그림)를 아이소메트릭 바닥면으로 투영해 깔고, 그 위에 명암만 얹음
+  const owned = Math.max(1, Math.min(MAX_ESTATES, state.estates));
+  const O = P(0, 0), grassPat = (key) => {
+    const img = sprites[key]; if (!img) return null;
+    const pat = g.createPattern(img, 'repeat'), k = 1 / 32;      // 텍스처 32px = 1칸
+    pat.setTransform(new DOMMatrix([16 * k, 8 * k, -16 * k, 8 * k, O[0], O[1]])); return pat;
+  };
+  const gA = grassPat('t_grass'), gB = grassPat('t_grass2');
+  const top = [P(0, 0), P(COLS, 0), P(COLS, ROWS), P(0, ROWS)];
+  poly(g, top, '#4f6629');
+  if (gB) { g.globalAlpha = 1; poly(g, top, gB); }
+  for (let i = 0; i < owned; i++) {               // 소유 영지: 꽃 핀 밝은 풀밭
+    const o = getEstateOrigin(i);
+    poly(g, [P(o.c, o.r), P(o.c + FIELD_COLS, o.r), P(o.c + FIELD_COLS, o.r + FIELD_ROWS), P(o.c, o.r + FIELD_ROWS)], gA || '#566e2c');
+  }
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    const ei = estateIndexAt(c, r), h = hash2(c, r, 3), n = hash2(Math.floor(c / 3), Math.floor(r / 3), 11);
+    const lit = ei >= 0 && ei < owned;
+    const p = [P(c, r), P(c + 1, r), P(c + 1, r + 1), P(c, r + 1)];
+    if (lit) {   // 넓은 얼룩(3칸 단위)으로 풀 색 변화 — 밝은 풀밭을 살짝 초록 쪽으로
+      poly(g, p, `rgba(${n > 0.5 ? '40,70,20' : '60,58,18'},${0.14 + n * 0.14 + h * 0.05})`);
+      if (h > 0.965) { const q = P(c + 0.6, r + 0.6); g.fillStyle = '#7d786c'; g.fillRect(Math.round(q[0]), Math.round(q[1]), 2, 1); g.fillStyle = '#3d3a33'; g.fillRect(Math.round(q[0]), Math.round(q[1]) + 1, 2, 1); }
+    } else poly(g, p, `rgba(10,22,6,${ei >= 0 ? 0.34 + h * 0.08 : 0.16 + h * 0.06})`);   // 숲 바닥 · 영지 사이 길목
+  }
+  // 소유 영지 경계 (은은한 격자 + 테두리)
+  g.strokeStyle = 'rgba(20,30,10,.16)'; g.lineWidth = 1;
+  for (let i = 0; i < owned; i++) {
+    const o = getEstateOrigin(i);
+    g.beginPath();
+    for (let k = 0; k <= FIELD_COLS; k++) { const a = P(o.c + k, o.r), b = P(o.c + k, o.r + FIELD_ROWS); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); }
+    for (let k = 0; k <= FIELD_ROWS; k++) { const a = P(o.c, o.r + k), b = P(o.c + FIELD_COLS, o.r + k); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); }
+    g.stroke();
+  }
+  for (let i = 0; i < owned; i++) {
+    const o = getEstateOrigin(i);
+    poly(g, [P(o.c, o.r), P(o.c + FIELD_COLS, o.r), P(o.c + FIELD_COLS, o.r + FIELD_ROWS), P(o.c, o.r + FIELD_ROWS)], null, 'rgba(255,236,190,.35)', 1);
+  }
+  // 숲 (잠긴 영지 = 빽빽한 숲 · 영지 사이 길목 = 덤불·바위) — 사용자 제공 숲 시트에서 잘라낸 스프라이트
+  const trees = [];
+  for (let i = owned; i < MAX_ESTATES; i++) {
+    const o = getEstateOrigin(i);
+    for (let r = 0; r < FIELD_ROWS; r += 1.3) for (let c = 0; c < FIELD_COLS; c += 1.3) {
+      const u = o.c + c + hash2(i * 100 + c * 10, r * 10, 1) * 0.9 + 0.1, v = o.r + r + hash2(i * 100 + c * 10, r * 10, 2) * 0.9 + 0.1;
+      const q = hash2(c * 10, r * 10, i);
+      if (q < 0.08) continue;
+      trees.push([u, v, q < 0.2 ? FOREST_PROPS[Math.floor(hash2(u * 7, v * 7, 3) * FOREST_PROPS.length)] : FOREST_TREES[Math.floor(hash2(u * 10, v * 10, 7) * FOREST_TREES.length)]]);
+    }
+  }
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {   // 영지 사이 1칸 길목·바깥 테두리: 드문드문 덤불·바위
+    if (estateIndexAt(c, r) >= 0) continue;
+    const q = hash2(c, r, 21);
+    if (q < 0.16) trees.push([c + 0.5, r + 0.5, FOREST_PROPS[Math.floor(hash2(c, r, 22) * FOREST_PROPS.length)]]);
+    else if (q > 0.93) trees.push([c + 0.5, r + 0.6, FOREST_TREES[Math.floor(hash2(c, r, 23) * FOREST_TREES.length)]]);
+  }
+  trees.sort((a, b) => (a[0] + a[1]) - (b[0] + b[1]));
+  const ready = FOREST_TREES.every(k => sprites[k]);
+  for (const [u, v, k] of trees) {
+    const p = P(u, v), img = sprites[k], a = ART[k];
+    if (!img) { if (FOREST_TREES.includes(k)) { const t = treeSprite(Math.floor(hash2(u, v, 7) * 6)); g.drawImage(t, Math.round(p[0] - 13), Math.round(p[1] - 38)); } continue; }
+    const big = FOREST_TREES.includes(k);
+    g.fillStyle = 'rgba(12,20,6,.32)'; g.beginPath(); g.ellipse(p[0], p[1] - 1, a.span * (big ? 0.42 : 0.5), a.span * (big ? 0.18 : 0.2), 0, 0, Math.PI * 2); g.fill();
+    g.drawImage(img, Math.round(p[0] - a.ax), Math.round(p[1] - a.ay + (big ? 2 : 1)));
+  }
+  groundBake = cv; groundKey = groundKeyNow();
+  groundReady = ready && !!sprites.t_grass;
+}
+
+// ── 길 (등급별 텍스처 · 이웃 연결) ──
+// 흙길·돌길 텍스처는 위에서 본 그림이라 아이소메트릭 바닥면으로 투영, 포장도로는 이미 마름모 무늬라 그대로 사용
+const ROAD_STYLE = {
+  dirt:  { a: 0.17, edge: [['#4a3719', 0.07]], fill: '#a27d43', T: 90 },
+  stone: { a: 0.13, edge: [['#3b3122', 0.07]], fill: '#7d786b', T: 64 },
+  paved: { a: 0.08, edge: [['#24221d', 0.08], ['#a8a294', 0.045]], fill: '#8a857a', S: 0.8 }
+};
+const roadPatterns = new Map();
+function roadPattern(g, tier) {
+  const key = tier + (g === ctx ? '' : '_x');
+  if (roadPatterns.has(key)) return roadPatterns.get(key);
+  const img = sprites['t_' + tier];
+  if (!img) return null;
+  const p = g.createPattern(img, 'repeat'), st = ROAD_STYLE[tier];
+  if (st.T) { const k = 1 / st.T; p.setTransform(new DOMMatrix([32 * k, 16 * k, -32 * k, 16 * k, 0, 0])); }
+  else p.setTransform(new DOMMatrix([st.S, 0, 0, st.S, 0, 0]));
+  roadPatterns.set(key, p);
+  return p;
+}
+function roadMask(c, r) {
+  let m = 0;
+  const has = (dc, dr) => !!getBuildingAt(c + dc, r + dr);
+  if (has(1, 0)) m |= 1; if (has(0, 1)) m |= 2; if (has(-1, 0)) m |= 4; if (has(0, -1)) m |= 8;
+  return m;
+}
+function roadRects(mask, a) {
+  const b = 1 - a, rects = [[a, a, b, b]];
+  if (mask & 1) rects.push([b - 0.01, a, 1.02, b]);
+  if (mask & 2) rects.push([a, b - 0.01, b, 1.02]);
+  if (mask & 4) rects.push([-0.02, a, a + 0.01, b]);
+  if (mask & 8) rects.push([a, -0.02, b, a + 0.01]);
+  return rects;
+}
+function roadPath(g, c, r, rects, pad) {
+  g.beginPath();
+  for (const [u0, v0, u1, v1] of rects) {
+    const A = iso(c + u0 - pad, r + v0 - pad), B = iso(c + u1 + pad, r + v0 - pad), C = iso(c + u1 + pad, r + v1 + pad), D = iso(c + u0 - pad, r + v1 + pad);
+    g.moveTo(A.x, A.y); g.lineTo(B.x, B.y); g.lineTo(C.x, C.y); g.lineTo(D.x, D.y); g.closePath();
+  }
+}
+// list: [{c, r, tier}] — 모든 길의 테두리를 먼저, 노면을 나중에 그려 이음매 없이 연결
+function drawRoads(list, g = ctx) {
+  const prepared = list.map(o => { const st = ROAD_STYLE[o.tier] || ROAD_STYLE.dirt; return { ...o, st, rects: roadRects(o.mask ?? roadMask(o.c, o.r), st.a) }; });
+  for (let layer = 0; layer < 2; layer++)
+    for (const o of prepared) { const e = o.st.edge[layer]; if (!e) continue; roadPath(g, o.c, o.r, o.rects, e[1]); g.fillStyle = e[0]; g.fill(); }
+  for (const o of prepared) {
+    roadPath(g, o.c, o.r, o.rects, 0);
+    g.fillStyle = roadPattern(g, o.tier) || o.st.fill; g.fill();
+  }
+  // 흙길 가장자리 풀 · 돌길 경계 돌
+  for (const o of prepared) {
+    if (o.tier === 'paved') continue;
+    for (let i = 0; i < 4; i++) {
+      const h1 = hash2(o.c, o.r, i + 20), h2 = hash2(o.c, o.r, i + 40);
+      const side = Math.floor(hash2(o.c, o.r, i + 60) * 4), a = o.st.a, t = a + h1 * (1 - 2 * a);
+      const [u, v] = [[t, a], [1 - a, t], [t, 1 - a], [a, t]][side];
+      const mask = o.mask ?? roadMask(o.c, o.r);
+      if ((side === 0 && mask & 8) || (side === 1 && mask & 1) || (side === 2 && mask & 2) || (side === 3 && mask & 4)) continue;
+      const p = iso(o.c + u, o.r + v);
+      if (o.tier === 'stone') { g.fillStyle = '#9c968a'; g.fillRect(Math.round(p.x - 3), Math.round(p.y - 2), 6, 3); g.fillStyle = '#3d382f'; g.fillRect(Math.round(p.x - 3), Math.round(p.y + 1), 6, 1); }
+      else if (h2 > 0.4) { g.fillStyle = '#6c8a36'; g.fillRect(Math.round(p.x) - 2, Math.round(p.y) - 3, 1, 3); g.fillRect(Math.round(p.x), Math.round(p.y) - 4, 1, 4); g.fillRect(Math.round(p.x) + 2, Math.round(p.y) - 2, 1, 2); }
+    }
+  }
+}
+function drawRoad(c, r) { const b = grid[r]?.[c]; drawRoads([{ c, r, tier: b && b.type === 'belt' ? roadOf(b) : roadTier }]); }
+
+// ── 건물 그리기 ──
+const ART_BUILDINGS = new Set(['farm', 'bakery', 'mine', 'market', 'house', 'smithy', 'warehouse', 'lordCastle', 'coop', 'pigsty', 'stable']);
+function houseVariant(c, r) { return (c * 7 + r * 5) % 2; }
+// 반환: 화면(투영) 기준 윗변 y — 배지 위치용
+function drawBuildingBody(type, c, r, opts = {}) {
+  const s = buildingFootprint(type);
+  const front = iso(c + s.w, r + s.h);
+  if (opts.dim) ctx.filter = 'brightness(.55) saturate(.35)';
+  let topY = front.y - 60;
+  if (ART_BUILDINGS.has(type) && ART[type]) {
+    const sk = type === 'lordCastle' && !opts.ghost && siegeActive() && sprites.castleSiege ? 'castleSiege' : type;
+    const a = ART[sk], img = sprites[sk];
+    const k = (s.w + s.h) * ISO_HW / a.span;
+    if (img) {
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+      if (type === 'house' && houseVariant(c, r) === 1) { // 주택은 좌우 반전으로 변화
+        ctx.save(); ctx.translate(front.x, 0); ctx.scale(-1, 1);
+        ctx.drawImage(img, -a.ax * k, front.y - a.ay * k, img.width * k, img.height * k); ctx.restore();
+      } else ctx.drawImage(img, front.x - a.ax * k, front.y - a.ay * k, img.width * k, img.height * k);
+      ctx.imageSmoothingEnabled = false;
+      topY = front.y - a.ay * k;
+      if (a.sm && !opts.ghost) {
+        const flip = type === 'house' && houseVariant(c, r) === 1, sz = 0.7 + s.w * 0.25;
+        a.sm.forEach(([sx, sy], i) => drawSmokeAt(front.x + (flip ? -sx : sx) * k, front.y + sy * k, sz * (a.fire ? 1.5 : 1), c * 7 + r * 3 + i * 11, !!a.fire));
+      }
+      if (a.fire && !opts.ghost) a.fire.forEach(([fx, fy], i) => drawFlameAt(front.x + fx * k, front.y + fy * k, k * (i ? 9 : 16), i * 1.7 + c));
+    } else outlineDiamond(c, r, s, 'rgba(0,0,0,.3)', null);
+  } else if (type === 'belt') {
+    drawRoad(c, r); topY = front.y - 34;
+  } else {
+    const pb = procBuilding(type, type === 'house' ? houseVariant(c, r) : 0);
+    ctx.imageSmoothingEnabled = camera.zoom * DPR < 1.6;
+    ctx.drawImage(pb.cv, front.x - pb.ax * 2, front.y - pb.ay * 2, pb.cv.width * 2 / PROC_RES, pb.cv.height * 2 / PROC_RES);
+    ctx.imageSmoothingEnabled = false;
+    topY = front.y - (pb.ay - pb.top) * 2;
+    if (pb.props.length) {
+      ctx.imageSmoothingEnabled = true;
+      for (const pr of pb.props) {
+        const img = sprites[pr.key], a = ART[pr.key]; if (!img) continue;
+        const p = iso(c + pr.u, r + pr.v), k = pr.h * 2 / a.ay;
+        ctx.drawImage(img, p.x - a.ax * k, p.y - a.ay * k, img.width * k, img.height * k);
+      }
+      ctx.imageSmoothingEnabled = false;
+    }
+    if (!opts.ghost && pb.smoke.length) drawSmoke(front.x, front.y, pb.smoke, c * 3 + r);
+  }
+  if (opts.dim) ctx.filter = 'none';
+  return topY;
+}
+// 굴뚝 연기: 굴뚝 입구에서 피어올라 바람 방향(오른쪽 위)으로 흩어짐
+// 습격 중 성의 불꽃 (깜빡이는 화염 + 빛무리)
+function drawFlameAt(x, y, h, seed) {
+  const t = performance.now() / 1000, f = 0.75 + 0.25 * Math.sin(t * 13 + seed * 3) * Math.sin(t * 7.3 + seed);
+  const glow = ctx.createRadialGradient(x, y - h * 0.3, 0, x, y - h * 0.3, h * 2.2);
+  glow.addColorStop(0, `rgba(255,150,60,${0.35 * f})`); glow.addColorStop(1, 'rgba(255,120,40,0)');
+  ctx.fillStyle = glow; ctx.fillRect(x - h * 2.2, y - h * 2.5, h * 4.4, h * 4.4);
+  const w = h * 0.42;
+  const flame = (sc, col) => { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x - w * sc, y); ctx.quadraticCurveTo(x - w * sc, y - h * sc * 0.6, x + Math.sin(t * 9 + seed) * w * 0.4, y - h * sc * f); ctx.quadraticCurveTo(x + w * sc, y - h * sc * 0.6, x + w * sc, y); ctx.closePath(); ctx.fill(); };
+  flame(1, 'rgba(226,80,30,.85)'); flame(0.68, 'rgba(255,170,50,.9)'); flame(0.36, 'rgba(255,240,170,.95)');
+}
+function drawSmokeAt(x, y, sz, seed, dark) {
+  const t = performance.now() / 1000;
+  for (let i = 0; i < 6; i++) {
+    const ph = (t * 0.32 + i / 6 + (seed % 97) * 0.0137) % 1;
+    const px = x + (Math.sin(ph * 5 + seed) * 2.2 + ph * ph * 22) * sz, py = y - ph * 40 * sz;
+    const rad = (1.8 + ph * 4.8) * sz;
+    ctx.globalAlpha = (ph < 0.1 ? ph / 0.1 : 1 - ph * 0.9) * 0.85;
+    ctx.fillStyle = dark ? '#2f2b28' : '#6f6b64'; ctx.beginPath(); ctx.arc(px, py, rad, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = dark ? '#5a534c' : '#bdb8ac'; ctx.beginPath(); ctx.arc(px - rad * 0.3, py - rad * 0.3, rad * 0.62, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+function drawSmoke(fx, fy, pts, seed) {
+  const t = performance.now() / 1000;
+  for (const [sx, sy] of pts) {
+    for (let i = 0; i < 4; i++) {
+      const ph = ((t * 0.45 + i / 4 + seed * 0.13) % 1);
+      const x = fx + sx * 2 + Math.sin(ph * 5 + seed) * 4 + ph * 8, y = fy + sy * 2 - ph * 46;
+      ctx.globalAlpha = (1 - ph) * 0.45;
+      ctx.fillStyle = '#b9b4aa';
+      const r = 2 + ph * 5; ctx.fillRect(Math.round(x - r), Math.round(y - r), Math.round(r * 2), Math.round(r * 2));
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+function buildIcon(type) {
+  if (ART_BUILDINGS.has(type) && ART[type]) return ART[type].src;
+  try {
+    if (type === 'belt') return ART['t_' + roadTier].src;
+    return procBuilding(type, 1).cv.toDataURL();
+  } catch (e) { return null; }
+}
+
+function diamondPath(c, r, w, h, inset = 0) {
+  const a = iso(c + inset, r + inset), b = iso(c + w - inset, r + inset), d = iso(c + w - inset, r + h - inset), e = iso(c + inset, r + h - inset);
+  ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(d.x, d.y); ctx.lineTo(e.x, e.y); ctx.closePath();
+}
+function outlineDiamond(c, r, s, fill, stroke, lw = 2) {
+  diamondPath(c, r, s.w, s.h, 0.02);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+}
+
+const STATUS_META = {
+  ok:      { color: '#7ad36b', label: '가동 중' },
+  nostaff: { color: '#ff6b5e', label: '인력 부족', badge: '👤' },
+  paused:  { color: '#9a9184', label: '가동 중지', badge: '⏸' },
+  wait:    { color: '#ffb84d', label: '원료 대기', badge: '⏳' },
+  noroute: { color: '#ff9b4d', label: '경로 없음 (시설에 보관 중)', badge: '⛔' }
+};
+const toScr = (x, y) => [camera.x + x * camera.zoom, camera.y + y * camera.zoom];
+function screenSpace(fn) { ctx.save(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); fn(); ctx.restore(); }
+function drawBadgeW(px, py, text, stroke) { const [x, y] = toScr(px, py); screenSpace(() => drawBadge(x, y, text, stroke)); }
+function drawBadge(x, y, text, stroke) {
+  ctx.font = 'bold 12px "Galmuri11", sans-serif';
+  const w = Math.max(22, ctx.measureText(text).width + 12), h = 18;
+  ctx.fillStyle = 'rgba(24,19,13,.92)'; ctx.fillRect(Math.round(x - w / 2), Math.round(y), w, h);
+  ctx.strokeStyle = stroke; ctx.lineWidth = 1.5; ctx.strokeRect(Math.round(x - w / 2), Math.round(y), w, h);
+  ctx.fillStyle = '#fff4cf'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, x, y + h / 2 + 0.5);
+}
+function drawPath(route, color, width, animate) {
+  if (!route || route.length < 2) return;
+  ctx.save();
+  ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  if (animate) { ctx.setLineDash([8, 8]); ctx.lineDashOffset = -(performance.now() / 40) % 16; }
+  ctx.beginPath();
+  route.forEach((p, i) => { const q = iso(p.c + 0.5, p.r + 0.5); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); });
+  ctx.stroke();
+  ctx.restore();
+}
+function routesOf(e) {
+  const b = e.b, out = [];
+  if (b.type === 'farm' || b.type === 'mine') { const rr = rawRoute(b, e.c, e.r); if (rr.route) out.push({ route: rr.route, kind: b.type === 'farm' ? 'wheat' : 'ore' }); }
+  if (b.type === 'bakery' || b.type === 'smithy') { const s = storageRoute(b, e.c, e.r); if (s) out.push({ route: s, kind: b.type === 'bakery' ? 'bread' : 'gear' }); }
+  return out;
+}
+
+const STACK_BADGE = { farm: ['wheatStack', '🌾'], mine: ['oreStack', '⛏️'], bakery: ['breadStack', '🍞'], smithy: ['gearStack', '⚔️'], coop: ['eggStack', '🥚'], pigsty: ['meatStack', '🍖'], stable: ['horseStack', '🐴'] };
+// 운반하는 영지민
+const CARRIER = { wheat: 'c_wheat', ore: 'c_ore', bread: 'c_bread', gear: 'c_gear', egg: 'c_egg', meat: 'c_meat', horse: 'c_horse' };
+function drawCarrier(it) {
+  const p = isoW(it.x, it.y);
+  if (it._lx !== undefined && Math.abs(p.x - it._lx) > 0.05) it._face = p.x > it._lx ? 1 : -1;
+  it._lx = p.x;
+  const key = CARRIER[it.kind], img = sprites[key], a = ART[key];
+  ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(p.x, p.y, 7, 3, 0, 0, Math.PI * 2); ctx.fill();
+  if (!img) { ctx.fillStyle = ITEM_COLORS[it.kind]; ctx.fillRect(p.x - 3, p.y - 12, 6, 12); return; }
+  const H = it.kind === 'horse' ? 28 : 24, k = H / a.ay, bob = paused ? 0 : Math.abs(Math.sin(performance.now() / 110 + it.x * 0.05)) * 1.5;
+  ctx.save(); ctx.translate(p.x, p.y - bob);
+  if (it._face === 1) ctx.scale(-1, 1);
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(img, -a.ax * k, -a.ay * k, img.width * k, img.height * k);
+  ctx.restore();
+}
+
+let vignette = null, vignetteKey = '';
+function draw() {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#15170f'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.setTransform(camera.zoom * DPR, 0, 0, camera.zoom * DPR, camera.x * DPR, camera.y * DPR);
+  ctx.imageSmoothingEnabled = false;
+  if (groundKey !== groundKeyNow() || (!groundReady && FOREST_TREES.every(k => sprites[k]) && sprites.t_grass && sprites.t_grass2)) bakeGround();
+  if (groundBake) ctx.drawImage(groundBake, -PROJ_W / 2 - BAKE_PAD * BAKE_S, -BAKE_PAD * BAKE_S, groundBake.width * BAKE_S, groundBake.height * BAKE_S);
+
+  // 화면 안쪽만 그리기
+  const vx0 = -camera.x / camera.zoom - 160, vy0 = -camera.y / camera.zoom - 200;
+  const vx1 = vx0 + viewW / camera.zoom + 320, vy1 = vy0 + viewH / camera.zoom + 400;
+  const visible = (c, r, w = 1, h = 1) => { const a = iso(c, r + h), b = iso(c + w, r), t = iso(c, r), f = iso(c + w, r + h); return b.x >= vx0 && a.x <= vx1 && f.y >= vy0 && t.y - 200 <= vy1; };
+
+  // 잠긴 영지 이름
+  if (camera.zoom < 0.6) {
+    for (let i = state.estates; i < MAX_ESTATES; i++) {
+      const o = getEstateOrigin(i), p = iso(o.c + FIELD_COLS / 2, o.r + FIELD_ROWS / 2);
+      const t = `🌲 ${ESTATE_NAMES[i]}${i === state.estates ? ' (다음 영지전)' : ''}`;
+      const [x, y] = toScr(p.x, p.y);
+      screenSpace(() => {
+        ctx.font = 'bold 13px "Galmuri11", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        const w = ctx.measureText(t).width + 18;
+        ctx.fillStyle = 'rgba(12,14,8,.78)'; ctx.fillRect(Math.round(x - w / 2), Math.round(y - 12), w, 24);
+        ctx.strokeStyle = i === state.estates ? '#b08a3a' : '#3b4a2a'; ctx.lineWidth = 1.5; ctx.strokeRect(Math.round(x - w / 2), Math.round(y - 12), w, 24);
+        ctx.fillStyle = i === state.estates ? '#ffcf7a' : '#b9c9a8'; ctx.fillText(t, x, y + 1);
+      });
+    }
+  }
+  // 건설 모드: 격자 강조
+  const tool = state.selectedTool;
+  if (tool && (BUILDINGS[tool] || tool === 'move-building')) {
+    const ei = estateIndexAt(hoverTile.c, hoverTile.r);
+    if (ei >= 0 && ei < state.estates) {
+      const o = getEstateOrigin(ei);
+      ctx.strokeStyle = 'rgba(255,240,200,.18)'; ctx.lineWidth = 1; ctx.beginPath();
+      for (let k = 0; k <= FIELD_COLS; k++) { const a = iso(o.c + k, o.r), b = iso(o.c + k, o.r + FIELD_ROWS); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); }
+      for (let k = 0; k <= FIELD_ROWS; k++) { const a = iso(o.c, o.r + k), b = iso(o.c + FIELD_COLS, o.r + k); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); }
+      ctx.stroke();
+    }
+  }
+
+  // 길
+  drawRoads(buildingsList.filter(e => e.b.type === 'belt' && visible(e.c, e.r)).map(e => ({ c: e.c, r: e.r, tier: roadOf(e.b) })));
+  // 선택한 시설 바닥 표시 (건물 아래)
+  const sel = state.selectedBuilding;
+  const selB = sel ? grid[sel.r]?.[sel.c] : null;
+  if (selB) {
+    const s = buildingFootprint(selB.type);
+    ctx.save(); outlineDiamond(sel.c, sel.r, s, 'rgba(255,217,138,.16)', null);
+    ctx.setLineDash([10, 6]); ctx.lineDashOffset = -(performance.now() / 50) % 16; outlineDiamond(sel.c, sel.r, s, null, '#ffd98a', 2.5); ctx.restore();
+  }
+
+  // 깊이 정렬: 건물 + 운반 영지민
+  const objs = [];
+  for (const e of buildingsList) {
+    if (e.b.type === 'belt') continue;
+    const s = buildingFootprint(e.b.type);
+    if (!visible(e.c, e.r, s.w, s.h)) continue;
+    objs.push({ d: e.c + s.w / 2 + e.r + s.h / 2, e, s });
+  }
+  for (const it of items) objs.push({ d: it.x / TILE_SIZE + it.y / TILE_SIZE + 0.01, it });
+  objs.sort((a, b) => a.d - b.d);
+  const labels = [];
+  for (const o of objs) {
+    if (o.it) { drawCarrier(o.it); continue; }
+    const { e, s } = o, b = e.b;
+    const st = facilityStatus.get(b);
+    const topY = drawBuildingBody(b.type, e.c, e.r, { dim: st === 'paused' || st === 'nostaff' });
+    labels.push({ e, s, st, topY });
+  }
+
+  // 물류 경로
+  if (showOverlay) for (const e of buildingsList) for (const R of routesOf(e)) drawPath(R.route, ITEM_COLORS[R.kind] + 'cc', 5, true);
+  if (selB) for (const R of routesOf({ b: selB, c: sel.c, r: sel.r })) drawPath(R.route, ITEM_COLORS[R.kind], 6, true);
+
+  // 시설 라벨 (재고 · 진행 막대 · 상태) — 화면 고정 크기
+  const Z = camera.zoom;
+  screenSpace(() => {
+    for (const L of labels) {
+      const { e, s, st } = L, b = e.b;
+      const cxw = iso(e.c + s.w / 2, e.r + s.h / 2).x, fw = iso(e.c + s.w, e.r + s.h);
+      const [cx, top] = toScr(cxw, Math.max(L.topY, fw.y - 220)), [fx, fy] = toScr(fw.x, fw.y);
+      const meta = STATUS_META[st];
+      if (Z >= 0.42) {
+        if (b.type === 'lordCastle') drawBadge(cx, top - 24, '🏰 영주성', '#ffd98a');
+        if (STACK_BADGE[b.type]) {
+          const cfg = STACK_BADGE[b.type];
+          const stock = Math.max(0, Math.floor(+b[cfg[0]] || 0));
+          let txt = `${cfg[1]} ${stock}`;
+          if (PROCESSORS[b.type]) txt += ` · ${PROCESSORS[b.type].input === 'wheat' ? '🌾' : '🪨'}${Math.floor(b.buffer || 0)}`;
+          if (stock > 0 || Z >= 1.1) drawBadge(cx, top - 24, txt, stock >= 20 ? '#ff9b4d' : '#f2d36b');
+        }
+        if (WORKER_BUILDING_TYPES.has(b.type)) {
+          const gw = Math.max(26, Math.min(56, 44 * Z)), gx = Math.round(fx - gw / 2), gy = Math.round(fy + 3);
+          ctx.fillStyle = 'rgba(0,0,0,.8)'; ctx.fillRect(gx - 1, gy - 1, gw + 2, 6);
+          ctx.fillStyle = b.type === 'market' ? '#ffd166' : '#8fd14f'; ctx.fillRect(gx, gy, gw * Math.max(0, Math.min(1, b.progress || 0)), 4);
+          if (prioOf(b) === 2) { ctx.fillStyle = '#9fe0ff'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('▲', gx - 8, gy + 2); }
+        }
+      }
+      if (meta && meta.badge && WORKER_BUILDING_TYPES.has(b.type)) {
+        const bx = Z >= 0.42 ? cx + 34 : cx, by = Z >= 0.42 ? top - 15 : top + 4, R = Z >= 0.42 ? 10 : 7;
+        ctx.fillStyle = 'rgba(24,19,13,.92)'; ctx.beginPath(); ctx.arc(bx, by, R, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = meta.color; ctx.lineWidth = 2; ctx.stroke();
+        if (R > 8) { ctx.font = '11px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.fillText(meta.badge, bx, by + 0.5); }
+      }
+    }
+    for (const ft of floatingTexts) {
+      const [x, y] = toScr(ft.x, ft.y);
+      ctx.font = 'bold 14px "Galmuri11", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.globalAlpha = Math.max(0, Math.min(1, ft.life / 1.0));
+      ctx.strokeStyle = '#1a1815'; ctx.lineWidth = 3; ctx.strokeText(ft.text, x, y);
+      ctx.fillStyle = ft.color; ctx.fillText(ft.text, x, y);
+      ctx.globalAlpha = 1;
+    }
+  });
+  drawPreview();
+
+  // 비네트 (분위기)
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const vk = canvas.width + 'x' + canvas.height;
+  if (vk !== vignetteKey) {
+    vignetteKey = vk;
+    vignette = ctx.createRadialGradient(canvas.width / 2, canvas.height / 2, Math.min(canvas.width, canvas.height) * 0.35, canvas.width / 2, canvas.height / 2, Math.max(canvas.width, canvas.height) * 0.75);
+    vignette.addColorStop(0, 'rgba(10,8,4,0)'); vignette.addColorStop(1, 'rgba(10,8,4,.55)');
+  }
+  ctx.fillStyle = vignette; ctx.fillRect(0, 0, canvas.width, canvas.height);
+}
+
+function drawPreview() {
+  const { c, r } = hoverTile;
+  if (c < 0 || r < 0 || c >= COLS || r >= ROWS) return;
+  const tool = state.selectedTool;
+  const badgeAt = (cc, rr, w, text, col) => { const p = iso(cc + w / 2, rr); drawBadgeW(p.x, p.y - 40, text, col); };
+  if (tool === 'move-building' && state.selectedBuilding) {
+    const moving = grid[state.selectedBuilding.r]?.[state.selectedBuilding.c];
+    if (!moving) return;
+    const s = buildingFootprint(moving.type);
+    const ok = footprintValid(c, r, moving.type, moving);
+    outlineFootprint(c, r, s, ok);
+    ctx.globalAlpha = .6; drawBuildingBody(moving.type, c, r, { ghost: true }); ctx.globalAlpha = 1;
+    return;
+  }
+  if (tool === 'autoroad') {
+    const h = getBuildingAt(c, r);
+    if (autoRoadSource) {
+      const sb = grid[autoRoadSource.r]?.[autoRoadSource.c];
+      if (sb) outlineDiamond(autoRoadSource.c, autoRoadSource.r, buildingFootprint(sb.type), 'rgba(159,224,255,.12)', '#9fe0ff', 3);
+      if (h && h.building.type !== 'belt' && sb && h.building !== sb) {
+        const plan = planAutoRoad(autoRoadSource, h);
+        if (plan) {
+          ctx.globalAlpha = .8; drawRoads(plan.newTiles.map(p => ({ c: p.c, r: p.r, tier: autoRoadTier }))); ctx.globalAlpha = 1;
+          for (const p of plan.newTiles) { diamondPath(p.c, p.r, 1, 1, 0.12); ctx.fillStyle = 'rgba(159,224,255,.22)'; ctx.fill(); }
+          badgeAt(c, r, 1, `${ROAD_TIERS[autoRoadTier].name} ${plan.newTiles.length}칸 · 💰${plan.newTiles.length * ROAD_TIERS[autoRoadTier].cost}`, '#9fe0ff');
+        }
+      }
+    }
+    if (h && h.building.type !== 'belt') outlineDiamond(h.c, h.r, buildingFootprint(h.building.type), null, '#ffd98a', 2);
+    return;
+  }
+  if (tool === 'demolish') {
+    const h = getBuildingAt(c, r);
+    const s = h ? buildingFootprint(h.building.type) : { w: 1, h: 1 };
+    outlineDiamond(h ? h.c : c, h ? h.r : r, s, 'rgba(255,60,50,.28)', '#ff5d4d', 2.5);
+    return;
+  }
+  if (tool && BUILDINGS[tool]) {
+    const s = buildingFootprint(tool);
+    const exB = tool === 'belt' ? getBuildingAt(c, r) : null;
+    const isUp = exB && exB.building.type === 'belt' && ROAD_ORDER.indexOf(roadTier) > ROAD_ORDER.indexOf(roadOf(exB.building));
+    const ok = isUp || (footprintValid(c, r, tool) && !buildBlockReason(tool));
+    if (isUp) outlineDiamond(c, r, s, 'rgba(159,224,255,.18)', '#9fe0ff', 2.5); else outlineFootprint(c, r, s, ok);
+    if (tool === 'belt') {
+      const ex = getBuildingAt(c, r);
+      if (!ex && isUnlockedTile(c, r)) { ctx.globalAlpha = .75; drawRoads([{ c, r, tier: roadTier }]); ctx.globalAlpha = 1; }
+      else if (ex && ex.building.type === 'belt' && ROAD_ORDER.indexOf(roadTier) > ROAD_ORDER.indexOf(roadOf(ex.building))) {
+        ctx.globalAlpha = .8; drawRoads([{ c, r, tier: roadTier }]); ctx.globalAlpha = 1;
+        badgeAt(c, r, 1, `⬆ ${ROAD_TIERS[roadTier].name} 💰${ROAD_TIERS[roadTier].cost - ROAD_TIERS[roadOf(ex.building)].cost}`, '#9fe0ff');
+        return;
+      }
+    }
+    else { ctx.globalAlpha = .62; drawBuildingBody(tool, c, r, { ghost: true }); ctx.globalAlpha = 1; }
+    const reason = footprintValid(c, r, tool) ? buildBlockReason(tool) : (isUnlockedTile(c, r) ? '' : '잠긴 땅');
+    if (reason) badgeAt(c, r, s.w, reason, '#ff6b5e');
+    return;
+  }
+  if (!isUnlockedTile(c, r)) return;
+  const h = getBuildingAt(c, r);
+  const s = h ? buildingFootprint(h.building.type) : { w: 1, h: 1 };
+  outlineDiamond(h ? h.c : c, h ? h.r : r, s, h ? 'rgba(255,209,102,.12)' : null, '#ffd166', 2);
+}
+function outlineFootprint(c, r, s, ok) { outlineDiamond(c, r, s, ok ? 'rgba(120,255,120,.16)' : 'rgba(255,77,77,.2)', ok ? '#8dff8d' : '#ff4d4d', 2.5); }
+
+// ── 미니맵 (아이소메트릭) ──
+const MINI_SC = () => minimap.width / PROJ_W;
+function miniP(u, v) { const sc = MINI_SC(), p = iso(u, v); return [(p.x + PROJ_W / 2) * sc, p.y * sc + 4]; }
+function drawMinimap() {
+  const W = minimap.width, H = minimap.height;
+  mctx.fillStyle = '#16140f'; mctx.fillRect(0, 0, W, H);
+  const dia = (u, v, w, h, col) => { const a = miniP(u, v), b = miniP(u + w, v), c = miniP(u + w, v + h), d = miniP(u, v + h); mctx.fillStyle = col; mctx.beginPath(); mctx.moveTo(...a); mctx.lineTo(...b); mctx.lineTo(...c); mctx.lineTo(...d); mctx.closePath(); mctx.fill(); };
+  for (let i = 0; i < MAX_ESTATES; i++) {
+    const o = getEstateOrigin(i);
+    dia(o.c, o.r, FIELD_COLS, FIELD_ROWS, i < state.estates ? '#536b2b' : (i === state.estates ? '#34481f' : '#22311a'));
+  }
+  const col = { belt: '#c9a978', farm: '#e6c84a', bakery: '#e3874a', mine: '#9fb3c8', smithy: '#d46a6a', market: '#4fd18b', house: '#c08a5c', warehouse: '#a37a4a', lordCastle: '#ffe28a', coop: '#efe3b0', pigsty: '#e9a0a0', stable: '#a8744a' };
+  for (const e of buildingsList) {
+    const s = buildingFootprint(e.b.type);
+    dia(e.c, e.r, s.w, s.h, col[e.b.type] || '#fff');
+    const st = facilityStatus.get(e.b);
+    if (st === 'nostaff' || st === 'noroute') { const p = miniP(e.c, e.r); mctx.fillStyle = '#ff4d4d'; mctx.fillRect(p[0] - 1, p[1], 3, 3); }
+  }
+  const sc = MINI_SC();
+  const vx = (-camera.x / camera.zoom + PROJ_W / 2) * sc, vy = -camera.y / camera.zoom * sc + 4;
+  mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5; mctx.strokeRect(vx, vy, viewW / camera.zoom * sc, viewH / camera.zoom * sc);
+}

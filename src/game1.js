@@ -1,0 +1,125 @@
+'use strict';
+// =====================================================================
+//  왕국건설 v2.3 — 픽셀 영지 (아이소메트릭 픽셀 아트 개편)
+//  v2.2 Civilio 방향 접목판 기반
+//  · 원본 v2.1의 생산/운송/습격/영지전 규칙을 유지하면서
+//  · Civilio 방향(창고 중심 저장, 기아 규칙, 인력 회수 우선순위,
+//    단축키 체계, 상위 지도·통계·기술 발전도, 자동화의 자동화)을 접목
+// =====================================================================
+const GAME_VERSION = 'v2.3';
+const SAVE_KEY_AUTO = 'kingdomBuilder.autosave';
+const SAVE_KEY_SLOT = n => 'kingdomBuilder.slot' + n;
+
+const canvasWrap = document.getElementById('canvas-wrap');
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const minimap = document.getElementById('minimap');
+const mctx = minimap.getContext('2d');
+
+const TILE_SIZE = 40;
+const FIELD_COLS = 21;
+const FIELD_ROWS = 21;
+const FIELD_GAP = 1;
+const MAX_ESTATES = 9;
+const ESTATE_STRIDE_X = FIELD_COLS + FIELD_GAP;
+const ESTATE_STRIDE_Y = FIELD_ROWS + FIELD_GAP;
+const ESTATE_POSITIONS = [[1,1],[0,1],[2,1],[1,0],[1,2],[0,0],[2,0],[0,2],[2,2]];
+const ESTATE_NAMES = ['중앙 영지','서쪽 영지','동쪽 영지','북쪽 영지','남쪽 영지','북서 영지','북동 영지','남서 영지','남동 영지'];
+const ROWS = FIELD_ROWS * 3 + FIELD_GAP * 2;
+const COLS = FIELD_COLS * 3 + FIELD_GAP * 2;
+const WORLD_W = COLS * TILE_SIZE;
+const WORLD_H = ROWS * TILE_SIZE;
+const MAX_POP_CAP = 300;
+const MIN_POP = 5;              // 최소 인구 보장 (원본 규칙 유지)
+const FOOD_INTERVAL = 15;       // 15초마다 식량 소비 (원본)
+const STARVE_LIMIT = 60;        // Civilio: 기아 연속 60초 → 인구 -1
+const WAVE_INTERVAL = 45;
+const WALL_MAX = 1000;
+const REPAIR_COST = 500;
+const SELL_PRICE = { wheat: 6, ore: 10, bread: 12, gear: 25, egg: 4, meat: 16, horse: 60 };
+// ── 축산물 (v2.4) · 시장 교역 ──
+const LIVESTOCK = ['egg', 'meat', 'horse'];                       // 양계장 · 돼지 농장 · 마구간 생산품
+const GOODS = ['wheat', 'ore', 'bread', 'gear', 'egg', 'meat', 'horse'];
+const BUY_PRICE = { egg: 9, meat: 32, horse: 120 };               // 시장에서 금화로 구매
+const HIRE_COST = { egg: 12, meat: 5, horse: 1 };                 // 이만큼 내주면 영지민 1명 합류 (인력 교환)
+// 식량 가치 — 15초마다 인구 10명당 식량 1 을 먹음. 값싼 것부터 소비 (달걀 → 빵 → 고기)
+const FOOD_VALUE = { egg: 0.5, bread: 1.5, meat: 2 };
+const FOOD_ORDER = ['egg', 'bread', 'meat'];
+const RES = {
+  gold:  { icon: '💰', name: '금화' },
+  wheat: { icon: '🌾', name: '밀' },
+  bread: { icon: '🍞', name: '빵' },
+  ore:   { icon: '⛏️', name: '철광석' },
+  gear:  { icon: '⚔️', name: '무구' },
+  egg:   { icon: '🥚', name: '달걀' },
+  meat:  { icon: '🍖', name: '고기' },
+  horse: { icon: '🐴', name: '말' }
+};
+const ITEM_COLORS = { wheat: '#f2d36b', ore: '#9fb3c8', bread: '#e39b5a', gear: '#ff7b7b', egg: '#f4efe0', meat: '#d9776b', horse: '#a8744a' };
+
+function getEstateOrigin(index) {
+  const [gx, gy] = ESTATE_POSITIONS[index] || ESTATE_POSITIONS[0];
+  return { c: gx * ESTATE_STRIDE_X, r: gy * ESTATE_STRIDE_Y };
+}
+function getMaxPopCap() { return MAX_POP_CAP * Math.max(1, Number(state.estates) || 1); }
+function estateIndexAt(c, r) {
+  for (let i = 0; i < MAX_ESTATES; i++) {
+    const o = getEstateOrigin(i);
+    if (c >= o.c && c < o.c + FIELD_COLS && r >= o.r && r < o.r + FIELD_ROWS) return i;
+  }
+  return -1;
+}
+function isUnlockedTile(c, r) {
+  if (r < 0 || r >= ROWS || c < 0 || c >= COLS) return false;
+  const i = estateIndexAt(c, r);
+  return i >= 0 && i < state.estates;
+}
+
+// ── 아이소메트릭 투영 · 카메라 ──────────────────────────
+// 시뮬레이션은 격자 좌표(px = 칸 × TILE_SIZE)를 그대로 쓰고, 그리기만 2:1 아이소메트릭으로 투영
+const ISO_HW = 32, ISO_HH = 16;               // 타일 다이아몬드 반폭/반높이 (투영 픽셀)
+function iso(u, v) { return { x: (u - v) * ISO_HW, y: (u + v) * ISO_HH }; }   // u,v: 칸 단위
+function isoW(wx, wy) { return iso(wx / TILE_SIZE, wy / TILE_SIZE); }        // 격자 픽셀 → 투영
+function unIso(px, py) { const a = px / ISO_HW, b = py / ISO_HH; return { u: (a + b) / 2, v: (b - a) / 2 }; }
+const PROJ_W = (COLS + ROWS) * ISO_HW, PROJ_H = (COLS + ROWS) * ISO_HH;
+const camera = { x: 0, y: 0, zoom: 1, minZoom: 0.18, maxZoom: 3.5 };
+let viewW = 800, viewH = 600, DPR = 1;
+function resizeCanvas() {
+  const rect = canvasWrap.getBoundingClientRect();
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  viewW = Math.max(1, rect.width); viewH = Math.max(1, rect.height);
+  canvas.width = Math.round(viewW * DPR);
+  canvas.height = Math.round(viewH * DPR);
+  ctx.imageSmoothingEnabled = false;
+}
+function resetCamera() {
+  const ew = (FIELD_COLS + FIELD_ROWS) * ISO_HW, eh = (FIELD_COLS + FIELD_ROWS) * ISO_HH;
+  focusEstate(0, Math.max(camera.minZoom, Math.min(1.6, viewW / (ew + 60), viewH / (eh + 140))));
+}
+function focusEstate(i, zoom) {
+  if (zoom) camera.zoom = zoom;
+  const o = getEstateOrigin(i);
+  centerOnWorld((o.c + FIELD_COLS / 2) * TILE_SIZE, (o.r + FIELD_ROWS / 2) * TILE_SIZE - TILE_SIZE);
+  updateZoomUI();
+}
+function centerOnProj(px, py) { camera.x = viewW / 2 - px * camera.zoom; camera.y = viewH / 2 - py * camera.zoom; }
+function centerOnWorld(wx, wy) { const p = isoW(wx, wy); centerOnProj(p.x, p.y); }
+function fitAllEstates() {
+  camera.zoom = Math.max(camera.minZoom, Math.min(viewW / (PROJ_W + 80), viewH / (PROJ_H + 160)));
+  centerOnProj(0, PROJ_H / 2 + 20);
+  updateZoomUI();
+}
+function adjustZoom(delta) { zoomAtPoint(viewW / 2, viewH / 2, camera.zoom * (delta > 0 ? 1.2 : 1 / 1.2)); }
+function zoomAtPoint(sx, sy, nextZoom) {
+  const z = Math.max(camera.minZoom, Math.min(camera.maxZoom, nextZoom));
+  const wx = (sx - camera.x) / camera.zoom, wy = (sy - camera.y) / camera.zoom;
+  camera.zoom = z;
+  camera.x = sx - wx * z; camera.y = sy - wy * z;
+  updateZoomUI();
+}
+function updateZoomUI() { document.getElementById('zoom-label').textContent = `${Math.round(camera.zoom * 100)}%`; }
+// 화면 좌표 → 격자 픽셀 좌표 (Math.floor(x / TILE_SIZE) 로 칸)
+function screenToWorld(sx, sy) { const t = unIso((sx - camera.x) / camera.zoom, (sy - camera.y) / camera.zoom); return { x: t.u * TILE_SIZE, y: t.v * TILE_SIZE }; }
+window.addEventListener('resize', () => { resizeCanvas(); });
+
+// ── 스프라이트 (사용자 제공 픽셀 아트) ─────────────────

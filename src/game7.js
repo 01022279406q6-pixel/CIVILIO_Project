@@ -1,0 +1,561 @@
+
+// ── 모달 ───────────────────────────────────────────────
+let openModalId = null;
+function openModal(id) {
+  document.querySelectorAll('#veil .modal').forEach(m => m.style.display = 'none');
+  const m = document.getElementById('modal-' + id);
+  if (!m) return;
+  openModalId = id;
+  ({ overview: renderOverview, report: renderReport, tech: renderTech, help: renderHelp, settings: renderSettings })[id]?.();
+  m.style.display = 'block';
+  document.getElementById('veil').classList.add('show');
+  hideTip();
+}
+function closeModal() {
+  openModalId = null;
+  document.getElementById('veil').classList.remove('show');
+  document.querySelectorAll('#veil .modal').forEach(m => m.style.display = 'none');
+}
+function toggleModal(id) { if (openModalId === id) closeModal(); else openModal(id); }
+const xBtn = '<button class="x" onclick="closeModal()">닫기 Esc</button>';
+
+function renderOverview() {
+  const counts = Array.from({ length: MAX_ESTATES }, () => ({ fac: 0, run: 0, house: 0, road: 0, wh: 0 }));
+  for (const e of buildingsList) {
+    const i = estateIndexAt(e.c, e.r); if (i < 0) continue;
+    const t = e.b.type, k = counts[i];
+    if (WORKER_BUILDING_TYPES.has(t)) { k.fac++; if (facilityStatus.get(e.b) === 'ok' || facilityStatus.get(e.b) === 'wait') k.run++; }
+    else if (t === 'house') k.house++; else if (t === 'belt') k.road++; else if (t === 'warehouse') k.wh++;
+  }
+  const cells = [];
+  for (let gy = 0; gy < 3; gy++) for (let gx = 0; gx < 3; gx++) {
+    const i = ESTATE_POSITIONS.findIndex(([a, b]) => a === gx && b === gy);
+    const k = counts[i];
+    if (i < state.estates) cells.push(`<div class="estate" onclick="closeModal();focusEstate(${i})"><h5>🏰 ${ESTATE_NAMES[i]}</h5>
+      <div>🏭 생산 시설 ${k.fac} (가동 ${k.run})<br>🏠 주택 ${k.house} · 📦 창고 ${k.wh}<br>🛤️ 길 ${k.road}칸</div>
+      <div class="muted" style="margin-top:4px">클릭: 이 영지로 이동</div></div>`);
+    else cells.push(`<div class="estate locked ${i === state.estates ? 'next' : ''}"><h5>🌲 ${ESTATE_NAMES[i]}</h5><div>${i === state.estates ? '<b class="amber">다음 영지전 대상</b><br>승리 시 이 땅을 얻습니다.' : `미개척 (${i + 1}번째 영지)`}</div></div>`);
+  }
+  const pp = Math.min(1, state.pop / WAR.pop), gp = Math.min(1, state.gold / WAR.gold);
+  document.getElementById('modal-overview').innerHTML = `<h2>🗺️ 영지 지도 ${xBtn}</h2>
+    <div class="sub">상위 지도 — 영지를 클릭하면 해당 영지(하위 지도)로 이동합니다. 보유 ${state.estates}/${MAX_ESTATES}</div>
+    <div class="grid3">${cells.join('')}</div>
+    <div class="card" style="margin-top:14px"><h4 style="color:var(--gold);margin-bottom:8px">⚔️ 영지전 조건</h4>
+      <div style="display:grid;grid-template-columns:90px 1fr 110px;gap:6px 10px;align-items:center;font-size:12px">
+        <span>👥 인구</span><div class="pbar"><i style="width:${pp * 100}%;background:#8cc4ff"></i></div><span>${state.pop} / ${WAR.pop}</span>
+        <span>💰 금화</span><div class="pbar"><i style="width:${gp * 100}%;background:#f0c45c"></i></div><span>${Math.floor(state.gold).toLocaleString()} / ${WAR.gold.toLocaleString()}</span>
+      </div>
+      <button class="btn2 red" style="width:100%;margin-top:10px" ${warEligible() ? '' : 'disabled'} onclick="openWarModal()">⚔️ 영지전 시작 (승리 확률 ${(warWinChance() * 100).toFixed(2)}%)</button>
+    </div>`;
+}
+
+function sparkline(cv, data, color, label) {
+  const w = cv.clientWidth || 220, h = cv.clientHeight || 90;
+  cv.width = w * DPR; cv.height = h * DPR;
+  const g = cv.getContext('2d');
+  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  g.clearRect(0, 0, w, h);
+  g.font = '11px sans-serif'; g.fillStyle = '#a99d8a'; g.textBaseline = 'top';
+  g.fillText(label, 8, 6);
+  if (data.length < 2) { g.fillText('데이터 수집 중… (5초마다 기록)', 8, 40); return; }
+  const min = Math.min(...data), max = Math.max(...data), span = Math.max(1, max - min);
+  const px = i => 8 + i / (data.length - 1) * (w - 16), py = v => h - 10 - (v - min) / span * (h - 34);
+  g.strokeStyle = color; g.lineWidth = 2; g.lineJoin = 'round';
+  g.beginPath(); data.forEach((v, i) => i ? g.lineTo(px(i), py(v)) : g.moveTo(px(i), py(v))); g.stroke();
+  g.fillStyle = color; g.beginPath(); g.arc(px(data.length - 1), py(data[data.length - 1]), 3, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#f1e7d3'; g.textAlign = 'right'; g.font = 'bold 12px sans-serif';
+  g.fillText(Math.floor(data[data.length - 1]).toLocaleString(), w - 8, 5);
+  g.textAlign = 'left'; g.font = '10px sans-serif'; g.fillStyle = '#7d7265';
+  g.fillText(`최소 ${Math.floor(min)} · 최대 ${Math.floor(max)}`, 8, 20);
+}
+let reportBuiltAt = 0;
+function renderReport() {
+  const el = document.getElementById('modal-report');
+  if (openModalId === 'report' && el.dataset.built && performance.now() - reportBuiltAt < 900) return;
+  reportBuiltAt = performance.now();
+  const R = rates();
+  const f = v => v == null ? '—' : v.toFixed(1);
+  const rows = ['wheat', 'bread', 'egg', 'meat', 'ore', 'gear', 'horse', 'gold'].map(k => {
+    const x = R[k];
+    const net = x ? x.net : null;
+    return `<tr><td>${RES[k].icon} ${RES[k].name}</td><td>${Math.floor(state[k]).toLocaleString()}</td><td class="good">${x ? '+' + f(x.prod) : '—'}</td><td class="warn">${x ? '−' + f(x.cons) : '—'}</td><td class="${net > 0 ? 'good' : net < 0 ? 'warn' : ''}">${net == null ? '—' : (net >= 0 ? '+' : '') + f(net)}</td></tr>`;
+  }).join('');
+  const types = ['farm', 'bakery', 'coop', 'pigsty', 'mine', 'smithy', 'stable', 'market'];
+  const fac = types.map(t => {
+    const c = { n: 0, ok: 0, nostaff: 0, paused: 0, wait: 0, noroute: 0 };
+    for (const e of buildingsList) if (e.b.type === t) { c.n++; const s = facilityStatus.get(e.b); if (c[s] !== undefined) c[s]++; }
+    return `<tr><td>${BUILDINGS[t].icon} ${BUILDINGS[t].name}</td><td>${c.n}</td><td class="good">${c.ok}</td><td>${c.wait || ''}</td><td class="${c.noroute ? 'amber' : ''}">${c.noroute || ''}</td><td class="${c.nostaff ? 'warn' : ''}">${c.nostaff || ''}</td><td>${c.paused || ''}</td></tr>`;
+  }).join('');
+  const inTransit = items.length;
+  let stacked = 0; for (const e of buildingsList) for (const k of GOODS) stacked += +e.b[k + 'Stack'] || 0;
+  el.innerHTML = `<h2>📊 생산 통계 ${xBtn}</h2>
+    <div class="sub">최근 1분 기준 분당 수치 · 게임 시간 ${fmtTime(state.time)} · 운송 중 ${inTransit}개 · 시설 보관 ${Math.floor(stacked)}개</div>
+    <table><tr><th>자원</th><th>보유</th><th>생산/분</th><th>소비/분</th><th>순변화/분</th></tr>${rows}</table>
+    <div class="charts"><canvas id="ch-gold"></canvas><canvas id="ch-bread"></canvas><canvas id="ch-pop"></canvas></div>
+    <h4 style="color:var(--gold);margin:16px 0 6px">👥 인구와 식량</h4>
+    <table><tr><th>항목</th><th>값</th></tr>
+      <tr><td>인구 / 한도</td><td>${state.pop} / ${state.popCap} (최대 ${getMaxPopCap()})</td></tr>
+      <tr><td>병사 · 노동 가능</td><td>${state.army} · ${availableWorkers()}</td></tr>
+      <tr><td>시설 필요 인력 · 유휴</td><td>${workerDemand()} · ${unassignedWorkers()}</td></tr>
+      <tr><td>식량 소비</td><td>15초마다 식량 ${foodNeed().toFixed(1)} (분당 ${(foodNeed() * 4).toFixed(1)}) · 달걀 → 빵 → 고기 순</td></tr>
+      <tr><td>보유 식량</td><td>${foodTotal().toFixed(1)} <span class="muted">(🥚×0.5 · 🍞×1.5 · 🍖×2 · 약 ${Math.floor(foodTotal() / foodNeed() * 15)}초분)</span></td></tr>
+      <tr><td>기아 상태</td><td class="${state.starving ? 'warn' : 'good'}">${state.starving ? `기아 ${Math.floor(state.starveTimer)}/${STARVE_LIMIT}초` : '정상'}</td></tr></table>
+    <h4 style="color:var(--gold);margin:16px 0 6px">🏭 시설 가동 현황</h4>
+    <table><tr><th>시설</th><th>수</th><th>가동</th><th>원료 대기</th><th>경로 없음</th><th>인력 부족</th><th>중지</th></tr>${fac}</table>`;
+  el.dataset.built = '1';
+  const S = stats.samples;
+  requestAnimationFrame(() => {
+    const g = document.getElementById('ch-gold'); if (!g) return;
+    sparkline(g, S.map(s => s.gold).concat([state.gold]), '#f0c45c', '💰 금화 (최근 10분)');
+    sparkline(document.getElementById('ch-bread'), S.map(s => s.bread).concat([state.bread]), '#e39b5a', '🍞 빵');
+    sparkline(document.getElementById('ch-pop'), S.map(s => s.pop).concat([state.pop]), '#8cc4ff', '👥 인구');
+  });
+}
+
+function renderTech() {
+  const el = document.getElementById('modal-tech');
+  if (!el) return;
+  const cards = TECHS.map(t => {
+    const st = techState(t);
+    const req = (t.req || []).map(r => TECH_BY_ID[r].name).join(', ');
+    let btn;
+    if (st === 'done') btn = '<span class="good">✔ 연구 완료</span>';
+    else if (st === 'active') btn = `<div class="pbar"><i id="tech-prog" style="width:0%;background:#4aa3ff"></i></div><button class="btn2 grey" onclick="cancelResearch()">연구 취소 (환급)</button>`;
+    else if (st === 'locked') btn = `<span class="muted">선행: ${req}</span>`;
+    else btn = `<button class="btn2 blue" ${state.research || !canAfford(t.cost) ? 'disabled' : ''} onclick="startResearch('${t.id}')">연구 시작 · ${t.time}초</button>`;
+    return `<div class="tech ${st}"><h5>${t.icon} ${t.name}</h5>
+      <div class="g">▶ 새 능력: ${t.gives}</div>
+      <div class="a">⚙ 자동화하는 일: ${t.automates}</div>
+      <div class="c">비용 ${costText(t.cost)}${req ? ` · 선행 ${req}` : ''}</div>${btn}</div>`;
+  }).join('');
+  el.innerHTML = `<h2>🔬 기술 발전도 ${xBtn}</h2>
+    <div class="sub">Civilio 원칙 "자동화의 자동화" — 기술은 새 능력과 함께, 플레이어가 반복하던 작업을 자동화합니다. 한 번에 하나씩 연구합니다.</div>
+    <div class="tech-grid">${cards}</div>`;
+  techSig = TECHS.map(t => techState(t) + canAfford(t.cost)).join() + !!state.research;
+  refreshTechProgress();
+}
+function refreshTechProgress() {
+  const p = document.getElementById('tech-prog');
+  if (p && state.research) p.style.width = `${state.research.progress / TECH_BY_ID[state.research.id].time * 100}%`;
+}
+
+function renderHelp() {
+  const K = [
+    ['1 – 8', '시설 선택 (길·농장·빵집·광산·대장간·시장·주택·창고)'], ['9 / 0', '자동 도로 / 철거 도구'],
+    ['Q', '선택·건설 모드 해제 → 조사 모드'], ['1 (길 선택 중)', '길 등급 전환: 흙길 → 돌길 → 포장도로 (속도 ×1.0 / ×1.4 / ×1.8) · 기존 길 위로 끌면 업그레이드'], ['1 (자동 도로 중)', '자동 도로가 까는 길 등급 전환 (기본 흙길)'], ['Esc', '창 닫기 · 건설 모드 해제'], ['B', '전체 소리 켜기/끄기 (설정에서 배경음·환경음 따로 조절)'],
+    ['E', '영지 지도 (상위 지도)'], ['R', '생산 통계'], ['T', '기술 발전도'], ['H / F1', '도움말'],
+    ['Z / C', '커서 위치 시설 배정 우선순위 ▲ / ▼ (최저 = 가동 중지)'], ['X', '커서 위치 시설 철거'],
+    ['M', '선택한 시설 이동'], ['L', '물류 경로 표시'], ['F / Home', '선택 시설로 / 처음 화면으로'],
+    ['W A S D · 방향키', '지도 이동'], ['마우스 휠', '확대 / 축소'], ['좌클릭 드래그', '지도 이동 (길·철거 도구는 연속 설치)'],
+    ['우클릭', '도구 취소 → 선택 해제'], ['Space / P', '일시정지'], ['N', '즉시 습격'], ['Ctrl + S', '빠른 저장 (브라우저)']
+  ];
+  document.getElementById('modal-help').innerHTML = `<h2>❔ 조작법 ${xBtn}</h2>
+    <div class="sub">단축키는 Civilio v0.1.12.1 배치(Q/E/R/T/Z/C/X/WASD)를 따릅니다. 원본의 R(회전)은 길이 방향과 무관하게 연결되므로 통계 키로 바뀌었습니다.</div>
+    <div class="help-grid">${K.map(([k, d]) => `<div><kbd>${k}</kbd><span>${d}</span></div>`).join('')}</div>
+    <h4 style="color:var(--gold);margin:16px 0 6px">게임 규칙 요약</h4>
+    <div class="controls-tip">• 농장 → 빵집, 광산 → 대장간을 <b>길</b>로 잇고, 빵집·대장간 → <b>영주성/창고</b>를 이으면 생산품이 중앙 재고로 모입니다.<br>
+    • 시설은 영지민 1명씩 필요합니다. 인력이 모자라면 <b>식량(농장·빵집) → 광산 → 대장간 → 시장</b> 순으로 배정됩니다. <kbd>Z</kbd>/<kbd>C</kbd>로 시설별 우선순위를 조정하세요.<br>
+    • 15초마다 인구 10명당 <b>식량 1</b>을 먹습니다. 식량 가치: 🥚 달걀 0.5 · 🍞 빵 1.5 · 🍖 고기 2 (달걀부터 소비). 부족하면 <b>기아</b> 상태가 되고, 60초 동안 회복되지 않으면 영지민 1명이 떠납니다 (최소 ${MIN_POP}명 보장). 식량이 다시 충분해지면 기아 타이머가 초기화됩니다.<br>
+    • <b>시장</b>은 시장을 짓고 영지민 1명이 배정되면 활성화됩니다(길 연결 불필요). 판매 외에 🥚🍖🐴 축산물을 <b>금화로 구매</b>하거나 <b>영지민과 교환</b>할 수 있습니다.<br>
+    • 45초마다 도적단이 습격합니다. 단, 시작 후 Wave 1~${GRACE_WAVES}은 <b>초반 유예</b>로 습격이 없습니다. 성벽이 먼저 피해를 받고, 성벽이 무너지면 병사가 싸웁니다. 습격 직전부터 잠시 영주성이 불타는 공성 모습으로 바뀝니다. (설정에서 평화 모드 가능)<br>
+    • ${warCondText()}을 모으면 <b>영지전</b>으로 새 영지를 얻습니다. 아홉 영지를 모두 얻으면 왕국이 완성됩니다.</div>`;
+}
+
+function renderSettings() {
+  document.getElementById('modal-settings').innerHTML = `<h2>⚙️ 설정 ${xBtn}</h2><div class="sub">게임 진행 방식과 편의 기능</div>
+    <label class="toggle"><input type="checkbox" ${state.raidsEnabled ? 'checked' : ''} onchange="setRaids(this.checked)"><div>⚔️ 도적단 습격<small>끄면 평화 모드 — Civilio 방향처럼 위협 없이 생산·물류 설계에 집중합니다.</small></div></label>
+    <label class="toggle"><input type="checkbox" ${settings.autosave ? 'checked' : ''} onchange="settings.autosave=this.checked;saveSettings()"><div>💾 자동 저장 (30초마다, 브라우저)<small>${storageOK ? '시작 화면의 "이어하기"로 복구할 수 있습니다.' : '<span class="warn">이 환경에서는 브라우저 저장소를 쓸 수 없습니다.</span>'}</small></div></label>
+    <label class="toggle"><input type="checkbox" ${settings.toasts ? 'checked' : ''} onchange="settings.toasts=this.checked;saveSettings()"><div>🔔 화면 알림<small>습격·기아·연구 완료 등 중요한 사건을 화면 위쪽에 띄웁니다.</small></div></label>
+    <h4 style="color:var(--gold);margin:14px 0 6px">🎚️ 소리 <span class="muted" style="font-weight:normal;font-size:11px">— <kbd>B</kbd> 전체 켜기/끄기</span></h4>
+    ${soundRow('soundOn', 'masterVol', '🔊', '전체 소리', '모든 소리의 최종 음량')}
+    ${soundRow('bgmOn', 'bgmVol', '🎵', '배경음', 'CIVILIO — Kingdom Building · 게임이 끝날 때까지 반복 (기본 30%)')}
+    ${soundRow('ambOn', 'ambVol', '🌾', '환경음', '일하는 대장간 망치질 · 밀 농장 낫질 · 빵집 오븐 · 광산 광차 — 화면 가운데·확대할수록 크게')}
+    ${soundRow('uiOn', 'uiVol', '🔔', '효과음', '버튼 클릭 · 시설 건설/철거 등 조작음')}
+    <div class="row-btns" style="margin-top:14px"><button class="btn2 red" onclick="confirmRestartGame()">🔄 처음부터 다시하기</button></div>`;
+}
+// ── 사운드 (전체 · 배경음 · 환경음 · 효과음 믹서) ─────────────
+//  배경음: 사용자 제공 BGM, 게임이 끝날 때까지 무한 반복 (다른 탭에서도 계속 재생 — 추후 시대 변경 시 곡 교체 예정)
+//  효과음: 버튼 클릭 · 시설 건설/철거 등 조작음
+//  환경음: 일하는 대장간(망치질)·밀 농장(낫질)·빵집(오븐)·광산(광차) 소리 — 화면 중앙에 가까울수록, 확대할수록 크게 · 좌우 위치에 따라 패닝
+const AMBIENT = { smithy: 'anvil', farm: 'scythe', bakery: 'oven', mine: 'orecart' };          // 시설 종류 → 환경음
+const AMB_GAIN = { anvil: 0.55, scythe: 1.0, oven: 0.9, orecart: 0.6 };               // 소리별 기본 균형
+const snd = { ctx: null, master: null, bgmBus: null, ambBus: null, bgm: { buf: null, src: null, loading: false, playing: false, failed: false }, amb: {} };
+function sndCtx() {
+  if (snd.ctx) return snd.ctx;
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
+  const ctx = snd.ctx = new AC();
+  snd.master = ctx.createGain(); snd.master.connect(ctx.destination);
+  snd.bgmBus = ctx.createGain(); snd.bgmBus.connect(snd.master);
+  snd.ambBus = ctx.createGain(); snd.ambBus.connect(snd.master);
+  snd.uiBus = ctx.createGain(); snd.uiBus.connect(snd.master);
+  snd.bgmFade = ctx.createGain(); snd.bgmFade.gain.value = 0; snd.bgmFade.connect(snd.bgmBus);
+  applyVolumes(true);
+  ui.loading.click = true; decodeData(SFX_SRC.click).then(x => { ui.buf.click = x; }).catch(() => {});   // 클릭음 미리 준비
+  return ctx;
+}
+function decodeData(uri) {
+  const bin = atob(uri.slice(uri.indexOf(',') + 1)), u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  return snd.ctx.decodeAudioData(u8.buffer);
+}
+function applyVolumes(instant) {
+  if (!snd.ctx) return;
+  const t = snd.ctx.currentTime, set = (g, v) => { g.gain.cancelScheduledValues(t); instant ? g.gain.setValueAtTime(v, t) : g.gain.setTargetAtTime(v, t, 0.06); };
+  set(snd.master, settings.soundOn ? settings.masterVol : 0);
+  set(snd.bgmBus, settings.bgmOn ? settings.bgmVol : 0);
+  set(snd.ambBus, settings.ambOn ? settings.ambVol : 0);
+  set(snd.uiBus, settings.uiOn ? settings.uiVol : 0);
+}
+// 효과음 (단발) — 너무 잦으면 건너뜀 (길 드래그 설치 때 '틱틱' 정도로)
+const ui = { buf: {}, loading: {}, last: 0 };
+function playSfx(key = 'click', vol = 1) {
+  if (!settings.soundOn || !settings.uiOn) return;
+  if (!sndCtx()) return;
+  const now = performance.now(); if (now - ui.last < 45) return; ui.last = now;
+  if (snd.ctx.state === 'suspended') snd.ctx.resume().catch(() => {});
+  const b = ui.buf[key];
+  if (!b) { if (!ui.loading[key]) { ui.loading[key] = true; decodeData(SFX_SRC[key]).then(x => { ui.buf[key] = x; }).catch(() => {}); } return; }
+  const s = snd.ctx.createBufferSource(), g = snd.ctx.createGain(); s.buffer = b; s.playbackRate.value = 0.94 + Math.random() * 0.12;
+  g.gain.value = vol; s.connect(g); g.connect(snd.uiBus); s.start();
+}
+// 버튼·메뉴 클릭음 (캔버스 위 건설/철거는 placeBuilding·removeBuilding 에서)
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('button, .bbtn, .icon-btn, .tierbtn, [onclick]') && !e.target.closest('input[type=range]')) playSfx('click', 0.8); }, true);
+function soundWanted() { return gameStarted && !state.gameOver; }
+// 배경음
+function bgmLoad() {
+  const m = snd.bgm; if (m.buf || m.loading || m.failed) return;
+  m.loading = true;
+  decodeData(BGM_SRC).then(buf => {
+    const d = buf.getChannelData(0), th = 0.0015; let a = 0, b = d.length - 1;   // 디코더가 붙이는 앞뒤 무음 건너뛰기
+    while (a < b && Math.abs(d[a]) < th) a++;
+    while (b > a && Math.abs(d[b]) < th) b--;
+    m.loopStart = a / buf.sampleRate; m.loopEnd = (b + 1) / buf.sampleRate; m.buf = buf; m.loading = false;
+  }).catch(() => { m.loading = false; m.failed = true; });
+}
+function bgmStart() {
+  const m = snd.bgm; if (m.playing || !m.buf) return;
+  const s = snd.ctx.createBufferSource(); s.buffer = m.buf; s.loop = true; s.loopStart = m.loopStart; s.loopEnd = m.loopEnd;
+  s.connect(snd.bgmFade); s.start(0, m.loopStart); m.src = s; m.playing = true;
+  const t = snd.ctx.currentTime, g = snd.bgmFade.gain; g.cancelScheduledValues(t); g.setValueAtTime(0, t); g.linearRampToValueAtTime(1, t + 2.5);
+}
+function bgmStop(fade = 2.5) {
+  const m = snd.bgm; if (!m.playing) return;
+  const s = m.src, t = snd.ctx.currentTime, g = snd.bgmFade.gain; m.playing = false; m.src = null;
+  g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + fade);
+  try { s.stop(t + fade + 0.05); } catch {}
+}
+// 환경음: 소리마다 루프 하나를 계속 돌리고, 일하는 시설의 위치로 음량·패닝만 조절
+function ambLoad(key) {
+  if (snd.amb[key]) return;
+  const a = snd.amb[key] = { buf: null, src: null, gain: snd.ctx.createGain(), pan: snd.ctx.createStereoPanner ? snd.ctx.createStereoPanner() : null };
+  a.gain.gain.value = 0;
+  if (a.pan) { a.gain.connect(a.pan); a.pan.connect(snd.ambBus); } else a.gain.connect(snd.ambBus);
+  decodeData(SFX_SRC[key]).then(buf => {
+    a.buf = buf; const s = snd.ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.connect(a.gain);
+    s.start(0, Math.random() * buf.duration); a.src = s;
+  }).catch(() => {});
+}
+let ambTimer = 0;
+function ambUpdate() {
+  const want = soundWanted() && !paused && settings.ambOn;
+  const lv = {}, px = {};
+  if (want) {
+    const R = Math.max(260, Math.min(viewW, viewH) * 0.7), zf = Math.max(0.2, Math.min(1, camera.zoom / 1.3));
+    for (const e of buildingsList) {
+      const key = AMBIENT[e.b.type]; const fs = facilityStatus.get(e.b); if (!key || (fs !== 'ok' && fs !== 'noroute')) continue;   // 실제로 작업 중일 때만
+      const s = buildingFootprint(e.b.type), q = iso(e.c + s.w / 2, e.r + s.h / 2);
+      const sx = camera.x + q.x * camera.zoom, sy = camera.y + q.y * camera.zoom;
+      const d = Math.hypot(sx - viewW / 2, (sy - viewH / 2) * 1.3) / R;
+      if (d >= 1) continue;
+      const w = Math.pow(1 - d, 1.6) * zf;
+      lv[key] = 1 - (1 - (lv[key] || 0)) * (1 - w * 0.75);           // 여러 곳이면 조금씩 커지되 1을 넘지 않음
+      px[key] = px[key] || [0, 0]; px[key][0] += w * (sx - viewW / 2) / (viewW / 2); px[key][1] += w;
+    }
+  }
+  const t = snd.ctx.currentTime;
+  for (const key of new Set(Object.values(AMBIENT))) {
+    const v = (lv[key] || 0) * AMB_GAIN[key];
+    if (v > 0) ambLoad(key);
+    const a = snd.amb[key]; if (!a) continue;
+    a.gain.gain.setTargetAtTime(v, t, 0.35);
+    if (a.pan && px[key]) a.pan.pan.setTargetAtTime(Math.max(-0.8, Math.min(0.8, px[key][0] / px[key][1])), t, 0.3);
+  }
+}
+// 매 프레임 호출 — 시작/게임 오버/설정에 맞춰 재생·정지 (탭이 숨겨져도 계속 재생)
+function soundSync(dt = 0) {
+  if (!soundWanted()) { if (snd.bgm.playing) bgmStop(state.gameOver ? 4 : 0.8); if (snd.ctx) ambUpdate(); return; }
+  if (!sndCtx()) return;
+  if (snd.ctx.state === 'suspended') snd.ctx.resume().catch(() => {});
+  if (settings.bgmOn) { if (!snd.bgm.buf) bgmLoad(); else bgmStart(); }
+  else if (snd.bgm.playing) bgmStop(0.8);
+  ambTimer -= dt;
+  if (ambTimer <= 0) { ambTimer = 0.15; ambUpdate(); }
+}
+function setSound(key, val) {
+  settings[key] = typeof settings[key] === 'boolean' ? !!val : Math.max(0, Math.min(1, +val));
+  saveSettings(); applyVolumes(); soundSync();
+  const l = document.getElementById('vol-' + key); if (l) l.textContent = Math.round(settings[key] * 100) + '%';
+  refreshSoundBtn();
+}
+function toggleSound() { setSound('soundOn', !settings.soundOn); toast(settings.soundOn ? '🔊 소리 켬' : '🔇 소리 끔 (전체)'); if (openModalId === 'settings') renderSettings(); }
+function refreshSoundBtn() { const b = document.getElementById('btn-bgm'); if (b) { b.textContent = settings.soundOn ? '🔊' : '🔇'; b.title = `전체 소리 ${settings.soundOn ? '끄기' : '켜기'} (B)`; } }
+function soundRow(onKey, volKey, icon, name, desc) {
+  return `<div class="snd-row"><label><input type="checkbox" ${settings[onKey] ? 'checked' : ''} onchange="setSound('${onKey}', this.checked)"> ${icon} <b>${name}</b></label>
+    <input type="range" min="0" max="1" step="0.05" value="${settings[volKey]}" oninput="setSound('${volKey}', this.value)">
+    <span id="vol-${volKey}">${Math.round(settings[volKey] * 100)}%</span><small>${desc}</small></div>`;
+}
+// 브라우저 자동재생 정책: 첫 클릭·키 입력 때 오디오를 깨움
+['pointerdown', 'keydown'].forEach(ev => window.addEventListener(ev, () => { if (snd.ctx && snd.ctx.state === 'suspended' && soundWanted()) snd.ctx.resume().catch(() => {}); }, true));
+
+function setRaids(on) {
+  state.raidsEnabled = on;
+  if (on && state.waveTimer <= 0) state.waveTimer = WAVE_INTERVAL;
+  notify(on ? '⚔️ 도적단 습격이 다시 활성화되었습니다.' : '🕊️ 평화 모드: 습격이 중지됩니다.', '', true);
+  updateUI(true);
+}
+function uiConfirm(title, msg, okText, onOk) {
+  const el = document.getElementById('modal-confirm');
+  el.innerHTML = `<h2>${title}</h2><p style="line-height:1.7;margin:10px 0 16px;color:#e8dcc8">${msg}</p>
+    <div class="row-btns"><button class="btn2 grey" onclick="closeModal()">취소</button><button class="btn2 red" id="confirm-ok">${okText}</button></div>`;
+  openModal('confirm');
+  document.getElementById('confirm-ok').onclick = () => { closeModal(); onOk(); };
+}
+function confirmRestartGame() { uiConfirm('🔄 다시하기', '현재 진행 상황을 초기화하고 처음부터 시작할까요?<br><span class="muted">자동 저장 데이터도 새 게임으로 덮어씁니다.</span>', '다시 시작', restartGame); }
+
+// ── 저장 · 불러오기 ────────────────────────────────────
+const storageOK = (() => { try { localStorage.setItem('__kb', '1'); localStorage.removeItem('__kb'); return true; } catch { return false; } })();
+const settings = { autosave: true, toasts: true, soundOn: true, masterVol: 1, bgmOn: true, bgmVol: 0.3, ambOn: true, ambVol: 0.6, uiOn: true, uiVol: 0.5, audioVer: 2 };
+function loadSettings() {
+  if (!storageOK) return;
+  try { const s = JSON.parse(localStorage.getItem('kingdomBuilder.settings') || '{}'); if (!s.audioVer) { delete s.bgmVol; s.audioVer = 2; } Object.assign(settings, s); } catch {}   // 이전 기본 음량(50%) → 새 기본 30%
+}
+function saveSettings() { if (storageOK) try { localStorage.setItem('kingdomBuilder.settings', JSON.stringify(settings)); } catch {} }
+const _toast = toast;
+toast = function (msg, type) { if (settings.toasts) _toast(msg, type); };
+
+function createSavePayload() {
+  return {
+    version: 2, game: 'kingdom-builder', gameVersion: GAME_VERSION, savedAt: new Date().toISOString(),
+    state: { ...state, selectedTool: null, selectedBuilding: null },
+    grid: grid.map(row => row.map(cell => cell ? { ...cell } : null)),
+    items: items.map(it => ({ ...it })),
+    camera: { x: camera.x, y: camera.y, zoom: camera.zoom, proj: 'iso' },
+    logs: Array.from(document.getElementById('log-box').children).slice(0, 40).map(el => ({ text: el.textContent, className: el.className }))
+  };
+}
+function summaryOf(p) { const s = p.state || {}; return `영지 ${s.estates || 1} · 인구 ${s.pop} · 💰${Math.floor(s.gold || 0).toLocaleString()} · Wave ${s.wave}`; }
+function writeSlot(key) {
+  if (!storageOK) { toast('이 환경에서는 브라우저 저장소를 쓸 수 없습니다. 파일로 내보내세요.', 'warn'); return false; }
+  try { localStorage.setItem(key, JSON.stringify(createSavePayload())); return true; }
+  catch (err) { console.error(err); toast('저장 공간이 부족합니다.', 'warn'); return false; }
+}
+function readSlot(key) { if (!storageOK) return null; try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : null; } catch { return null; } }
+function quickSave() { if (writeSlot(SAVE_KEY_SLOT(1))) { notify('💾 빠른 저장 완료 (슬롯 1)', 'good', true); if (openModalId === 'saveload') openSaveLoad(saveMode); } }
+function autosave() { if (gameStarted && settings.autosave && !state.gameOver) writeSlot(SAVE_KEY_AUTO); }
+let saveMode = 'save';
+function openSaveLoad(mode) {
+  saveMode = mode;
+  const el = document.getElementById('modal-saveload');
+  const slots = [[SAVE_KEY_AUTO, '자동 저장'], [SAVE_KEY_SLOT(1), '슬롯 1 (Ctrl+S)'], [SAVE_KEY_SLOT(2), '슬롯 2'], [SAVE_KEY_SLOT(3), '슬롯 3']];
+  const rows = storageOK ? slots.map(([key, name]) => {
+    const p = readSlot(key);
+    const info = p ? `<small>${new Date(p.savedAt).toLocaleString()} · ${summaryOf(p)}</small>` : '<small>비어 있음</small>';
+    let btn = '';
+    if (mode === 'save' && key !== SAVE_KEY_AUTO) btn = `<button class="btn2" style="flex:0 0 auto;padding:6px 14px" onclick="saveToSlot('${key}')">${p ? '덮어쓰기' : '저장'}</button>`;
+    if (mode === 'load' && p) btn = `<button class="btn2 blue" style="flex:0 0 auto;padding:6px 14px" onclick="loadFromSlot('${key}')">불러오기</button>`;
+    return `<div class="slot"><div class="nm"><b>${name}</b>${info}</div>${btn}</div>`;
+  }).join('') : '<div class="card warn">이 환경에서는 브라우저 저장소를 쓸 수 없습니다. 파일 저장을 이용하세요.</div>';
+  const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+  const fileRow = mode === 'save'
+    ? `<div class="slot"><div class="nm"><b>📄 파일로 내보내기</b><small>JSON 파일로 내려받아 다른 기기에서 이어할 수 있습니다.</small></div></div>
+       <div style="display:flex;gap:8px"><input type="text" id="save-name" value="kingdom_save_${stamp}"><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="exportFile()">내보내기</button></div>`
+    : `<div class="slot"><div class="nm"><b>📄 파일에서 불러오기</b><small>v2.1 · v2.2 · v2.3 저장 파일(.json) 모두 지원합니다.</small></div><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="document.getElementById('save-file-input').click()">파일 선택</button></div>`;
+  el.innerHTML = `<h2>${mode === 'save' ? '💾 저장' : '📂 불러오기'} ${xBtn}</h2><div class="sub">브라우저 슬롯은 이 기기·브라우저에만 남습니다.</div>${rows}<div style="margin-top:12px">${fileRow}</div>`;
+  openModal('saveload');
+}
+function saveToSlot(key) { if (writeSlot(key)) { notify('💾 저장 완료', 'good', true); openSaveLoad('save'); } }
+function loadFromSlot(key) { const p = readSlot(key); if (p && applyPayload(p, '브라우저 저장')) closeModal(); }
+let claudeDownloads;
+if (window.claude && typeof window.claude.use === 'function') {
+  window.claude.use('downloads').then(d => { claudeDownloads = d; }).catch(() => { claudeDownloads = null; });
+}
+async function exportFile() {
+  try {
+    const raw = (document.getElementById('save-name').value || '').trim().replace(/[\\/:*?"<>|]/g, '_').replace(/\.json$/i, '');
+    if (!raw) { toast('파일 이름을 입력하세요.', 'warn'); return; }
+    const text = JSON.stringify(createSavePayload(), null, 1);
+    const filename = raw + '.json';
+    if (claudeDownloads) {
+      try { await claudeDownloads.save({ filename, data: text }); }
+      catch (e) { toast('파일 저장이 취소되었거나 허용되지 않았습니다.', 'warn'); return; }
+    } else {
+      const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+      const a = document.createElement('a'); a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+    notify(`'${filename}' 파일로 저장했습니다.`, 'good', true);
+    closeModal();
+  } catch (err) { console.error(err); toast('파일 저장에 실패했습니다.', 'warn'); }
+}
+async function handleSaveFile(event) {
+  const file = event.target.files && event.target.files[0];
+  if (!file) return;
+  try { const p = JSON.parse(await file.text()); if (applyPayload(p, file.name)) closeModal(); }
+  catch (err) { console.error(err); toast('불러오기에 실패했습니다. 올바른 저장 파일인지 확인하세요.', 'warn'); }
+  event.target.value = '';
+}
+function applyPayload(payload, sourceName) {
+  try {
+    if (!payload || (payload.version !== 1 && payload.version !== 2) || !payload.state || !Array.isArray(payload.grid) || payload.grid.length !== ROWS ||
+        payload.grid.some(row => !Array.isArray(row) || row.length !== COLS)) throw new Error('형식 오류');
+    for (const key of ['gold', 'wheat', 'bread', 'ore', 'gear', 'pop', 'popCap', 'army', 'wave', 'waveTimer', 'foodConsumeTimer'])
+      if (!Number.isFinite(payload.state[key])) throw new Error('자원 정보 손상');
+    for (const row of payload.grid) for (const cell of row)
+      if (cell && ((!BUILDINGS[cell.type] && cell.type !== 'wall' && cell.type !== 'lordCastle') || !Number.isInteger(cell.dir))) throw new Error('건물 정보 손상');
+  } catch (err) {
+    console.error('Load failed:', err);
+    toast('불러오기에 실패했습니다. 올바른 영지 저장 파일인지 확인하세요.', 'warn');
+    return false;
+  }
+  const d = defaultState();
+  const s = payload.state;
+  Object.assign(state, d, s);
+  state.policy = Object.assign(d.policy, s.policy || {});
+  state.policy.autoSell = Object.assign(defaultState().policy.autoSell, (s.policy || {}).autoSell || {});
+  state.policy.reserve = Object.assign(defaultState().policy.reserve, (s.policy || {}).reserve || {});
+  state.counters = { produced: Object.assign(d.counters.produced, s.counters?.produced || {}), consumed: Object.assign(d.counters.consumed, s.counters?.consumed || {}) };
+  state.tech = Object.assign({}, s.tech || {});
+  state.research = s.research && TECH_BY_ID[s.research.id] ? { id: s.research.id, progress: +s.research.progress || 0 } : null;
+  state.wallHp = Math.max(0, Math.min(WALL_MAX, Number.isFinite(state.wallHp) ? state.wallHp : WALL_MAX));
+  state.estates = Math.max(1, Math.min(MAX_ESTATES, Number(state.estates) || 1));
+  state.gameOver = Boolean(state.gameOver); state.kingdomEnded = Boolean(state.kingdomEnded);
+  state.raidsEnabled = s.raidsEnabled !== false;
+  state.time = +state.time || 0;
+  state.selectedTool = null; state.selectedBuilding = null;
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    const cell = payload.grid[r][c];
+    grid[r][c] = cell && cell.type !== 'wall' ? { ...cell } : null;
+  }
+  markGridChanged();
+  ensureCastles();
+  recalcPopCap();
+  state.popCap = Math.min(getMaxPopCap(), Math.max(10, state.popCap));
+  items.splice(0, items.length, ...(Array.isArray(payload.items) ? payload.items.filter(it => it && Number.isFinite(it.x) && Number.isFinite(it.y) && RES[it.kind]).map(it => ({ ...it })) : []));
+  stats.samples.length = 0;
+  if (payload.version === 2 && payload.camera && payload.camera.proj === 'iso' && Number.isFinite(payload.camera.x) && Number.isFinite(payload.camera.y) && Number.isFinite(payload.camera.zoom)) {
+    const z0 = payload.camera.zoom;
+    const pcx = (viewW / 2 - payload.camera.x) / z0, pcy = (viewH / 2 - payload.camera.y) / z0;
+    camera.zoom = Math.max(camera.minZoom, Math.min(camera.maxZoom, z0));
+    centerOnProj(pcx, pcy);
+  } else resetCamera();
+  updateZoomUI();
+  const logBox = document.getElementById('log-box');
+  logBox.replaceChildren();
+  (Array.isArray(payload.logs) ? payload.logs.slice(0, 40) : []).forEach(en => {
+    const div = document.createElement('div');
+    div.textContent = typeof en.text === 'string' ? en.text : '';
+    if (['log-warn', 'log-good'].includes(en.className)) div.className = en.className;
+    logBox.appendChild(div);
+  });
+  document.getElementById('kingdom-ending').style.display = state.kingdomEnded ? 'flex' : 'none';
+  document.getElementById('game-over').style.display = state.gameOver && !state.kingdomEnded ? 'flex' : 'none';
+  setTool(null); selectBuilding(null);
+  initBuildMenu(); renderPolicies();
+  lastShortCount = 0;
+  if (!gameStarted) beginSession();
+  notify(`저장 데이터(${sourceName})를 불러왔습니다. ${payload.version === 1 ? '(v2.1 저장 파일 → 현재 버전으로 변환)' : ''}`, 'good', true);
+  updateUI(true);
+  return true;
+}
+function ensureCastles() { for (let i = 0; i < state.estates; i++) createLordCastle(i); }
+
+// ── 시작 · 재시작 · 루프 ───────────────────────────────
+let gameStarted = false;
+function beginSession() {
+  gameStarted = true;
+  soundSync();   // 시작 버튼 클릭(사용자 동작) 안에서 오디오를 깨움
+  document.getElementById('start-screen').style.display = 'none';
+  lastTime = performance.now();
+  refreshSpeedUI();
+}
+function startNewGame() {
+  if (gameStarted) return;
+  newWorld();
+  beginSession();
+  notify('새로운 영지 운영을 시작합니다. 💡 왼쪽 위 안내와 오른쪽 "다음에 할 일"을 참고하세요.', 'good');
+  toast('🏰 영지 운영 시작! H 키로 조작법을 볼 수 있습니다.', 'good');
+}
+function continueGame() { const p = readSlot(SAVE_KEY_AUTO); if (p) applyPayload(p, '자동 저장'); }
+function newWorld() {
+  stopAutoRecruit();
+  const keepRaids = state.raidsEnabled;
+  Object.assign(state, defaultState());
+  state.raidsEnabled = keepRaids;
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) grid[r][c] = null;
+  markGridChanged();
+  items.length = 0; floatingTexts.length = 0; stats.samples.length = 0;
+  document.getElementById('log-box').innerHTML = '';
+  document.getElementById('game-over').style.display = 'none';
+  document.getElementById('kingdom-ending').style.display = 'none';
+  document.getElementById('war-modal').classList.remove('show');
+  setupInitialFactory(0);
+  resetCamera();
+  initBuildMenu(); renderPolicies(); renderSellList(); setTool(null); selectBuilding(null);
+  lastShortCount = 0; paused = false; gameSpeed = 1;
+  takeSample();
+  updateUI(true);
+}
+function restartGame() {
+  newWorld();
+  if (!gameStarted) beginSession();
+  refreshSpeedUI();
+  notify('새로운 영지 운영을 시작합니다.', 'good', true);
+  autosave();
+}
+
+let lastTime = performance.now(), uiTimer = 0, miniTimer = 0, saveTimer = 0;
+function loop(now) {
+  soundSync(Math.min(0.25, (now - lastTime) / 1000));
+  const realDt = Math.min(0.25, (now - lastTime) / 1000);
+  lastTime = now;
+  if (gameStarted) {
+    panCamera(realDt);
+    for (let i = floatingTexts.length - 1; i >= 0; i--) { floatingTexts[i].y -= 20 * realDt; floatingTexts[i].life -= realDt; if (floatingTexts[i].life <= 0) floatingTexts.splice(i, 1); }
+    if (!paused && !openModalIsBlocking()) {
+      let total = realDt * gameSpeed;
+      while (total > 0) { const step = Math.min(0.1, total); update(step); total -= step; }
+    }
+    uiTimer += realDt; miniTimer += realDt; saveTimer += realDt;
+    if (uiTimer >= 0.2) { uiTimer = 0; updateUI(); if (mouse.inCanvas && mouse.down === null) updateTip(); }
+    if (miniTimer >= 0.25) { miniTimer = 0; drawMinimap(); }
+    if (saveTimer >= 30) { saveTimer = 0; autosave(); }
+  }
+  draw();
+  requestAnimationFrame(loop);
+}
+// 확인 창·저장 창이 열려 있는 동안만 시간 정지 (통계·기술·지도 창은 실시간 진행)
+function openModalIsBlocking() { return openModalId === 'confirm' || openModalId === 'saveload' || openModalId === 'help'; }
+window.addEventListener('beforeunload', autosave);
+document.addEventListener('visibilitychange', () => { if (document.hidden) autosave(); });
+
+// ── 초기화 ─────────────────────────────────────────────
+loadSettings();
+resizeCanvas();
+setRoadTier(ROAD_TIERS[settings.roadTier] ? settings.roadTier : 'dirt', true);
+setAutoRoadTier(ROAD_TIERS[settings.autoRoadTier] ? settings.autoRoadTier : 'dirt', true);
+refreshSoundBtn();
+document.getElementById('start-screen').style.backgroundImage = `url(${ART.hero.src})`;
+document.getElementById('start-hero').src = ART.bakery.src;
+if (document.fonts) document.fonts.load('12px "Galmuri11"').catch(() => {});
+newWorld();
+(() => {
+  const p = readSlot(SAVE_KEY_AUTO);
+  if (p && p.state) {
+    document.getElementById('btn-continue').style.display = '';
+    const info = document.getElementById('continue-info');
+    info.style.display = ''; info.textContent = `자동 저장: ${new Date(p.savedAt).toLocaleString()} · ${summaryOf(p)}`;
+  }
+})();
+refreshSpeedUI();
+requestAnimationFrame(loop);

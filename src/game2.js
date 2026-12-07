@@ -1,0 +1,421 @@
+
+const sprites = {};
+for (const [key, a] of Object.entries(ART)) { const img = new Image(); img.onload = () => { sprites[key] = img; }; img.src = a.src; }
+
+// ── 게임 속도 ──────────────────────────────────────────
+let gameSpeed = 1;
+let paused = false;
+function setGameSpeed(speed) {
+  gameSpeed = [1, 3, 10].includes(speed) ? speed : 1;
+  paused = false;
+  refreshSpeedUI();
+}
+function togglePause() { paused = !paused; refreshSpeedUI(); }
+function refreshSpeedUI() {
+  document.getElementById('spd-0').classList.toggle('active', paused);
+  [1, 3, 10].forEach(s => document.getElementById('spd-' + s).classList.toggle('active', !paused && gameSpeed === s));
+  document.getElementById('pause-veil').style.display = paused && gameStarted ? 'flex' : 'none';
+}
+
+// ── 상태 ───────────────────────────────────────────────
+function defaultState() {
+  return {
+    gold: 300, wheat: 20, bread: 10, ore: 20, gear: 10, egg: 0, meat: 0, horse: 0, foodCredit: 0,
+    pop: 15, popCap: 30, army: 5, wallHp: WALL_MAX,
+    gameOver: false, kingdomEnded: false,
+    selectedTool: null, selectedBuilding: null, buildDir: 0,
+    wave: 1, waveTimer: WAVE_INTERVAL, foodConsumeTimer: 0,
+    estates: 1, warOfferDismissed: false, warLosses: 0,
+    // v2.2 추가 항목
+    time: 0, starving: false, starveTimer: 0,
+    raidsEnabled: true,
+    tech: {}, research: null,
+    policy: {
+      autoSell: { wheat: false, ore: false, bread: false, gear: false, egg: false, meat: false, horse: false },
+      reserve: { wheat: 30, ore: 30, bread: 40, gear: 30, egg: 30, meat: 20, horse: 5 },
+      autoRecruit: false, recruitBreadReserve: 30,
+      autoConscript: false, armyTarget: 20,
+      autoRepair: false, repairGoldReserve: 1000
+    },
+    counters: { produced: { wheat: 0, ore: 0, bread: 0, gear: 0, egg: 0, meat: 0, horse: 0, gold: 0 }, consumed: { wheat: 0, ore: 0, bread: 0, gear: 0, egg: 0, meat: 0, horse: 0, gold: 0 } }
+  };
+}
+const state = defaultState();
+
+const BUILDINGS = {
+  belt:      { name: '길',       cost: 5,  color: '#9a8060', icon: '🟫', key: '1', desc: '운송 경로 · 드래그로 연속 건설 · 인구 소모 없음' },
+  farm:      { name: '밀 농장',   cost: 30, color: '#8c7a36', icon: '🌾', key: '2', desc: '영지민 1 · 3초마다 밀 1 → 빵집', },
+  bakery:    { name: '빵집',     cost: 50, color: '#b56533', icon: '🍞', key: '3', desc: '영지민 1 · 밀 2 → 빵 1 (5초) → 영주성·창고' },
+  mine:      { name: '철광산',   cost: 40, color: '#4d5661', icon: '⛏️', key: '4', desc: '영지민 1 · 3초마다 철광석 1 → 대장간' },
+  smithy:    { name: '대장간',   cost: 70, color: '#7a3b3b', icon: '⚔️', key: '5', desc: '영지민 1 · 철광석 2 → 무구 1 (5초) → 영주성·창고' },
+  market:    { name: '시장',     cost: 60, color: '#2e6b4e', icon: '💰', key: '6', desc: '영지민 1 · 판매 활성화 (자동 판매 거점)' },
+  house:     { name: '영지 주택', cost: 40, color: '#5c4332', icon: '🏠', key: '7', desc: '인구 한도 +10' },
+  coop:      { name: '양계장',   cost: 45, color: '#a88a3a', icon: '🐔', key: '', desc: '영지민 1 · 4초마다 달걀 1 → 영주성·창고 (식량 0.5)' },
+  pigsty:    { name: '돼지 농장', cost: 70, color: '#8a5a4a', icon: '🐖', key: '', desc: '영지민 1 · 7초마다 고기 1 → 영주성·창고 (식량 2)' },
+  stable:    { name: '마구간',   cost: 90, color: '#6a4a30', icon: '🐴', key: '', desc: '영지민 1 · 밀 2 → 말 1 (15초) → 영주성·창고 · 시장 교역용' },
+  warehouse: { name: '창고',     cost: 80, color: '#6b5434', icon: '📦', key: '8', desc: '중앙 저장소 · 생산품 수납 · 연결된 공방에 원료 반출', tech: 'storage' }
+};
+// ── 길 등급 ── speed: 등급별 운반 속도 배율 (흙길 1.0 · 돌길 1.4 · 포장도로 1.8)
+const ROAD_TIERS = {
+  dirt:  { name: '흙길',     cost: 5,  speed: 1.0, short: '흙', desc: '값싸게 빨리 까는 기본 길' },
+  stone: { name: '돌길',     cost: 15, speed: 1.4, short: '돌', desc: '자갈을 박아 넣은 튼튼한 길' },
+  paved: { name: '포장도로', cost: 30, speed: 1.8, short: '포장', desc: '경계석을 두른 다듬은 돌 포장길' }
+};
+const ROAD_ORDER = ['dirt', 'stone', 'paved'];
+let roadTier = 'dirt';
+function roadOf(b) { return b && ROAD_TIERS[b.road] ? b.road : 'dirt'; }
+function setRoadTier(t, quiet) {
+  if (!ROAD_TIERS[t]) return;
+  roadTier = t; BUILDINGS.belt.cost = ROAD_TIERS[t].cost;
+  BUILDINGS.belt.name = ROAD_TIERS[t].name;
+  if (typeof settings !== 'undefined') { settings.roadTier = t; saveSettings(); }
+  if (document.getElementById('build-buttons')?.children.length) { initBuildMenu(); document.querySelectorAll('.bbtn').forEach(b => b.classList.toggle('active', b.dataset.tool === state.selectedTool)); }
+  if (typeof refreshModeHud === 'function') refreshModeHud();
+  if (!quiet) toast(`🛤️ ${ROAD_TIERS[t].name} 선택 · 💰${ROAD_TIERS[t].cost}/칸`);
+}
+// 자동 도로가 까는 길 등급 (기본 흙길 · 수동 길 등급과 별도로 저장)
+let autoRoadTier = 'dirt';
+function setAutoRoadTier(t, quiet) {
+  if (!ROAD_TIERS[t]) return;
+  autoRoadTier = t;
+  if (typeof settings !== 'undefined') { settings.autoRoadTier = t; saveSettings(); }
+  if (typeof refreshModeHud === 'function') refreshModeHud();
+  if (!quiet) toast(`🛣️ 자동 도로: ${ROAD_TIERS[t].name} · 💰${ROAD_TIERS[t].cost}/칸`);
+}
+function cycleAutoRoadTier() { setAutoRoadTier(ROAD_ORDER[(ROAD_ORDER.indexOf(autoRoadTier) + 1) % ROAD_ORDER.length]); }
+function cycleRoadTier() { setRoadTier(ROAD_ORDER[(ROAD_ORDER.indexOf(roadTier) + 1) % ROAD_ORDER.length]); }
+// 기존 길을 더 높은 등급으로 교체 (차액만 지불)
+function upgradeRoad(c, r, tier, quiet) {
+  const h = getBuildingAt(c, r);
+  if (!h || h.building.type !== 'belt') return false;
+  const cur = roadOf(h.building);
+  if (ROAD_ORDER.indexOf(tier) <= ROAD_ORDER.indexOf(cur)) return false;
+  const diff = ROAD_TIERS[tier].cost - ROAD_TIERS[cur].cost;
+  if (state.gold < diff) { if (!quiet) notify(`금화가 부족합니다. (필요 💰${diff})`, 'warn', true); return false; }
+  state.gold -= diff; state.counters.consumed.gold += diff;
+  h.building.road = tier;
+  if (!quiet) { addFloatingText(c, r, `${ROAD_TIERS[tier].name} -${diff}💰`, '#ffd166'); renderInspector(); }
+  return true;
+}
+const BUILD_ORDER = ['belt', 'farm', 'bakery', 'mine', 'smithy', 'market', 'house', 'warehouse', 'coop', 'pigsty', 'stable'];
+const WORKER_BUILDING_TYPES = new Set(['farm', 'bakery', 'mine', 'smithy', 'market', 'coop', 'pigsty', 'stable']);
+const STORAGE_TYPES = new Set(['lordCastle', 'warehouse']);
+// Civilio 회의록 "인력 회수 우선순위": 유휴 → 일반 제작(공방) → 일반 채취 → 식량 생산 순으로 회수
+// = 배정은 그 반대 순서. 값이 작을수록 먼저 배정(나중에 회수).
+const STAFF_RANK = { farm: 0, bakery: 0, coop: 0, pigsty: 0, mine: 1, smithy: 2, stable: 2, market: 3 };
+const PRIO_LABEL = { 2: '높음', 1: '보통', 0: '낮음', '-1': '가동 중지' };
+
+const TECHS = [
+  { id: 'storage', icon: '📦', name: '저장시설', cost: { gold: 200 }, time: 30,
+    gives: '창고 건설 · 창고/영주성과 연결된 공방이 저장소의 원료를 꺼내 씀 · 빵집·대장간이 없으면 원료를 저장소로 운송',
+    automates: '시설별 스택 관리 → 중앙 저장 체계' },
+  { id: 'cart', icon: '🛒', name: '수레', cost: { gold: 300, gear: 5 }, time: 40,
+    gives: '운송 속도 +60% · 스택 반출 속도 향상', automates: '도보 운반 → 수레 운반' },
+  { id: 'roads', icon: '🛣️', name: '도로망', cost: { gold: 400 }, time: 45, req: ['cart'],
+    gives: '자동 도로 연결 도구 (9) — 두 시설을 클릭하면 최단 도로 자동 부설', automates: '길을 한 칸씩 까는 작업 → 경로 자동 설정' },
+  { id: 'writing', icon: '📜', name: '문자와 장부', cost: { gold: 350 }, time: 40,
+    gives: '자동 판매 정책 — 보호량 초과분을 시장이 자동 판매', automates: '수동 판매 클릭 → 판매 정책' },
+  { id: 'labor', icon: '👷', name: '노동 분업', cost: { gold: 500, bread: 20 }, time: 50, req: ['writing'],
+    gives: '자동 모집 정책 — 빵 보호량을 지키며 주택 여유만큼 모집', automates: '모집 버튼 연타 → 조건부 자동 모집' },
+  { id: 'masonry', icon: '🧱', name: '석공술', cost: { gold: 600 }, time: 50,
+    gives: '성벽 수리량 2배 (HP +100) · 자동 수리 정책', automates: '성벽 수리 → 금화 보호량 기준 자동 수리' },
+  { id: 'conscription', icon: '🛡️', name: '상비군 제도', cost: { gold: 800, gear: 20 }, time: 60, req: ['labor'],
+    gives: '자동 징집 정책 — 목표 병력 자동 유지 (시설 인력은 보호)', automates: '징집 버튼 → 목표 병력 유지' }
+];
+const TECH_BY_ID = Object.fromEntries(TECHS.map(t => [t.id, t]));
+const hasTech = id => !!state.tech[id];
+
+const grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+const occ = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+let buildingsList = [];
+let gridVersion = 0;
+const routeCache = new Map();
+const facilityStatus = new WeakMap();
+const items = [];
+const floatingTexts = [];
+const keysPressed = {};
+const DIRS = [{ dx: 1, dy: 0 }, { dx: 0, dy: 1 }, { dx: -1, dy: 0 }, { dx: 0, dy: -1 }];
+
+function buildingFootprint(type) {
+  if (type === 'lordCastle') return { w: 4, h: 4 };
+  if (type === 'farm' || type === 'bakery' || type === 'mine' || type === 'warehouse' || type === 'coop' || type === 'pigsty' || type === 'stable') return { w: 2, h: 2 };
+  if (type === 'smithy' || type === 'market') return { w: 3, h: 3 };
+  return { w: 1, h: 1 };
+}
+// 점유 지도와 건물 목록을 다시 만든다 (원본의 전체 순회 getBuildingAt를 O(1) 조회로 대체)
+function markGridChanged() {
+  buildingsList = [];
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) occ[r][c] = null;
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const b = grid[r][c];
+      if (!b) continue;
+      const entry = { building: b, c, r };
+      buildingsList.push({ b, c, r });
+      const s = buildingFootprint(b.type);
+      for (let y = r; y < r + s.h && y < ROWS; y++) for (let x = c; x < c + s.w && x < COLS; x++) occ[y][x] = entry;
+    }
+  }
+  gridVersion++;
+  routeCache.clear();
+  staffCacheKey = '';
+}
+function getBuildingAt(c, r) {
+  if (r < 0 || r >= ROWS || c < 0 || c >= COLS) return null;
+  return occ[r][c];
+}
+const prioOf = b => (b && Number.isFinite(b.prio)) ? b.prio : 1;
+
+// ── 로그 · 알림 ────────────────────────────────────────
+function fmtTime(sec) { sec = Math.max(0, Math.floor(sec)); return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`; }
+function addLog(msg, type = '') {
+  const box = document.getElementById('log-box');
+  const div = document.createElement('div');
+  if (type) div.className = type;
+  div.textContent = `[W${state.wave} · ${fmtTime(state.time)}] ${msg}`;
+  box.prepend(div);
+  while (box.children.length > 80) box.lastChild.remove();
+}
+function toast(msg, type = '') {
+  const box = document.getElementById('toasts');
+  const el = document.createElement('div');
+  el.className = 'toast ' + type;
+  el.textContent = msg;
+  box.appendChild(el);
+  while (box.children.length > 4) box.firstChild.remove();
+  setTimeout(() => { el.style.transition = 'opacity .4s'; el.style.opacity = '0'; setTimeout(() => el.remove(), 450); }, 3600);
+}
+function notify(msg, type = '', showToast = false) {
+  addLog(msg, type === 'warn' ? 'log-warn' : type === 'good' ? 'log-good' : '');
+  if (showToast) toast(msg, type);
+}
+function addFloatingText(c, r, text, color = '#ffd166') {
+  { const p = iso(c + 0.5, r + 0.5); floatingTexts.push({ x: p.x, y: p.y - 30, text, color, life: 1.4 }); }
+}
+
+// ── 건설 · 철거 · 이동 ─────────────────────────────────
+function footprintValid(c, r, type, ignoreBuilding = null) {
+  const s = buildingFootprint(type);
+  for (let y = r; y < r + s.h; y++) for (let x = c; x < c + s.w; x++) {
+    if (!isUnlockedTile(x, y)) return false;
+    const o = getBuildingAt(x, y);
+    if (o && o.building !== ignoreBuilding) return false;
+  }
+  return true;
+}
+function buildBlockReason(type) {
+  const info = BUILDINGS[type];
+  if (!info) return '';
+  if (info.tech && !hasTech(info.tech)) return `🔒 ${TECH_BY_ID[info.tech].name} 연구 필요`;
+  if (type === 'house' && state.popCap >= getMaxPopCap()) return '인구 한도 최대치';
+  if (WORKER_BUILDING_TYPES.has(type) && unassignedWorkers() < 1) return '유휴 영지민 부족';
+  if (state.gold < info.cost) return '금화 부족';
+  return '';
+}
+function placeBuilding(c, r, type, dir = 0, free = false, quiet = false) {
+  if (!isUnlockedTile(c, r)) return false;
+  if (!footprintValid(c, r, type)) return false;
+  const info = BUILDINGS[type];
+  if (!info) return false;
+  if (!free) {
+    const reason = buildBlockReason(type);
+    if (reason) {
+      if (!quiet) { notify(`${info.name} 건설 불가: ${reason}`, 'warn'); addFloatingText(c, r, reason, '#ff7777'); }
+      return false;
+    }
+    state.gold -= info.cost;
+    state.counters.consumed.gold += info.cost;
+  }
+  if (!free && typeof playSfx === 'function') playSfx('click', type === 'belt' ? 0.55 : 1);
+  grid[r][c] = { type, footprintW: buildingFootprint(type).w, footprintH: buildingFootprint(type).h, dir, progress: 0, buffer: 0, cycle: 0 };
+  if (type === 'belt') grid[r][c].road = free ? 'dirt' : roadTier;
+  markGridChanged();
+  if (type === 'house') {
+    recalcPopCap();
+    if (!free && !quiet) notify(`주택 건설 완료! (인구 한도 ${state.popCap}/${getMaxPopCap()})`, 'good');
+  }
+  return true;
+}
+function removeBuilding(c, r, quiet = false) {
+  if (!isUnlockedTile(c, r)) return false;
+  const found = getBuildingAt(c, r);
+  if (!found) return false;
+  const b = found.building;
+  if (b.type === 'lordCastle') { if (!quiet) notify('영주성은 철거할 수 없습니다.', 'warn'); return false; }
+  const refund = b.type === 'belt' ? Math.floor(ROAD_TIERS[roadOf(b)].cost * 0.5) : BUILDINGS[b.type] ? Math.floor(BUILDINGS[b.type].cost * 0.5) : 0;
+  state.gold += refund;
+  if (typeof playSfx === 'function') playSfx('click', 0.7);
+  // 시설에 보관 중이던 스택·원료는 창고 재고로 회수 (손실 방지)
+  const back = {};
+  for (const k of GOODS) back[k] = +b[k + 'Stack'] || 0;
+  if (b.type === 'bakery' || b.type === 'stable') back.wheat += (+b.buffer || 0);
+  if (b.type === 'smithy') back.ore += (+b.buffer || 0);
+  let recovered = 0;
+  for (const k in back) { if (back[k] > 0) { state[k] += back[k]; recovered += back[k]; } }
+  grid[found.r][found.c] = null;
+  markGridChanged();
+  if (state.selectedBuilding && state.selectedBuilding.c === found.c && state.selectedBuilding.r === found.r) selectBuilding(null);
+  if (b.type === 'house') recalcPopCap();
+  if (!quiet) {
+    addFloatingText(found.c, found.r, `+${refund}💰`, '#ffd166');
+    notify(`${BUILDINGS[b.type]?.name || b.type} 철거 (환급 💰${refund}${recovered ? `, 보관품 ${recovered}개 회수` : ''})`);
+  }
+  return true;
+}
+function moveSelectedBuilding(c, r) {
+  const sel = state.selectedBuilding;
+  const building = sel && grid[sel.r]?.[sel.c];
+  if (!building) { selectBuilding(null); setTool(null); return; }
+  if (building.type === 'lordCastle') { notify('영주성은 이동할 수 없습니다.', 'warn'); return; }
+  if (!footprintValid(c, r, building.type, building)) { notify('이동할 위치가 잠겨 있거나 다른 건물이 차지하고 있습니다.', 'warn'); return; }
+  grid[sel.r][sel.c] = null;
+  grid[r][c] = building;
+  markGridChanged();
+  setTool(null);
+  selectBuilding({ c, r });
+  notify(`${BUILDINGS[building.type].name} 이동 완료!`, 'good');
+}
+function recalcPopCap() {
+  let houses = 0;
+  for (const e of buildingsList) if (e.b.type === 'house') houses++;
+  const housingCap = Math.min(MAX_POP_CAP, 10 + houses * 10);
+  state.popCap = Math.min(getMaxPopCap(), housingCap + (Math.max(1, state.estates) - 1) * MAX_POP_CAP);
+}
+
+// ── 영지 초기 배치 (원본) ──────────────────────────────
+function findFreeSpot(estateIndex, type) {
+  const o = getEstateOrigin(estateIndex);
+  const s = buildingFootprint(type);
+  const cand = [];
+  for (let r = o.r; r <= o.r + FIELD_ROWS - s.h; r++) for (let c = o.c; c <= o.c + FIELD_COLS - s.w; c++) {
+    if (footprintValid(c, r, type)) cand.push({ c, r });
+  }
+  return cand.length ? cand[Math.floor(Math.random() * cand.length)] : null;
+}
+function createLordCastle(estateIndex) {
+  if (buildingsList.some(e => e.b.type === 'lordCastle' && e.b.estateIndex === estateIndex)) return true;
+  const spot = findFreeSpot(estateIndex, 'lordCastle');
+  if (!spot) return false;
+  grid[spot.r][spot.c] = { type: 'lordCastle', footprintW: 4, footprintH: 4, dir: 0, progress: 0, buffer: 0, cycle: 0, estateIndex };
+  markGridChanged();
+  return true;
+}
+function createEstateMarket(estateIndex) {
+  if (buildingsList.some(e => e.b.type === 'market' && e.b.estateIndex === estateIndex)) return true;
+  const spot = findFreeSpot(estateIndex, 'market');
+  if (!spot) return false;
+  const ok = placeBuilding(spot.c, spot.r, 'market', 0, true, true);
+  if (ok) grid[spot.r][spot.c].estateIndex = estateIndex;
+  return ok;
+}
+function setupInitialFactory(estateIndex = 0) {
+  const o = getEstateOrigin(estateIndex);
+  const P = (dc, dr, t) => placeBuilding(o.c + dc, o.r + dr, t, 0, true, true);
+  P(2, 2, 'farm'); P(4, 2, 'belt'); P(5, 2, 'bakery');
+  P(2, 6, 'mine'); P(4, 6, 'belt'); P(5, 6, 'smithy');
+  P(2, 10, 'house'); P(3, 10, 'house');
+  createEstateMarket(estateIndex);
+  createLordCastle(estateIndex);
+  recalcPopCap();
+}
+
+// ── 인력 배정 (우선순위 기반) ──────────────────────────
+let staffCacheKey = '';
+let staffCache = new Set();
+let prioVersion = 0;
+function availableWorkers() { return Math.max(0, state.pop - state.army); }
+function workerDemand() {
+  let n = 0;
+  for (const e of buildingsList) if (WORKER_BUILDING_TYPES.has(e.b.type) && prioOf(e.b) >= 0) n++;
+  return n;
+}
+function unassignedWorkers() { return Math.max(0, availableWorkers() - workerDemand()); }
+function getStaffed() {
+  const key = `${gridVersion}|${state.pop}|${state.army}|${prioVersion}`;
+  if (key === staffCacheKey) return staffCache;
+  const list = buildingsList.filter(e => WORKER_BUILDING_TYPES.has(e.b.type) && prioOf(e.b) >= 0);
+  list.sort((a, b) => (prioOf(b.b) - prioOf(a.b)) || (STAFF_RANK[a.b.type] - STAFF_RANK[b.b.type]) || (a.r - b.r) || (a.c - b.c));
+  let workers = availableWorkers();
+  const set = new Set();
+  for (const e of list) { if (workers <= 0) break; set.add(`${e.c},${e.r}`); workers--; }
+  staffCacheKey = key; staffCache = set;
+  return set;
+}
+function hasMarket() {
+  const s = getStaffed();
+  return buildingsList.some(e => e.b.type === 'market' && s.has(`${e.c},${e.r}`));
+}
+function changePriority(found, delta) {
+  if (!found || !WORKER_BUILDING_TYPES.has(found.building.type)) return false;
+  const b = found.building;
+  const before = prioOf(b);
+  const next = Math.max(-1, Math.min(2, before + delta));
+  if (next === before) return false;
+  if (before < 0 && next >= 0 && unassignedWorkers() < 1) {
+    notify('유휴 영지민이 없어 재가동할 수 없습니다. 다른 시설을 중지하거나 인구를 늘리세요.', 'warn');
+    addFloatingText(found.c, found.r, '유휴 인력 없음', '#ff7777');
+    return false;
+  }
+  b.prio = next;
+  prioVersion++;
+  addFloatingText(found.c, found.r, `우선순위: ${PRIO_LABEL[next]}`, next < 0 ? '#ff9f8f' : '#9fe0ff');
+  return true;
+}
+
+// ── 경로 탐색 (원본 BFS, 결과 캐시) ────────────────────
+function findRoute(c, r, source, targetTypes) {
+  const cacheKey = `${c},${r}>${[...targetTypes].join('/')}`;
+  if (routeCache.has(cacheKey)) return routeCache.get(cacheKey);
+  const size = buildingFootprint(source.type);
+  const queue = [];
+  const previous = new Map();
+  const keyOf = (x, y) => y * COLS + x;
+  for (let y = r - 1; y <= r + size.h; y++) for (let x = c - 1; x <= c + size.w; x++) {
+    const edge = ((x === c - 1 || x === c + size.w) && y >= r && y < r + size.h) || ((y === r - 1 || y === r + size.h) && x >= c && x < c + size.w);
+    if (!edge || x < 0 || y < 0 || x >= COLS || y >= ROWS) continue;
+    if (grid[y][x]?.type === 'belt') { const k = keyOf(x, y); if (!previous.has(k)) { previous.set(k, -1); queue.push({ x, y }); } }
+  }
+  let result = null;
+  for (let qi = 0; qi < queue.length && !result; qi++) {
+    const cur = queue[qi];
+    for (const d of DIRS) {
+      const x = cur.x + d.dx, y = cur.y + d.dy;
+      if (x < 0 || y < 0 || x >= COLS || y >= ROWS) continue;
+      const o = occ[y][x];
+      if (o && o.building !== source && targetTypes.has(o.building.type)) {
+        const path = [{ c: x, r: y }];
+        let k = keyOf(cur.x, cur.y);
+        while (k !== -1) { path.unshift({ c: k % COLS, r: Math.floor(k / COLS) }); k = previous.get(k); }
+        result = path; break;
+      }
+      if (grid[y][x]?.type !== 'belt') continue;
+      const k = keyOf(x, y);
+      if (previous.has(k)) continue;
+      previous.set(k, keyOf(cur.x, cur.y));
+      queue.push({ x, y });
+    }
+  }
+  routeCache.set(cacheKey, result);
+  return result;
+}
+const SET_BAKERY = new Set(['bakery', 'stable']);   // 밀 → 빵집 또는 마구간(사료)
+const SET_SMITHY = new Set(['smithy']);
+function rawRoute(b, c, r) {
+  const primary = findRoute(c, r, b, b.type === 'farm' ? SET_BAKERY : SET_SMITHY);
+  if (primary) return { route: primary, toStorage: false };
+  if (hasTech('storage')) {
+    const s = findRoute(c, r, b, STORAGE_TYPES);
+    if (s) return { route: s, toStorage: true };
+  }
+  return { route: null, toStorage: false };
+}
+function storageRoute(b, c, r) { return findRoute(c, r, b, STORAGE_TYPES); }
+function itemSpeed() { return hasTech('cart') ? 88 : 55; }
+function spawnRoutedItem(route, kind) {
+  if (!route || !route.length) return false;
+  const first = route[0];
+  const px = first.c * TILE_SIZE + TILE_SIZE / 2, py = first.r * TILE_SIZE + TILE_SIZE / 2;
+  for (const it of items) if (Math.abs(it.x - px) < 14 && Math.abs(it.y - py) < 14) return false;
+  items.push({ x: px, y: py, kind, route: route.map(p => ({ ...p })), routeIndex: 0 });
+  return true;
+}
