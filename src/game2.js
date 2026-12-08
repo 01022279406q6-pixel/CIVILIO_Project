@@ -165,7 +165,7 @@ const TECHS = [
   { id: 'press', minEra: 'early_modern', icon: '📰', name: '인쇄소', cost: { gold: 2000, plank: 80 }, time: 60, req: ['windsaw'],
     gives: '인쇄소 건설 (⇧7) — 곳마다 연구 속도 +25% (최대 +75%)', automates: '필사본 → 인쇄본 (연구를 빠르게 하는 연구)' },
   { id: 'bastion', minEra: 'early_modern', icon: '⭐', name: '능보식 요새', cost: { gold: 3500, ore: 250, plank: 120 }, time: 90, req: ['pike_shot'],
-    gives: '영주성을 별 모양 요새로 개축 (성벽 탭) — 성벽 내구도 2배 · 대습격 우회 절반 (능보가 서로 엄호해 사각이 없음)', automates: '높은 성벽 → 낮고 두꺼운 능보 (트라스 이탈리엔)' },
+    gives: '영주성을 별 모양 요새로 업그레이드 (영주성 클릭 → ⬆️ 업그레이드) — 성벽 내구도 2배 · 대습격 우회 절반 (능보가 서로 엄호해 사각이 없음)', automates: '높은 성벽 → 낮고 두꺼운 능보 (트라스 이탈리엔)' },
   { id: 'fiscal', minEra: 'early_modern', icon: '🏛️', name: '재정 국가', cost: { gold: 3000, plank: 60 }, time: 75, req: ['press'],
     gives: '세금 정책(영지 탭) · 국채 발행 — 금화를 먼저 빌리고 15초마다 갚음 (1693 영국 국채 · 1694 잉글랜드 은행)', automates: '영주의 금고 → 세금과 국채로 굴리는 전쟁 재정' }
 ];

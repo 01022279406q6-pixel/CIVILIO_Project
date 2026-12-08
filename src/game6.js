@@ -129,6 +129,7 @@ document.addEventListener('change', e => {
 
 // 선택 시설 정보 패널: 구조는 선택이 바뀔 때만 만들고, 수치는 주기적으로 갱신 (원본의 매 프레임 재생성 버그 수정)
 let inspectorFor = null;
+let fortSig = '';
 function renderInspector() {
   const panel = document.getElementById('inspector');
   const sel = state.selectedBuilding;
@@ -146,6 +147,7 @@ function renderInspector() {
   if (worker && b.type !== 'market') html += `<div class="pbar"><i id="insp-prog"></i></div>`;
   if (worker) html += `<div class="prio"><button class="btn2 grey" style="flex:0 0 auto;padding:4px 10px" onclick="inspPrio(-1)" title="우선순위 낮춤 (C)">▼ <kbd>C</kbd></button><div class="lvl" id="insp-prio"></div><button class="btn2 grey" style="flex:0 0 auto;padding:4px 10px" onclick="inspPrio(1)" title="우선순위 높임 (Z)"><kbd>Z</kbd> ▲</button></div>`;
   if (isCastle) html += `<div class="muted" style="font-size:12px;line-height:1.6">영지의 중심 시설이자 중앙 저장소입니다. 빵집·대장간을 도로로 연결하면 생산품이 이곳으로 모입니다.${hasTech('storage') ? '<br>저장시설 기술: 연결된 공방은 여기서 원료를 꺼내 씁니다.' : ''}</div>`;
+  if (isCastle) { fortSig = fortUpgradeSig(); html += `<div id="insp-fort">${fortUpgradeHtml()}</div>`; }
   else html += `<div class="row-btns"><button class="btn2 blue" onclick="startMove()">↔️ 이동 <kbd>M</kbd></button><button class="btn2 red" onclick="inspDemolish()">🧨 철거 +💰${Math.floor((BUILDINGS[b.type]?.cost || 0) * .5)}</button></div>`;
   if (b.type !== 'belt') {
     const L = b.lvl || 0, st = eraStage(), canUp = st === 'upgrade' && L < targetLvl();
@@ -195,6 +197,8 @@ function refreshInspector() {
     kv.push(['종류', ROAD_TIERS[cur].name], ['운반 속도', `×${ROAD_TIERS[cur].speed.toFixed(1)}`], ['역할', '운송 경로 (방향 무관)']);
     if (ups.length && sp) kv.push(['업그레이드', ups.map(k => `<button class="btn2 gold" style="padding:2px 8px;margin:2px 0 2px 4px" onclick="upgradeRoad(${sp.c},${sp.r},'${k}')">${ROAD_TIERS[k].name} 💰${ROAD_TIERS[k].cost - ROAD_TIERS[cur].cost}</button>`).join('')]);
   }
+  const fe = document.getElementById('insp-fort');
+  if (fe) { const sg = fortUpgradeSig(); if (sg !== fortSig) { fortSig = sg; fe.innerHTML = fortUpgradeHtml(); } }
   const kvEl = document.getElementById('insp-kv');
   if (kvEl) kvEl.innerHTML = kv.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
   const pg = document.getElementById('insp-prog');

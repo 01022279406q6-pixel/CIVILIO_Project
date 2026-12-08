@@ -650,7 +650,15 @@ function draw() {
       const [cx, top] = toScr(cxw, Math.max(L.topY, fw.y - 220)), [fx, fy] = toScr(fw.x, fw.y);
       const meta = STATUS_META[st];
       if (Z >= 0.42) {
-        if (b.type === 'lordCastle') drawBadge(cx, top - 24, '🏰 영주성', '#ffd98a');
+        if (b.type === 'lordCastle') {
+          drawBadge(cx, top - 24, state.starFort ? '⭐ 별 모양 요새' : '🏰 영주성', '#ffd98a');
+          if (isEarlyModern() && !state.starFort && hasTech('bastion')) {   // 개축 가능 알림 (자원 충분하면 깜빡임)
+            const rdy = canStarFort(), pulse = rdy ? 0.5 + 0.5 * Math.sin(performance.now() / 220) : 0;
+            ctx.globalAlpha = rdy ? 0.75 + 0.25 * pulse : 0.8;
+            drawBadge(cx, top - 46 - pulse * 3, rdy ? '⬆️ 요새 업그레이드 가능' : '⬆️ 요새 업그레이드 (자원 부족)', rdy ? '#ffd34a' : '#8a8070');
+            ctx.globalAlpha = 1;
+          }
+        }
         if (STACK_BADGE[b.type]) {
           const cfg = STACK_BADGE[b.type];
           const stock = Math.max(0, Math.floor(+b[cfg[0]] || 0));

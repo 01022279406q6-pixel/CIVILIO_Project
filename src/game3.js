@@ -370,6 +370,7 @@ function completeResearch() {
   routeCache.clear();
   notify(`🔬 연구 완료: ${t.icon} ${t.name} — ${t.gives}`, 'good', true);
   initBuildMenu(); renderPolicies(); renderTech();
+  if (t.id === 'bastion' && !state.starFort) { toast('⭐ 능보식 요새 연구 완료 — 영주성을 눌러 <b>⬆️ 업그레이드</b>하세요', 'good'); if (typeof selectBuilding === 'function' && !state.selectedBuilding) focusCastle(); }
 }
 
 // ── 판매 · 모집 · 수리 ─────────────────────────────────

@@ -76,6 +76,30 @@ function buildStarFort() {
   markGridChanged(); updateUI(true);
 }
 
+// 영주성 조사창 · 영지 탭에서 쓰는 개축 카드 (전/후 그림 · 조건 · 비용 · 업그레이드 버튼)
+function fortUpgradeSig() { return [isEarlyModern(), state.starFort, techState(TECH_BY_ID.bastion), !!state.research, canAfford(TECH_BY_ID.bastion.cost), state.research?.id === 'bastion' ? Math.floor(state.research.progress / TECH_BY_ID.bastion.time * 20) : 0,
+  ...Object.entries(STAR_FORT).map(([k, v]) => state[k] >= v)].join('|'); }
+function fortUpgradeHtml() {
+  if (state.starFort) return `<div class="fort-up done"><div class="fu-h">⭐ 별 모양 요새 <span class="good">개축 완료</span></div><div class="muted">성벽 최대 ${wallMax()} · 대습격 때 성벽을 넘는 적 절반 · 석공 수리 ×1.5</div></div>`;
+  const tb = TECH_BY_ID.bastion, ts = techState(tb), ck = v => v ? '<span class="good">✔</span>' : '<span class="bad">✖</span>';
+  const img = k => ART[k] ? `<img src="${ART[k].src}" alt="">` : '';
+  let h = `<div class="fort-up${canStarFort() ? ' ready' : ''}"><div class="fu-h">⬆️ 영주성 업그레이드 <small>→ ⭐ 별 모양 요새</small></div>
+    <div class="fu-pics">${img('top_lordCastle')}<span>➜</span>${img('top_starFort')}</div>
+    <div class="fu-eff">🧱 성벽 최대 1000 → <b>2000</b> (즉시 +1000) · 🛡️ 대습격 때 성벽 넘는 적 <b>절반</b> · 🔨 석공 수리 <b>×1.5</b></div>
+    <ul class="fu-req">
+      <li>${ck(isEarlyModern())} ⚓ 초기 근대 시대${isEarlyModern() ? '' : ' <small class="muted">— 왕국을 통일하면 열림</small>'}</li>
+      <li>${ck(ts === 'done')} ${tb.icon} ${tb.name} 연구${ts === 'done' ? '' : ts === 'active' ? ` <small class="muted">— 연구 중 ${Math.floor(state.research.progress / tb.time * 100)}%</small>` : ts === 'available' ? ` <button class="btn2 blue mini" ${canAfford(tb.cost) && !state.research ? '' : 'disabled'} onclick="startResearch('bastion');updateUI(true)">🔬 연구 시작 · ${costText(tb.cost)}</button>` : ' <small class="muted">— 🔬 기술 창(T)에서 선행 연구 필요</small>'}</li>
+      <li>${ck(canAfford(STAR_FORT))} 비용 ${Object.entries(STAR_FORT).map(([k, v]) => `<span class="${state[k] >= v ? '' : 'bad'}">${RES[k].icon}${Math.floor(Math.min(state[k], v))}/${v}</span>`).join(' ')}</li>
+    </ul>
+    <button class="btn2 gold fu-btn" ${canStarFort() ? '' : 'disabled'} onclick="buildStarFort()">⬆️ 별 모양 요새로 업그레이드</button></div>`;
+  return h;
+}
+function focusCastle() {   // 영주성으로 화면 이동 + 조사창 열기
+  const cs = raidCastle(); if (!cs) return;
+  const s = buildingFootprint('lordCastle'); centerOnWorld((cs.c + s.w / 2) * TILE_SIZE, (cs.r + s.h / 2) * TILE_SIZE);
+  selectBuilding({ c: cs.c, r: cs.r });
+}
+
 // ── 재정: 세금 · 국채 ──
 function setTax(v) { state.policy.tax = Math.max(0, Math.min(3, +v || 0)); notify(`🏛️ 세율: ${TAX[state.policy.tax].name}${TAX[state.policy.tax].note ? ' — ' + TAX[state.policy.tax].note : ''}`, ''); emSig = ''; updateUI(true); }
 function taxIncome() { return hasTech('fiscal') ? Math.floor(state.pop * TAX[state.policy.tax || 0].rate) : 0; }
@@ -127,8 +151,7 @@ function renderEarlyModern(force) {
   // 요새
   h += `<div class="card" style="margin-bottom:8px"><b>⭐ 별 모양 요새</b> `;
   if (state.starFort) h += `${ok} <small class="muted">성벽 최대 ${wallMax()} · 대습격 우회 절반</small>`;
-  else if (hasTech('bastion')) h += `<div class="muted" style="font-size:11px;margin:4px 0">영주성을 능보식 요새로 개축 — 성벽 최대 1000 → 2000 (HP +1000), 대습격 때 성벽을 넘는 적 절반</div><button class="btn2 gold" style="width:100%" ${canStarFort() ? '' : 'disabled'} onclick="buildStarFort()">⭐ 개축 · ${costText(STAR_FORT)}</button>`;
-  else h += lock('bastion');
+  else h += `<div class="muted" style="font-size:11px;margin:4px 0">영주성을 능보식 요새로 업그레이드 — 성벽 최대 1000 → 2000, 대습격 때 성벽을 넘는 적 절반${hasTech('bastion') ? '' : ' · 🔒 ' + TECH_BY_ID.bastion.icon + ' ' + TECH_BY_ID.bastion.name + ' 연구 필요'}</div><div class="btn-row"><button class="btn2 gold" ${canStarFort() ? '' : 'disabled'} onclick="buildStarFort()">⬆️ 업그레이드 · ${costText(STAR_FORT)}</button><button class="btn2" onclick="focusCastle()">🏰 영주성 보기</button></div>`;
   h += `</div>`;
   // 재정
   h += `<div class="card"><b>🏛️ 재정</b> `;
