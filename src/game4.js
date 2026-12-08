@@ -269,7 +269,7 @@ const BAKE_PAD = 40;
 let groundBake = null, groundKey = '', groundReady = false;
 const FOREST_TREES = ['f_pine1', 'f_pine2', 'f_pine3', 'f_round', 'f_oak', 'f_dark', 'f_pine1', 'f_pine2', 'f_round'];
 const FOREST_PROPS = ['f_rock', 'f_rock2', 'f_log', 'f_stump', 'f_bush', 'f_shrub', 'f_bush'];
-function groundKeyNow() { return String(Math.max(1, Math.min(MAX_ESTATES, state.estates))); }
+function groundKeyNow() { return WORLD_N + ':' + Math.max(1, Math.min(MAX_ESTATES, state.estates)); }
 function bakeGround() {
   const W = PROJ_W / BAKE_S + BAKE_PAD * 2, H = PROJ_H / BAKE_S + BAKE_PAD * 2 + 40;
   const cv = groundBake && groundBake.width === W ? groundBake : mkCanvas(W, H);
@@ -678,6 +678,7 @@ function draw() {
           if (PROCESSORS[b.type]) txt += ` · ${PROCESSORS[b.type].input === 'wheat' ? '🌾' : '⛏️'}${Math.floor(b.buffer || 0)}`;
           if (stock > 0 || Z >= 1.1) drawBadge(cx, top - 24, txt, stock >= 20 ? '#ff9b4d' : '#f2d36b');
         }
+        if (b.lvl > 0) { ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = 'rgba(0,0,0,.65)'; ctx.fillText('★'.repeat(b.lvl), cx + 1, fy - 7); ctx.fillStyle = '#ffd34a'; ctx.fillText('★'.repeat(b.lvl), cx, fy - 8); }
         if (WORKER_BUILDING_TYPES.has(b.type)) {
           const gw = Math.max(26, Math.min(56, 44 * Z)), gx = Math.round(fx - gw / 2), gy = Math.round(fy + 3);
           ctx.fillStyle = 'rgba(0,0,0,.8)'; ctx.fillRect(gx - 1, gy - 1, gw + 2, 6);

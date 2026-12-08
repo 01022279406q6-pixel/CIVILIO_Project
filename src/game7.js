@@ -28,7 +28,7 @@ function renderOverview() {
     else if (t === 'house') k.house++; else if (t === 'belt') k.road++; else if (t === 'warehouse') k.wh++;
   }
   const cells = [];
-  for (let gy = 0; gy < 3; gy++) for (let gx = 0; gx < 3; gx++) {
+  for (let gy = 0; gy < WORLD_N; gy++) for (let gx = 0; gx < WORLD_N; gx++) {
     const i = ESTATE_POSITIONS.findIndex(([a, b]) => a === gx && b === gy);
     const k = counts[i];
     if (i < state.estates) cells.push(`<div class="estate" onclick="closeModal();focusEstate(${i})"><h5>🏰 ${ESTATE_NAMES[i]}</h5>
@@ -36,14 +36,15 @@ function renderOverview() {
       <div class="muted" style="margin-top:4px">클릭: 이 영지로 이동</div></div>`);
     else cells.push(`<div class="estate locked ${i === state.estates ? 'next' : ''}"><h5>🌲 ${ESTATE_NAMES[i]}</h5><div>${i === state.estates ? '<b class="amber">다음 영지전 대상</b><br>승리 시 이 땅을 얻습니다.' : `미개척 (${i + 1}번째 영지)`}</div></div>`);
   }
-  const pp = Math.min(1, state.pop / WAR.pop), gp = Math.min(1, state.gold / WAR.gold);
+  const req = warReq(), reqRows = Object.entries(req).map(([k, v]) => {
+    const have = Math.floor(state[k] || 0), lab = k === 'pop' ? '👥 인구' : `${RES[k].icon} ${RES[k].name}`;
+    return `<span>${lab}</span><div class="pbar"><i style="width:${Math.min(1, have / v) * 100}%;background:${k === 'pop' ? '#8cc4ff' : '#f0c45c'}"></i></div><span>${have.toLocaleString()} / ${v.toLocaleString()}</span>`; }).join('');
   document.getElementById('modal-overview').innerHTML = `<h2>🗺️ 영지 지도 ${xBtn}</h2>
     <div class="sub">상위 지도 — 영지를 클릭하면 해당 영지(하위 지도)로 이동합니다. 보유 ${state.estates}/${MAX_ESTATES}</div>
-    <div class="grid3">${cells.join('')}</div>
-    <div class="card" style="margin-top:14px"><h4 style="color:var(--gold);margin-bottom:8px">⚔️ 영지전 조건</h4>
+    <div class="grid3" style="grid-template-columns:repeat(${WORLD_N},1fr)">${cells.join('')}</div>
+    <div class="card" style="margin-top:14px"><h4 style="color:var(--gold);margin-bottom:8px">⚔️ 영지전 조건 <small class="muted">(${currentEra().name} — 시대가 바뀔수록 늘어남 · 금화 외 자원은 출정 때 소모)</small></h4>
       <div style="display:grid;grid-template-columns:90px 1fr 110px;gap:6px 10px;align-items:center;font-size:12px">
-        <span>👥 인구</span><div class="pbar"><i style="width:${pp * 100}%;background:#8cc4ff"></i></div><span>${state.pop} / ${WAR.pop}</span>
-        <span>💰 금화</span><div class="pbar"><i style="width:${gp * 100}%;background:#f0c45c"></i></div><span>${Math.floor(state.gold).toLocaleString()} / ${WAR.gold.toLocaleString()}</span>
+        ${reqRows}
       </div>
       <button class="btn2 red" style="width:100%;margin-top:10px" ${warEligible() ? '' : 'disabled'} onclick="openWarModal()">⚔️ 영지전 시작 (승리 확률 ${(warWinChance() * 100).toFixed(2)}%)</button>
     </div>`;
@@ -117,7 +118,7 @@ function renderReport() {
 function renderTech() {
   const el = document.getElementById('modal-tech');
   if (!el) return;
-  const cards = TECHS.map(t => {
+  const card = t => {
     const st = techState(t);
     const req = (t.req || []).map(r => TECH_BY_ID[r].name).join(', ');
     let btn;
@@ -129,10 +130,14 @@ function renderTech() {
       <div class="g">▶ 새 능력: ${t.gives}</div>
       <div class="a">⚙ 자동화하는 일: ${t.automates}</div>
       <div class="c">비용 ${costText(t.cost)}${req ? ` · 선행 ${req}` : ''}</div>${btn}</div>`;
-  }).join('');
+  };
+  const cards = TECHS.filter(t => !t.era).map(card).join('');
+  const eraList = TECHS.filter(t => t.era && techState(t) !== 'hidden'), nxt = ERAS[eraIndex() + 1];
+  const eraHtml = nxt ? (eraList.length ? `<h4 style="color:var(--gold);margin:14px 0 6px">👑 시대 연구 — 3종을 모두 마치면 ${nxt.icon} ${nxt.name}로 가는 시대 과제가 내려옵니다</h4><div class="tech-grid">${eraList.map(card).join('')}</div>`
+    : `<div class="muted" style="margin-top:12px">👑 시대 연구 3종은 ${currentEra().name}의 영지 ${MAX_ESTATES}곳을 모두 차지하면 나타납니다. (현재 ${state.estates}/${MAX_ESTATES})</div>`) : '';
   el.innerHTML = `<h2>🔬 기술 발전도 ${xBtn}</h2>
     <div class="sub">Civilio 원칙 "자동화의 자동화" — 기술은 새 능력과 함께, 플레이어가 반복하던 작업을 자동화합니다. 한 번에 하나씩 연구합니다.</div>
-    <div class="tech-grid">${cards}</div>`;
+    <div class="tech-grid">${cards}</div>${eraHtml}`;
   techSig = TECHS.map(t => techState(t) + canAfford(t.cost)).join() + !!state.research;
   refreshTechProgress();
 }
@@ -178,6 +183,17 @@ function renderSettings() {
     ${soundRow('bgmOn', 'bgmVol', '🎵', '배경음', 'CIVILIO — Kingdom Building · 게임이 끝날 때까지 반복 (기본 30%)')}
     ${soundRow('ambOn', 'ambVol', '🌾', '환경음', '일하는 대장간 망치질 · 밀 농장 낫질 · 빵집 오븐 · 광산 광차 — 화면 가운데·확대할수록 크게 · 빗소리·눈바람')}
     ${soundRow('uiOn', 'uiVol', '🔔', '효과음', '버튼 클릭 · 시설 건설/철거 등 조작음')}
+    <h4 style="color:var(--gold);margin:14px 0 6px">🧪 테스트</h4>
+    <label class="toggle"><input type="checkbox" ${cheatOn() ? 'checked' : ''} onchange="setCheat(this.checked)"><div>🧪 치트 모드<small>새 시대 테스트용 — 자원이 줄지 않음(소모량 0) · 성벽 고정 · 습격 무적. 켜면 자원 99,999로 채움.</small></div></label>
+    ${cheatOn() ? `<div class="cheat-btns">
+      <button class="btn2" onclick="cheatFill()">💰 자원 가득</button>
+      <button class="btn2" onclick="cheatAllTech()">🔬 모든 연구 완료</button>
+      <button class="btn2" onclick="cheatAllEstates();renderSettings()">🗺️ 모든 영지 해금</button>
+      <button class="btn2" onclick="cheatUpgradeAll()">⬆️ 모든 시설 개량</button>
+      <button class="btn2 blue" onclick="closeModal();cheatNextEra()">⏭️ 다음 시대로</button>
+      <button class="btn2" onclick="cheatNextWave()">⚔️ 다음 웨이브 즉시</button>
+      <button class="btn2" onclick="setGameSpeed(30)">⏩ 속도 ×30</button>
+    </div><div class="muted" style="font-size:11px">현재: ${currentEra().icon} ${currentEra().name} · 영지 ${state.estates}/${MAX_ESTATES} · 판 ${WORLD_N}×${WORLD_N}</div>` : ''}
     <div class="row-btns" style="margin-top:14px"><button class="btn2" onclick="closeModal();startTutorial()">📘 튜토리얼 다시 보기</button><button class="btn2 red" onclick="confirmRestartGame()">🔄 처음부터 다시하기</button></div>`;
 }
 // ── 사운드 (전체 · 배경음 · 환경음 · 효과음 믹서) ─────────────
@@ -234,19 +250,123 @@ function soundWanted() { return gameStarted && !state.gameOver; }
 //    1) 곡을 assets/src/bgm_<id>.mp3 로 넣고 python3 assets/make_bgm.py 실행
 //    2) 아래 ERAS 에 { id, name, icon, bgm: '<id>', reached: () => 조건 } 을 순서대로 추가
 //  조건(reached)은 앞 시대부터 차례로 검사하며, 한 번 오른 시대는 내려가지 않는다.
+// v2.7: 시대는 조건 자동 달성이 아니라 "시대 과제"로 바뀐다
+//   그 시대 영지 모두 차지 → 시대 연구 3종 등장 (TECHS 의 era 필드) → 3종 완료 → 과제: 모든 시설 개량 → 시대 전환
+//   시대가 바뀌면 영지 판이 worldN×worldN 으로 넓어지고 영지전 요구량(WAR_REQ)이 커진다. 곡이 없으면 첫 곡을 재생.
 const ERAS = [
-  { id: 'feudal', name: '봉건 시대', icon: '🏰', bgm: 'kingdom_building', reached: () => true, desc: '영주성과 장원 — 농장·빵집·광산·대장간으로 영지를 일군다' }
-  // 예시) { id: 'kingdom', name: '왕국 시대', icon: '👑', bgm: 'kingdom_age', reached: () => state.estates >= 5, desc: '…' }
+  { id: 'feudal', name: '봉건 시대', icon: '🏰', bgm: 'kingdom_building', worldN: 3, desc: '영주성과 장원 — 농장·빵집·광산·대장간으로 영지를 일군다' },
+  { id: 'early_modern', name: '초기 근대', icon: '⚓', bgm: 'early_modern', worldN: 4, desc: '화약·인쇄술·항해술 — 영지 판이 4×4로 넓어진다' },
+  { id: 'enlightenment', name: '계몽 시대', icon: '🔭', bgm: 'enlightenment', worldN: 5, desc: '(구상 중) 영지 판이 5×5로 넓어진다' }
 ];
 function eraIndex(id = state.era) { return Math.max(0, ERAS.findIndex(e => e.id === id)); }
 function currentEra() { return ERAS[eraIndex()]; }
-function checkEra() {
-  let i = eraIndex();
-  while (i + 1 < ERAS.length && ERAS[i + 1].reached()) i++;
-  if (ERAS[i].id === state.era) return;
-  const from = state.era; state.era = ERAS[i].id;
-  if (from) { notify(`${ERAS[i].icon} 새 시대 — <b>${ERAS[i].name}</b>가 열렸습니다! ${ERAS[i].desc}`, 'good', true); refreshEraUI(); }
+function checkEra() { eraQuestTick(); }
+function allEstatesOwned() { return state.estates >= MAX_ESTATES; }
+function eraTechs(era = state.era) { return TECHS.filter(t => t.era === era); }
+// 시대 과제 단계: 'last'(마지막 시대) · 'estates'(영지 정복 중) · 'research'(시대 연구 중) · 'upgrade'(시설 개량 중) · 'ready'(전환 가능)
+function eraStage() {
+  if (eraIndex() >= ERAS.length - 1) return 'last';
+  if (!allEstatesOwned()) return 'estates';
+  if (eraTechs().some(t => !hasTech(t.id))) return 'research';
+  return upgradeTargets().length ? 'upgrade' : 'ready';
 }
+const UPGRADE_SKIP = new Set(['belt']);
+function targetLvl() { return eraIndex() + 1; }
+function upgradeTargets() { const L = targetLvl(); return buildingsList.filter(e => !UPGRADE_SKIP.has(e.b.type) && (e.b.lvl || 0) < L); }
+function upgradeCost(b) {
+  const L = (b.lvl || 0) + 1, info = BUILDINGS[b.type] || {};
+  if (b.type === 'lordCastle') return { gold: 1500 * L, wood: 120 * L };
+  return { gold: Math.round(Math.max(60, info.cost || 60) * 2 * L), wood: Math.round(10 * L + (info.wood || 0) * 2) };
+}
+function upgradeBuilding(b, quiet = false) {
+  if (!b || UPGRADE_SKIP.has(b.type) || (b.lvl || 0) >= targetLvl() || eraStage() !== 'upgrade') return false;
+  const cost = upgradeCost(b);
+  if (!canAfford(cost)) { if (!quiet) toast(`개량 비용이 부족합니다. (${costText(cost)})`, 'warn'); return false; }
+  for (const [k, v] of Object.entries(cost)) { state[k] -= v; state.counters.consumed[k] += v; }
+  b.lvl = (b.lvl || 0) + 1;
+  if (!quiet) { playSfx('build', 0.8); notify(`⬆️ ${(BUILDINGS[b.type] || { name: '영주성' }).name} 개량 ★${b.lvl} — 생산 속도 +${b.lvl * 15}%`, 'good'); }
+  updateUI(true); renderInspector(); renderEraQuest(true);
+  return true;
+}
+function upgradeAll() {
+  let n = 0;
+  for (const e of upgradeTargets()) if (upgradeBuilding(e.b, true)) n++;
+  const left = upgradeTargets().length;
+  notify(n ? `⬆️ 시설 ${n}곳 개량 완료${left ? ` · 남은 시설 ${left}곳 (자원 부족)` : ' · 모든 시설 개량 완료!'}` : '개량할 자원이 부족합니다.', n ? 'good' : 'warn', true);
+  renderInspector(); renderEraQuest(true);
+}
+function eraQuestTick() {
+  const st = eraStage();
+  if (st === 'upgrade' || st === 'ready') {
+    if (state.eraQuest !== state.era) { state.eraQuest = state.era; notify(`📜 <b>시대 과제</b>가 내려왔습니다 — 모든 시설을 ★${targetLvl()}로 개량하면 <b>${ERAS[eraIndex() + 1].name}</b>로 넘어갈 수 있습니다. (👑 영지 탭)`, 'good', true); setTab('estate'); }
+  }
+  renderEraQuest();
+}
+function advanceEra(force = false) {
+  if (!force && eraStage() !== 'ready') return;
+  const next = ERAS[eraIndex() + 1]; if (!next) return;
+  state.era = next.id; state.eraQuest = null;
+  applyWorldN(next.worldN); markGridChanged(); recalcPopCap();
+  state.kingdomEnded = false;
+  refreshEraUI(); renderEraQuest(true);
+  if (snd.ctx) soundSync();
+  notify(`${next.icon} 새 시대 — <b>${next.name}</b>! ${next.desc} · 영지 ${state.estates}/${MAX_ESTATES} · 영지전 조건: ${warCondText()}`, 'good', true);
+  toast(`${next.icon} ${next.name}가 열렸습니다! 영지 판이 ${WORLD_N}×${WORLD_N}으로 넓어졌습니다.`, 'good');
+  fitAllEstates();
+}
+let eraQuestSig = '';
+function renderEraQuest(force = false) {
+  const el = document.getElementById('era-quest'); if (!el) return;
+  const st = eraStage(), next = ERAS[eraIndex() + 1], techs = eraTechs(), left = upgradeTargets();
+  const sig = [st, state.era, state.estates, MAX_ESTATES, techs.map(t => techState(t)).join(), left.length, Math.floor(state.gold / 500), Math.floor(state.wood / 50)].join('|');
+  if (!force && sig === eraQuestSig) return; eraQuestSig = sig;
+  const cur = currentEra();
+  let body;
+  if (st === 'last') body = `<div class="muted">마지막 시대입니다. 남은 영지를 모두 차지하면 왕국이 완성됩니다.</div>`;
+  else {
+    const step = (ok, on, t) => `<div class="eq-step ${ok ? 'ok' : on ? 'on' : ''}">${ok ? '✔' : on ? '▶' : '·'} ${t}</div>`;
+    const tDone = techs.filter(t => hasTech(t.id)).length, total = buildingsList.filter(e => !UPGRADE_SKIP.has(e.b.type)).length;
+    body = step(allEstatesOwned(), st === 'estates', `영지 모두 차지 (${state.estates}/${MAX_ESTATES})`)
+      + step(st === 'upgrade' || st === 'ready', st === 'research', `시대 연구 3종 (${tDone}/3) — ${techs.map(t => `${t.icon}${t.name}`).join(' · ')}`)
+      + step(st === 'ready', st === 'upgrade', `모든 시설 ★${targetLvl()} 개량 (${total - left.length}/${total}) — 개량한 시설은 생산 +15%`);
+    if (st === 'upgrade') body += `<button class="btn2" style="width:100%;margin-top:6px" onclick="upgradeAll()">⬆️ 가능한 시설 모두 개량</button><div class="muted" style="margin-top:4px">시설을 클릭해 하나씩 개량할 수도 있습니다.</div>`;
+    if (st === 'ready') body += `<button class="btn2 blue" style="width:100%;margin-top:6px" onclick="advanceEra()">${next.icon} ${next.name}로 전환 (영지 판 ${next.worldN}×${next.worldN})</button>`;
+  }
+  el.innerHTML = `<h4>${cur.icon} ${cur.name}${next ? ` → ${next.icon} ${next.name}` : ''}</h4>${body}`;
+}
+
+// ── 치트 모드 (테스트용) ──────────────────────────────
+//  소모량 0: 자원(금화·물자)은 줄어들지 않음 · 성벽 HP 고정 · 습격 무적 · 아래 버튼으로 연구/영지/개량/시대 건너뛰기
+const CHEAT_KEYS = () => ['gold', ...GOODS];
+const cheatFloor = {};
+function cheatOn() { return !!settings.cheat; }
+function cheatTick() {
+  if (!cheatOn()) return;
+  for (const k of CHEAT_KEYS()) { if (state[k] < (cheatFloor[k] || 0)) state[k] = cheatFloor[k]; else cheatFloor[k] = state[k]; }
+  state.wallHp = WALL_MAX; state.starving = false; state.starveTimer = 0;
+}
+function setCheat(on) {
+  settings.cheat = !!on; saveSettings();
+  if (on) cheatFill();
+  else for (const k in cheatFloor) delete cheatFloor[k];
+  refreshCheatBadge(); renderSettings();
+}
+function cheatFill() { for (const k of CHEAT_KEYS()) { state[k] = Math.max(state[k] || 0, 99999); cheatFloor[k] = state[k]; } updateUI(true); }
+function cheatAllTech() {
+  for (const t of TECHS) if (!t.era || eraIndex(t.era) <= eraIndex()) state.tech[t.id] = true;
+  state.research = null; renderTech(); initBuildMenu(); renderPolicies(); notify('🧪 치트: 연구 완료 (현재 시대까지)', 'good', true);
+}
+function cheatAllEstates() {
+  while (state.estates < MAX_ESTATES) { const i = state.estates; state.estates++; setupInitialFactory(i); }
+  recalcPopCap(); markGridChanged(); notify(`🧪 치트: 영지 ${state.estates}/${MAX_ESTATES} 모두 해금`, 'good', true);
+}
+function cheatUpgradeAll() { const L = targetLvl(); for (const e of buildingsList) if (!UPGRADE_SKIP.has(e.b.type)) e.b.lvl = Math.max(e.b.lvl || 0, L); renderEraQuest(true); renderInspector(); notify(`🧪 치트: 모든 시설 ★${L} 개량`, 'good', true); }
+function cheatNextEra() {
+  if (eraIndex() >= ERAS.length - 1) { toast('마지막 시대입니다.', 'warn'); return; }
+  cheatAllEstates(); for (const t of eraTechs()) state.tech[t.id] = true; cheatUpgradeAll(); advanceEra(true);
+}
+function cheatNextWave() { state.waveTimer = 0.01; }
+function refreshCheatBadge() { const el = document.getElementById('cheat-badge'); if (el) el.style.display = cheatOn() ? '' : 'none'; }
 function refreshEraUI() {
   const el = document.getElementById('era-label'); if (el) el.textContent = `${GAME_VERSION} · ${currentEra().icon} ${currentEra().name}`;
 }
@@ -418,7 +538,7 @@ function openSaveLoad(mode) {
   const fileRow = mode === 'save'
     ? `<div class="slot"><div class="nm"><b>📄 파일로 내보내기</b><small>JSON 파일로 내려받아 다른 기기에서 이어할 수 있습니다.</small></div></div>
        <div style="display:flex;gap:8px"><input type="text" id="save-name" value="kingdom_save_${stamp}"><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="exportFile()">내보내기</button></div>`
-    : `<div class="slot"><div class="nm"><b>📄 파일에서 불러오기</b><small>v2.1 ~ v2.6 저장 파일(.json) 모두 지원합니다.</small></div><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="document.getElementById('save-file-input').click()">파일 선택</button></div>`;
+    : `<div class="slot"><div class="nm"><b>📄 파일에서 불러오기</b><small>v2.1 ~ v2.7 저장 파일(.json) 모두 지원합니다.</small></div><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="document.getElementById('save-file-input').click()">파일 선택</button></div>`;
   el.innerHTML = `<h2>${mode === 'save' ? '💾 저장' : '📂 불러오기'} ${xBtn}</h2><div class="sub">브라우저 슬롯은 이 기기·브라우저에만 남습니다.</div>${rows}<div style="margin-top:12px">${fileRow}</div>`;
   openModal('saveload');
 }
@@ -455,6 +575,9 @@ async function handleSaveFile(event) {
   event.target.value = '';
 }
 function applyPayload(payload, sourceName) {
+  const prevN = WORLD_N;
+  const era = ERAS.find(e => e.id === payload?.state?.era) || ERAS[0];
+  applyWorldN(era.worldN);
   try {
     if (!payload || (payload.version !== 1 && payload.version !== 2) || !payload.state || !Array.isArray(payload.grid) || payload.grid.length !== ROWS ||
         payload.grid.some(row => !Array.isArray(row) || row.length !== COLS)) throw new Error('형식 오류');
@@ -464,6 +587,7 @@ function applyPayload(payload, sourceName) {
       if (cell && ((!BUILDINGS[cell.type] && cell.type !== 'wall' && cell.type !== 'lordCastle') || !Number.isInteger(cell.dir))) throw new Error('건물 정보 손상');
   } catch (err) {
     console.error('Load failed:', err);
+    applyWorldN(prevN);
     toast('불러오기에 실패했습니다. 올바른 영지 저장 파일인지 확인하세요.', 'warn');
     return false;
   }
@@ -483,6 +607,8 @@ function applyPayload(payload, sourceName) {
   refreshEraUI();
   state.estates = Math.max(1, Math.min(MAX_ESTATES, Number(state.estates) || 1));
   state.gameOver = Boolean(state.gameOver); state.kingdomEnded = Boolean(state.kingdomEnded);
+  // v2.6 이전: 9개 영지를 모두 차지하면 엔딩 → 이제는 시대 연구로 이어짐
+  if (state.kingdomEnded && eraIndex() < ERAS.length - 1) { state.kingdomEnded = false; state.gameOver = false; }
   state.raidsEnabled = s.raidsEnabled !== false;
   state.time = +state.time || 0;
   state.selectedTool = null; state.selectedBuilding = null;
@@ -549,6 +675,7 @@ function mobileNotice() {
 }
 function newWorld() {
   lastSeasonIdx = -1;
+  applyWorldN(ERAS[0].worldN);
   stopAutoRecruit();
   const keepRaids = state.raidsEnabled;
   Object.assign(state, defaultState());
@@ -678,6 +805,18 @@ function drawTutorialMarks() {
 
 // ── 패치노트 (시작 화면) ─────────────────────────────
 const PATCH_NOTES = [
+  { v: 'v2.7', date: '2026-12-08', title: '시대의 문', groups: [
+    ['🆕 새 기능', [
+      '<b>시대 과제</b> — 그 시대의 영지를 모두 차지하면 <b>시대 연구 3종</b>(💥화약 무기 · 📰인쇄술 · 🧭항해술)이 나타나고, 모두 마치면 과제가 내려옴',
+      '<b>시설 개량 ★</b> — 과제 동안 모든 시설을 개량 (시설 클릭 또는 👑 영지 탭 "모두 개량"). 개량한 시설은 생산 +15%',
+      '<b>⚓ 초기 근대</b> — 과제를 마치면 시대가 바뀌고 영지 판이 3×3 → <b>4×4</b>로 넓어짐 (다음 시대 5×5)',
+      '<b>🧪 치트 모드</b> (설정 › 테스트) — 소모량 0 · 성벽 고정 · 습격 무적 · 연구/영지/개량/시대 건너뛰기 · 속도 ×30']],
+    ['⚖️ 밸런스', [
+      '영지전 요구량이 시대마다 증가 — 초기 근대: 인구 420 · 💰15,000 · ⚔️80 · 목재 300 (금화 외 자원은 출정 때 소모)',
+      '영지전 패배 시 잃는 금화도 시대에 따라 증가']],
+    ['🛠️ 개선', [
+      '9개 영지를 모두 차지해도 게임이 끝나지 않고 다음 시대로 이어짐 (예전 엔딩 저장도 이어서 진행 가능)',
+      '영지 지도·미니맵이 4×4·5×5 판에 맞게 표시됨']]] },
   { v: 'v2.6', date: '2026-12-08', title: '첫걸음과 전장', groups: [
     ['🆕 새 기능', [
       '<b>튜토리얼</b> — 첫 게임에서 길 깔기 → 빵집 연결 → 영지민 모집 → 연구를 4단계로 안내 (설정에서 다시 보기)',
@@ -714,3 +853,4 @@ function renderPatchNotes() {
 }
 function markVersionSeen() { if (settings.lastSeenVersion !== GAME_VERSION) { settings.lastSeenVersion = GAME_VERSION; saveSettings(); } }
 renderPatchNotes();
+refreshCheatBadge();

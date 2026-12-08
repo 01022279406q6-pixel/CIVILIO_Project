@@ -145,6 +145,11 @@ function renderInspector() {
   if (worker) html += `<div class="prio"><button class="btn2 grey" style="flex:0 0 auto;padding:4px 10px" onclick="inspPrio(-1)" title="우선순위 낮춤 (C)">▼ <kbd>C</kbd></button><div class="lvl" id="insp-prio"></div><button class="btn2 grey" style="flex:0 0 auto;padding:4px 10px" onclick="inspPrio(1)" title="우선순위 높임 (Z)"><kbd>Z</kbd> ▲</button></div>`;
   if (isCastle) html += `<div class="muted" style="font-size:12px;line-height:1.6">영지의 중심 시설이자 중앙 저장소입니다. 빵집·대장간을 도로로 연결하면 생산품이 이곳으로 모입니다.${hasTech('storage') ? '<br>저장시설 기술: 연결된 공방은 여기서 원료를 꺼내 씁니다.' : ''}</div>`;
   else html += `<div class="row-btns"><button class="btn2 blue" onclick="startMove()">↔️ 이동 <kbd>M</kbd></button><button class="btn2 red" onclick="inspDemolish()">🧨 철거 +💰${Math.floor((BUILDINGS[b.type]?.cost || 0) * .5)}</button></div>`;
+  if (b.type !== 'belt') {
+    const L = b.lvl || 0, st = eraStage(), canUp = st === 'upgrade' && L < targetLvl();
+    html += `<div class="insp-lvl">개량 ${L ? '<b class="star">' + '★'.repeat(L) + '</b>' : '<span class="muted">없음</span>'}${L ? ` <span class="muted">생산 +${L * 15}%</span>` : ''}
+      ${canUp ? `<button class="btn2 blue" onclick="upgradeBuilding(grid[${sel.r}][${sel.c}])">⬆️ ★${L + 1} 개량 · ${costText(upgradeCost(b))}</button>` : ''}</div>`;
+  }
   panel.innerHTML = html;
   refreshInspector();
 }
@@ -208,6 +213,10 @@ function startMove() {
 
 function computeAdvice() {
   const out = [];
+  { const st = eraStage();
+    if (st === 'research') out.push(`👑 영지를 모두 차지했습니다! 🔬 <b>시대 연구 3종</b>을 마치면 시대 과제가 내려옵니다. <kbd>T</kbd>`);
+    else if (st === 'upgrade') out.push(`📜 <b>시대 과제</b>: 시설 ${upgradeTargets().length}곳 더 개량 (👑 영지 탭 · 시설 클릭)`);
+    else if (st === 'ready') out.push(`<span class="good">✨ 시대 과제 완료! 👑 영지 탭에서 <b>${ERAS[eraIndex() + 1].name}</b>로 전환하세요.</span>`); }
   if (state.starving) out.push(`<span class="warn">⚠️ 기아 진행 중 — ${Math.ceil(STARVE_LIMIT - state.starveTimer)}초 후 인구 감소. 식량(달걀·빵·고기)을 확보하세요.</span>`);
   let bakeryNoRoute = false, smithyNoRoute = false, rawNoRoute = false, animalNoRoute = false, feedWait = false, nostaff = 0, paused = 0;
   for (const e of buildingsList) {

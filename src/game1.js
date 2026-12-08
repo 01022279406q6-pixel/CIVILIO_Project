@@ -6,7 +6,7 @@
 //  · Civilio 방향(창고 중심 저장, 기아 규칙, 인력 회수 우선순위,
 //    단축키 체계, 상위 지도·통계·기술 발전도, 자동화의 자동화)을 접목
 // =====================================================================
-const GAME_VERSION = 'v2.6';
+const GAME_VERSION = 'v2.7';
 const SAVE_KEY_AUTO = 'kingdomBuilder.autosave';
 const SAVE_KEY_SLOT = n => 'kingdomBuilder.slot' + n;
 
@@ -20,15 +20,25 @@ const TILE_SIZE = 40;
 const FIELD_COLS = 21;
 const FIELD_ROWS = 21;
 const FIELD_GAP = 1;
-const MAX_ESTATES = 9;
 const ESTATE_STRIDE_X = FIELD_COLS + FIELD_GAP;
 const ESTATE_STRIDE_Y = FIELD_ROWS + FIELD_GAP;
-const ESTATE_POSITIONS = [[1,1],[0,1],[2,1],[1,0],[1,2],[0,0],[2,0],[0,2],[2,2]];
-const ESTATE_NAMES = ['중앙 영지','서쪽 영지','동쪽 영지','북쪽 영지','남쪽 영지','북서 영지','북동 영지','남서 영지','남동 영지'];
-const ROWS = FIELD_ROWS * 3 + FIELD_GAP * 2;
-const COLS = FIELD_COLS * 3 + FIELD_GAP * 2;
-const WORLD_W = COLS * TILE_SIZE;
-const WORLD_H = ROWS * TILE_SIZE;
+// 영지 배치: 봉건 3×3 → 초기 근대 4×4 → 다음 시대 5×5. 원점(0,0)은 고정이고 동쪽·남쪽으로만 넓어져
+// 기존 건물 좌표와 저장 파일이 그대로 유지된다. 앞 9개는 v2.6까지와 같은 순서.
+const ESTATE_POSITIONS = [[1,1],[0,1],[2,1],[1,0],[1,2],[0,0],[2,0],[0,2],[2,2],
+  [3,1],[3,0],[3,2],[1,3],[0,3],[2,3],[3,3],
+  [4,1],[4,2],[4,0],[4,3],[1,4],[2,4],[0,4],[3,4],[4,4]];
+const ESTATE_NAMES = ['중앙 영지','서쪽 영지','동쪽 영지','북쪽 영지','남쪽 영지','북서 영지','북동 영지','남서 영지','남동 영지',
+  '동부 변경','북동 변경','동남 변경','남부 변경','남서 변경','남쪽 들녘','남동 변경',
+  '먼 동쪽 영지','동쪽 해안','북동 고원','동쪽 습지','먼 남쪽 영지','남쪽 해안','남서 고원','남쪽 습지','땅끝 영지'];
+const WORLD_MAX_N = 5;
+let WORLD_N = 3, MAX_ESTATES = 9, ROWS = 0, COLS = 0, WORLD_W = 0, WORLD_H = 0, PROJ_W = 0, PROJ_H = 0;
+function setWorldN(n) {   // 크기 숫자만 바꿈 — 격자 배열은 applyWorldN (game2) 에서 늘림
+  WORLD_N = Math.max(3, Math.min(WORLD_MAX_N, n | 0)); MAX_ESTATES = WORLD_N * WORLD_N;
+  ROWS = FIELD_ROWS * WORLD_N + FIELD_GAP * (WORLD_N - 1); COLS = FIELD_COLS * WORLD_N + FIELD_GAP * (WORLD_N - 1);
+  WORLD_W = COLS * TILE_SIZE; WORLD_H = ROWS * TILE_SIZE;
+  PROJ_W = (COLS + ROWS) * 32; PROJ_H = (COLS + ROWS) * 16;
+}
+setWorldN(3);
 const MAX_POP_CAP = 300;
 const MIN_POP = 5;              // 최소 인구 보장 (원본 규칙 유지)
 const FOOD_INTERVAL = 15;       // 15초마다 식량 소비 (원본)
@@ -86,7 +96,6 @@ const ISO_HW = 32, ISO_HH = 16;               // 타일 다이아몬드 반폭/�
 function iso(u, v) { return { x: (u - v) * ISO_HW, y: (u + v) * ISO_HH }; }   // u,v: 칸 단위
 function isoW(wx, wy) { return iso(wx / TILE_SIZE, wy / TILE_SIZE); }        // 격자 픽셀 → 투영
 function unIso(px, py) { const a = px / ISO_HW, b = py / ISO_HH; return { u: (a + b) / 2, v: (b - a) / 2 }; }
-const PROJ_W = (COLS + ROWS) * ISO_HW, PROJ_H = (COLS + ROWS) * ISO_HH;
 const camera = { x: 0, y: 0, zoom: 1, minZoom: 0.18, maxZoom: 3.5 };
 let viewW = 800, viewH = 600, DPR = 1;
 function resizeCanvas() {

@@ -50,6 +50,12 @@ async function run(browser, label, url, ctxOpts = {}) {
   const cont = await p.isVisible('#btn-continue');
   check('이어하기 버튼', cont);
   if (cont) { await p.click('#btn-continue'); await p.waitForTimeout(500); check('불러오기 후 진행', await p.evaluate(() => gameStarted && buildingsList.length > 5)); }
+  const era = await p.evaluate(() => { const r0 = [WORLD_N, eraStage()]; settings.cheat = true; cheatNextEra(); const r1 = [state.era, WORLD_N, grid.length, MAX_ESTATES];
+    writeSlot(SAVE_KEY_AUTO); settings.cheat = false; saveSettings(); return { r0, r1 }; });
+  check('시대 전환 (봉건 3×3 → 초기 근대 4×4)', era.r0[0] === 3 && era.r1[0] === 'early_modern' && era.r1[1] === 4 && era.r1[2] === 87 && era.r1[3] === 16, JSON.stringify(era));
+  await p.reload(); await p.click('#btn-continue'); await p.waitForTimeout(400);
+  const ld = await p.evaluate(() => [state.era, WORLD_N, state.estates, gameStarted]);
+  check('4×4 저장 불러오기', ld[0] === 'early_modern' && ld[1] === 4 && ld[2] === 9, JSON.stringify(ld));
   check('페이지 오류 없음', errs.length === 0, errs.slice(0, 3).join(' | '));
   await ctx.close();
 }

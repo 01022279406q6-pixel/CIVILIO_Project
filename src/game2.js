@@ -5,8 +5,9 @@ for (const [key, a] of Object.entries(ART)) { const img = new Image(); img.onloa
 // ── 게임 속도 ──────────────────────────────────────────
 let gameSpeed = 1;
 let paused = false;
+function lvlMult(b) { return 1 + 0.15 * (b.lvl || 0); }   // 시대 과제 개량: 단계당 생산 +15%
 function setGameSpeed(speed) {
-  gameSpeed = [1, 3, 10].includes(speed) ? speed : 1;
+  gameSpeed = [1, 3, 10, 30].includes(speed) ? speed : 1;
   paused = false;
   refreshSpeedUI();
 }
@@ -126,13 +127,36 @@ const TECHS = [
   { id: 'masonry', icon: '🧱', name: '석공술', cost: { gold: 600 }, time: 50,
     gives: '성벽 수리량 2배 (HP +100) · 자동 수리 정책', automates: '성벽 수리 → 금화 보호량 기준 자동 수리' },
   { id: 'conscription', icon: '🛡️', name: '상비군 제도', cost: { gold: 800, gear: 20 }, time: 60, req: ['labor'],
-    gives: '자동 징집 정책 — 목표 병력 자동 유지 (시설 인력은 보호)', automates: '징집 버튼 → 목표 병력 유지' }
+    gives: '자동 징집 정책 — 목표 병력 자동 유지 (시설 인력은 보호)', automates: '징집 버튼 → 목표 병력 유지' },
+  // ── 시대 연구: 그 시대의 영지를 모두 차지하면 나타남. 3종을 모두 마치면 "시대 과제(모든 시설 개량)"가 내려온다 ──
+  { id: 'gunpowder', era: 'feudal', icon: '💥', name: '화약 무기', cost: { gold: 4000, gear: 120, ore: 200 }, time: 90,
+    gives: '시대 전환 준비 ① — 화승총과 대포의 시작', automates: '창과 활 → 화약 무기 (다음 시대 병과의 바탕)' },
+  { id: 'printing', era: 'feudal', icon: '📰', name: '인쇄술', cost: { gold: 3500, wood: 300, bread: 150 }, time: 90,
+    gives: '시대 전환 준비 ② — 책과 지식이 빠르게 퍼짐', automates: '필사 → 인쇄 (다음 시대 연구의 바탕)' },
+  { id: 'navigation', era: 'feudal', icon: '🧭', name: '항해술', cost: { gold: 4500, wood: 400, horse: 20 }, time: 90,
+    gives: '시대 전환 준비 ③ — 나침반과 해도로 먼 땅을 잇다', automates: '육로 교역 → 원거리 교역 (다음 시대 교역의 바탕)' },
+  { id: 'banking', era: 'early_modern', icon: '🏦', name: '은행과 신용', cost: { gold: 9000, wood: 500 }, time: 120,
+    gives: '시대 전환 준비 ① (다음 시대 구상 중)', automates: '금화 보관 → 신용과 투자' },
+  { id: 'manufactory', era: 'early_modern', icon: '🏭', name: '매뉴팩처', cost: { gold: 8000, gear: 250, wood: 600 }, time: 120,
+    gives: '시대 전환 준비 ② (다음 시대 구상 중)', automates: '공방 → 분업 공장' },
+  { id: 'science', era: 'early_modern', icon: '🔭', name: '과학 혁명', cost: { gold: 8500, bread: 400 }, time: 120,
+    gives: '시대 전환 준비 ③ (다음 시대 구상 중)', automates: '경험 → 관찰과 실험' }
 ];
 const TECH_BY_ID = Object.fromEntries(TECHS.map(t => [t.id, t]));
 const hasTech = id => !!state.tech[id];
 
 const grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
 const occ = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+// 시대가 바뀌면 월드를 동쪽·남쪽으로 넓힘 (배열은 같은 객체를 늘리거나 줄임)
+function applyWorldN(n) {
+  setWorldN(n);
+  for (const A of [grid, occ]) {
+    A.length = Math.min(A.length, ROWS);
+    while (A.length < ROWS) A.push([]);
+    for (const row of A) { row.length = Math.min(row.length, COLS); while (row.length < COLS) row.push(null); }
+  }
+  if (typeof groundKey !== 'undefined') groundKey = '';
+}
 let buildingsList = [];
 let gridVersion = 0;
 const routeCache = new Map();

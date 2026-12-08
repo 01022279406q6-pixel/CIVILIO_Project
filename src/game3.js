@@ -32,13 +32,13 @@ function productionTick(b, c, r, dt, staffed) {
   if (b.type === 'farm' || b.type === 'mine') {
     const kind = b.type === 'farm' ? 'wheat' : 'ore';
     const stackKey = kind + 'Stack';
-    b.progress += dt / 3 * (b.type === 'farm' ? weatherFarmMult() : 1); // 3초에 1개 (원본) · 날씨 보정
+    b.progress += dt / 3 * (b.type === 'farm' ? weatherFarmMult() : 1) * lvlMult(b); // 3초에 1개 (원본) · 날씨 보정
     if (b.progress >= 1) { b.progress -= 1; P[kind]++; b[stackKey] = (+b[stackKey] || 0) + 1; }
     const rr = rawRoute(b, c, r);
     drainStack(b, stackKey, kind, rr.route, dt);
     setStatus(b, rr.route ? 'ok' : 'noroute');
   } else if (b.type === 'lumber') {   // 벌목장: 4초마다 목재 1 → 저장소
-    b.progress += dt / LUMBER_T;
+    b.progress += dt / LUMBER_T * lvlMult(b);
     if (b.progress >= 1) { b.progress -= 1; P.wood++; b.woodStack = (+b.woodStack || 0) + 1; }
     const route = storageRoute(b, c, r);
     drainStack(b, 'woodStack', 'wood', route, dt);
@@ -53,7 +53,7 @@ function productionTick(b, c, r, dt, staffed) {
       if (b.pullT >= 0.5) { b.pullT = 0; state[input] -= 1; b.buffer = (b.buffer || 0) + 1; }
     }
     if ((b.buffer || 0) >= need) {
-      b.progress += dt / ptime; // 빵·무구 5초 (원본) · 말 15초 · 달걀 8초 · 고기 7초
+      b.progress += dt / ptime * lvlMult(b); // 빵·무구 5초 (원본) · 말 15초 · 달걀 8초 · 고기 7초
       if (b.progress >= 1) {
         b.buffer -= need; b.progress = 0; b.cycle = (b.cycle || 0) + 1;
         C[input] += need; P[output] += n;
@@ -182,6 +182,7 @@ function strongRaidWarnings() {
 function triggerRaid() {
   if (state.gameOver) return;
   lastRaidAt = state.time;
+  if (cheatOn()) { setRaidResult('win', 0); notify('🧪 치트: 습격 무적 — 도적단을 피해 없이 격퇴했습니다.', 'good'); return; }
   const ri = raidInfo(), enemyPower = ri.power, tag = ri.notes.length ? ` [${ri.notes.join(' · ')}]` : '';
   if (state.wallHp > 0) {
     // 대습격은 일부(40%)가 성벽을 넘어 병사와 직접 싸운다
@@ -243,6 +244,7 @@ function skipWave() {
 function update(dt) {
   if (state.gameOver) return;
   state.time += dt;
+  cheatTick();
   if (state.raidsEnabled) {
     state.waveTimer -= dt;
     strongRaidWarnings();
@@ -321,6 +323,7 @@ function rates() {
 // ── 기술 연구 ──────────────────────────────────────────
 function techState(t) {
   if (hasTech(t.id)) return 'done';
+  if (t.era && !(t.era === state.era && allEstatesOwned())) return 'hidden';
   if (state.research && state.research.id === t.id) return 'active';
   if ((t.req || []).some(r => !hasTech(r))) return 'locked';
   return 'available';
@@ -504,15 +507,20 @@ function repairWall(silent = false) {
 //  연패 보정: 패배할 때마다 다음 승률 +5%p (최대 +15%p, 승리 시 초기화)
 //  승리 시 병사 25→20% 전사 / 패배 시 금화 5,000→4,000 · 병사 50→40% 전사
 const WAR = { pop: 270, gold: 8000, base: 0.55, perSoldier: 0.00012, max: 0.95, lossBonus: 0.05, lossBonusMax: 0.15, winLoss: 0.20, loseGold: 4000, loseArmy: 0.40 };
-function warEligible() { return state.estates < MAX_ESTATES && state.pop >= WAR.pop && state.gold >= WAR.gold; }
+// 시대마다 영지전 요구량이 커짐 (인구·금화는 조건, 나머지는 출정 때 소모하는 군수품)
+const WAR_REQ = [{ pop: 270, gold: 8000 }, { pop: 420, gold: 15000, gear: 80, wood: 300 }, { pop: 600, gold: 25000, gear: 160, wood: 600, horse: 30 }];
+function warReq() { return WAR_REQ[Math.min(WAR_REQ.length - 1, eraIndex())]; }
+function warSupplies() { const { pop, gold, ...rest } = warReq(); return rest; }
+function warLoseGold() { return Math.round(WAR.loseGold * (1 + eraIndex() * 0.75)); }
+function warEligible() { const q = warReq(); return state.estates < MAX_ESTATES && Object.entries(q).every(([k, v]) => state[k] >= v); }
 function warWinChance() { return Math.min(WAR.max, WAR.base + armyPower() * WAR.perSoldier + Math.min(WAR.lossBonusMax, (state.warLosses || 0) * WAR.lossBonus)); }
-function warCondText() { return `인구 ${WAR.pop} · 금화 ${WAR.gold.toLocaleString()}`; }
+function warCondText() { const q = warReq(); return Object.entries(q).map(([k, v]) => k === 'pop' ? `인구 ${v}` : `${RES[k].icon}${v.toLocaleString()}`).join(' · ') + (Object.keys(warSupplies()).length ? ' (금화 외 자원은 출정 때 소모)' : ''); }
 function openWarModal() {
   if (!warEligible()) { toast(`영지전 조건: ${warCondText()}`, 'warn'); return; }
   closeModal();
   const winRate = warWinChance() * 100, bonus = Math.min(WAR.lossBonusMax, (state.warLosses || 0) * WAR.lossBonus);
   document.getElementById('war-title').textContent = '⚔️ 영지전';
-  document.getElementById('war-message').textContent = `현재 병력 ${state.army}명${state.cavalry ? ` (기병 ${state.cavalry})` : ''} · 전투력 ${armyPower()} · 승리 확률 ${winRate.toFixed(2)}%${bonus ? ` (연패 보정 +${Math.round(bonus * 100)}%p 포함)` : ''}\n승리 시 새 영지를 얻고 병사 ${WAR.winLoss * 100}%가 전사합니다.\n패배 시 금화 ${WAR.loseGold.toLocaleString()}과 병사 ${WAR.loseArmy * 100}%를 잃습니다.\n영지전을 하시겠습니까?`;
+  document.getElementById('war-message').textContent = `현재 병력 ${state.army}명${state.cavalry ? ` (기병 ${state.cavalry})` : ''} · 전투력 ${armyPower()} · 승리 확률 ${winRate.toFixed(2)}%${bonus ? ` (연패 보정 +${Math.round(bonus * 100)}%p 포함)` : ''}\n승리 시 새 영지를 얻고 병사 ${WAR.winLoss * 100}%가 전사합니다.\n패배 시 금화 ${warLoseGold().toLocaleString()}과 병사 ${WAR.loseArmy * 100}%를 잃습니다.\n영지전을 하시겠습니까?`;
   document.getElementById('war-coin').style.display = 'none';
   document.getElementById('war-result').textContent = '';
   document.getElementById('war-actions').innerHTML = '<button onclick="startEstateWar()">예</button><button class="war-cancel" onclick="dismissWarOffer()">아니오</button>';
@@ -522,6 +530,7 @@ function dismissWarOffer() { document.getElementById('war-modal').classList.remo
 function startEstateWar() {
   if (!warEligible()) { dismissWarOffer(); return; }
   state.warOfferDismissed = true;
+  for (const [k, v] of Object.entries(warSupplies())) { state[k] -= v; state.counters.consumed[k] += v; }
   const winChance = warWinChance();
   document.getElementById('war-title').textContent = '영지전의 승패를 결정합니다';
   document.getElementById('war-message').textContent = `병력 ${state.army}명 · 전투력 ${armyPower()} · 승리 확률 ${(winChance * 100).toFixed(2)}%\n운명의 동전을 던집니다…`;
@@ -547,18 +556,20 @@ function resolveEstateWar(winChance) {
     document.getElementById('war-message').textContent = `${ESTATE_NAMES[idx]}를 획득했습니다! 병사 ${fallen}명이 전사했고 같은 수만큼 인구가 줄었습니다.\n이제 영지 ${state.estates}/${MAX_ESTATES}개를 보유합니다.`;
     focusEstate(idx);
     if (state.estates >= MAX_ESTATES) {
-      state.kingdomEnded = true; state.gameOver = true; state.waveTimer = 0;
-      document.getElementById('kingdom-ending').style.display = 'flex';
+      if (eraIndex() >= ERAS.length - 1) {
+        state.kingdomEnded = true; state.gameOver = true; state.waveTimer = 0;
+        document.getElementById('kingdom-ending').style.display = 'flex';
+      } else notify(`👑 ${currentEra().name}의 영지를 모두 차지했습니다! 🔬 기술(T)에 <b>시대 연구 3종</b>이 나타났습니다.`, 'good', true);
     }
   } else {
-    state.gold = Math.max(0, state.gold - WAR.loseGold);
+    state.gold = Math.max(0, state.gold - warLoseGold());
     const fallen = loseTroops(Math.floor(state.army * WAR.loseArmy));
     state.pop = Math.max(0, state.pop - fallen);
     state.warLosses = (state.warLosses || 0) + 1;
     const nb = Math.min(WAR.lossBonusMax, state.warLosses * WAR.lossBonus);
-    notify(`영지전 패배… 금화 ${WAR.loseGold.toLocaleString()}과 병사 ${fallen}명을 잃었습니다. 다음 영지전 승률 +${Math.round(nb * 100)}%p`, 'warn', true);
+    notify(`영지전 패배… 금화 ${warLoseGold().toLocaleString()}과 병사 ${fallen}명을 잃었습니다. 다음 영지전 승률 +${Math.round(nb * 100)}%p`, 'warn', true);
     document.getElementById('war-title').textContent = '💀 영지전 패배';
-    document.getElementById('war-message').textContent = `뒷면이 나왔습니다. 금화 ${WAR.loseGold.toLocaleString()}을 잃고 병사 ${fallen}명이 전사했습니다.\n재정비한 군대는 다음 영지전에서 승률 +${Math.round(nb * 100)}%p 보정을 받습니다.`;
+    document.getElementById('war-message').textContent = `뒷면이 나왔습니다. 금화 ${warLoseGold().toLocaleString()}을 잃고 병사 ${fallen}명이 전사했습니다.\n재정비한 군대는 다음 영지전에서 승률 +${Math.round(nb * 100)}%p 보정을 받습니다.`;
   }
   document.getElementById('war-result').textContent = `승리 확률 ${(winChance * 100).toFixed(2)}% · 결과: ${victory ? '앞면 — 승리' : '뒷면 — 패배'}`;
   document.getElementById('war-actions').innerHTML = '<button onclick="dismissWarOffer()">확인</button>';
