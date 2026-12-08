@@ -322,6 +322,13 @@ function resourceTipHTML(k) {
     if (SELL_PRICE[k]) s += `<br><span class="muted">시장 단가 💰${SELL_PRICE[k]}</span>`;
     return s;
   }
+  if (k === 'food') {
+    const R = rates(), line = f => { const x = R[f]; return `<tr><td>${RES[f].icon} ${RES[f].name}</td><td><b>${Math.floor(state[f])}</b></td><td class="muted">×${FOOD_VALUE[f]}</td><td class="${x && x.net < 0 ? 'warn' : 'good'}">${x ? `${x.net >= 0 ? '+' : ''}${x.net.toFixed(1)}/분` : '—'}</td></tr>`; };
+    return `<b>🍽️ 식량</b> 합계 ${foodTotal().toFixed(1)} <span class="muted">(식량 가치 기준)</span>
+      <table class="tip-tbl">${['bread', 'egg', 'meat'].map(line).join('')}</table>
+      15초마다 식량 <b>${foodNeed().toFixed(1)}</b> 소비 · 값싼 것부터 (달걀 → 빵 → 고기)${state.starving ? '<br><span class="warn">⚠️ 기아 진행 중</span>' : ''}
+      <br><span class="muted">시장 단가 🍞${SELL_PRICE.bread} 🥚${SELL_PRICE.egg} 🍖${SELL_PRICE.meat}</span>`;
+  }
   if (k === 'pop') return `<b>👥 인구</b> ${state.pop} / ${state.popCap} (최대 ${getMaxPopCap()})<br>병사 ${state.army} · 노동 가능 ${availableWorkers()}<br>시설 필요 인력 ${workerDemand()} · 유휴 ${unassignedWorkers()}<br><span class="muted">인력이 모자라면 식량 → 채취 → 공방 → 시장 순으로 배정</span>`;
   if (k === 'army') return `<b>🛡️ 병사</b> ${state.army} (보병 ${state.army - (state.cavalry || 0)} · 🐎 기병 ${state.cavalry || 0})<br>전투력 <b>${armyPower()}</b> — 기병은 2배<br>성벽이 무너진 뒤 습격을 막습니다.<br><span class="muted">${inGrace() ? `초반 유예 중 — Wave ${GRACE_WAVES + 1}부터 습격` : `다음 적 전투력 ≈ ${raidInfo().power}${raidInfo().notes.length ? ' (' + raidInfo().notes.join(' · ') + ')' : ''}`}</span>`;
   if (k === 'wall') return `<b>🧱 성벽</b> ${state.wallHp}/${WALL_MAX}<br>성벽이 있으면 습격 피해를 성벽이 받습니다.<br>수리: 💰${REPAIR_COST} → HP +${repairAmount()}`;

@@ -159,6 +159,8 @@ function siegeActive() {
 }
 // 습격 세기: 10웨이브마다 대습격(×2), 날씨 보정 — 눈 오는 날 ×0.7(눈길), 비 오는 날 ×0.85(진흙)
 const STRONG_EVERY = 10, STRONG_MULT = 2, STRONG_BYPASS = 0.4;   // 대습격은 40%가 성벽을 넘어온다
+const FIRST_STRONG_BYPASS = 0.3;   // 첫 대습격(Wave 10)만 30% — 필요 병력 26→20, 초반 급경사 완화
+function strongBypass(w = state.wave) { return w <= STRONG_EVERY ? FIRST_STRONG_BYPASS : STRONG_BYPASS; }
 const RAID_WEATHER = { clear: 1, rain: 0.85, snow: 0.7 };
 function isStrongWave(w = state.wave) { return w % STRONG_EVERY === 0; }
 function raidInfo(w = state.wave) {
@@ -176,7 +178,8 @@ function strongRaidWarnings() {
   if (state.waveTimer <= 15 && strongWarnedAt !== state.wave) {
     strongWarnedAt = state.wave;
     const ri = raidInfo();
-    notify(`⚠️ 대습격 15초 전! 도적단 전투력 약 ${ri.power} (${ri.notes.join(' · ')}) — 성벽을 수리하고 병력을 모으세요.`, 'warn', true);
+    const over = Math.round(ri.power * strongBypass()), ap = armyPower();
+    notify(`⚠️ 대습격 15초 전! 도적단 전투력 약 ${ri.power} (${ri.notes.join(' · ')}) — 성벽을 넘어올 적 약 ${over}, 우리 군 전투력 ${ap}${ap >= over ? ' ✅' : ' ❌ 병력을 더 모으세요'}.`, 'warn', true);
   }
 }
 function triggerRaid() {
@@ -185,8 +188,8 @@ function triggerRaid() {
   if (cheatOn()) { setRaidResult('win', 0); notify('🧪 치트: 습격 무적 — 도적단을 피해 없이 격퇴했습니다.', 'good'); return; }
   const ri = raidInfo(), enemyPower = ri.power, tag = ri.notes.length ? ` [${ri.notes.join(' · ')}]` : '';
   if (state.wallHp > 0) {
-    // 대습격은 일부(40%)가 성벽을 넘어 병사와 직접 싸운다
-    const over = ri.strong ? Math.round(enemyPower * STRONG_BYPASS) : 0, atWall = enemyPower - over;
+    // 대습격은 일부(첫 회 30%, 이후 40%)가 성벽을 넘어 병사와 직접 싸운다
+    const over = ri.strong ? Math.round(enemyPower * strongBypass()) : 0, atWall = enemyPower - over;
     const damage = Math.min(state.wallHp, atWall);
     state.wallHp = Math.max(0, state.wallHp - atWall);
     let fight = '병사 피해 없음.';

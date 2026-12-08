@@ -249,6 +249,7 @@ function updateUI(force) {
   const $ = id => document.getElementById(id);
   const R = rates();
   for (const k of ['gold', ...GOODS]) {
+    if (FOOD_VALUE[k]) continue;   // 빵·달걀·고기는 식량 칸 하나로 묶음
     $('res-' + k).textContent = Math.floor(state[k]).toLocaleString();
     const el = $('rate-' + k), x = R[k];
     if (!x) { el.textContent = '—'; el.className = 's'; }
@@ -264,7 +265,9 @@ function updateUI(force) {
   $('btn-repair-wall').disabled = !canRepair; $('btn-repair-wall').title = `금화 ${REPAIR_COST} · 목재 ${REPAIR_WOOD} → HP +${repairAmount()}`;
   $('btn-repair-wall2').disabled = !canRepair;
   $('wall-sub').innerHTML = `💰 ${REPAIR_COST} ${WOOD_ICON}${REPAIR_WOOD} → HP +${repairAmount()}`;
-  $('chip-bread').classList.toggle('alert', state.starving);
+  $('res-food').textContent = Math.floor(foodTotal()).toLocaleString();
+  $('food-mix').textContent = FOOD_ORDER.slice().sort((a, b) => ['bread', 'egg', 'meat'].indexOf(a) - ['bread', 'egg', 'meat'].indexOf(b)).map(k => `${RES[k].icon}${Math.floor(state[k])}`).join(' ');
+  $('chip-food').classList.toggle('alert', state.starving);
   $('chip-wall').classList.toggle('alert', state.raidsEnabled && state.wallHp > 0 && state.wallHp < 250);
 
   // 상태 줄

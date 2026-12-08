@@ -21,7 +21,7 @@ function refreshSpeedUI() {
 // ── 상태 ───────────────────────────────────────────────
 function defaultState() {
   return {
-    gold: 300, wheat: 20, bread: 10, ore: 20, gear: 10, egg: 0, meat: 0, horse: 0, wood: 40, foodCredit: 0,
+    gold: 300, wheat: 20, bread: 10, ore: 20, gear: 10, egg: 0, meat: 0, horse: 0, wood: 60, foodCredit: 0,
     pop: 15, popCap: 30, army: 5, wallHp: WALL_MAX,
     gameOver: false, kingdomEnded: false,
     selectedTool: null, selectedBuilding: null, buildDir: 0,

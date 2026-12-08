@@ -6,7 +6,7 @@ function openModal(id) {
   const m = document.getElementById('modal-' + id);
   if (!m) return;
   openModalId = id;
-  ({ overview: renderOverview, report: renderReport, tech: renderTech, help: renderHelp, settings: renderSettings })[id]?.();
+  ({ overview: renderOverview, report: renderReport, tech: renderTech, help: renderHelp, settings: renderSettings, patch: renderPatchModal })[id]?.();
   m.style.display = 'block';
   document.getElementById('veil').classList.add('show');
   hideTip();
@@ -156,7 +156,7 @@ function renderHelp() {
     ['W A S D · 방향키', '지도 이동'], ['마우스 휠', '확대 / 축소'], ['📱 터치', '한 손가락 이동·탭 선택 · 두 손가락 확대 · 시설은 같은 자리 두 번 탭 · ☰ 메뉴'], ['좌클릭 드래그', '지도 이동 (길·철거 도구는 연속 설치)'],
     ['우클릭', '도구 취소 → 선택 해제'], ['Space / P', '일시정지'], ['N', '즉시 습격'], ['Ctrl + S', '빠른 저장 (브라우저)']
   ];
-  document.getElementById('modal-help').innerHTML = `<h2>❔ 조작법 ${xBtn}</h2>
+  document.getElementById('modal-help').innerHTML = `<h2>❔ 조작법 <button class="btn2" style="flex:0 0 auto;width:auto;padding:4px 10px;margin-left:auto;font-size:13px" onclick="openModal('patch')">📜 패치노트</button>${xBtn.replace('class="x"', 'class="x" style="margin-left:0"')}</h2>
     <div class="sub">단축키는 Civilio v0.1.12.1 배치(Q/E/R/T/Z/C/X/WASD)를 따릅니다. 원본의 R(회전)은 길이 방향과 무관하게 연결되므로 통계 키로 바뀌었습니다.</div>
     <div class="help-grid">${K.map(([k, d]) => `<div><kbd>${k}</kbd><span>${d}</span></div>`).join('')}</div>
     <h4 style="color:var(--gold);margin:16px 0 6px">게임 규칙 요약</h4>
@@ -194,7 +194,7 @@ function renderSettings() {
       <button class="btn2" onclick="cheatNextWave()">⚔️ 다음 웨이브 즉시</button>
       <button class="btn2" onclick="setGameSpeed(30)">⏩ 속도 ×30</button>
     </div><div class="muted" style="font-size:11px">현재: ${currentEra().icon} ${currentEra().name} · 영지 ${state.estates}/${MAX_ESTATES} · 판 ${WORLD_N}×${WORLD_N}</div>` : ''}
-    <div class="row-btns" style="margin-top:14px"><button class="btn2" onclick="closeModal();startTutorial()">📘 튜토리얼 다시 보기</button><button class="btn2 red" onclick="confirmRestartGame()">🔄 처음부터 다시하기</button></div>`;
+    <div class="row-btns" style="margin-top:14px"><button class="btn2" onclick="openModal('patch')">📜 패치노트</button><button class="btn2" onclick="closeModal();startTutorial()">📘 튜토리얼 다시 보기</button><button class="btn2 red" onclick="confirmRestartGame()">🔄 처음부터 다시하기</button></div>`;
 }
 // ── 사운드 (전체 · 배경음 · 환경음 · 효과음 믹서) ─────────────
 //  배경음: 사용자 제공 BGM, 게임이 끝날 때까지 무한 반복 (다른 탭에서도 계속 재생 — 추후 시대 변경 시 곡 교체 예정)
@@ -538,7 +538,7 @@ function openSaveLoad(mode) {
   const fileRow = mode === 'save'
     ? `<div class="slot"><div class="nm"><b>📄 파일로 내보내기</b><small>JSON 파일로 내려받아 다른 기기에서 이어할 수 있습니다.</small></div></div>
        <div style="display:flex;gap:8px"><input type="text" id="save-name" value="kingdom_save_${stamp}"><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="exportFile()">내보내기</button></div>`
-    : `<div class="slot"><div class="nm"><b>📄 파일에서 불러오기</b><small>v2.1 ~ v2.7 저장 파일(.json) 모두 지원합니다.</small></div><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="document.getElementById('save-file-input').click()">파일 선택</button></div>`;
+    : `<div class="slot"><div class="nm"><b>📄 파일에서 불러오기</b><small>v2.1 ~ v2.7.1 저장 파일(.json) 모두 지원합니다.</small></div><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="document.getElementById('save-file-input').click()">파일 선택</button></div>`;
   el.innerHTML = `<h2>${mode === 'save' ? '💾 저장' : '📂 불러오기'} ${xBtn}</h2><div class="sub">브라우저 슬롯은 이 기기·브라우저에만 남습니다.</div>${rows}<div style="margin-top:12px">${fileRow}</div>`;
   openModal('saveload');
 }
@@ -805,6 +805,15 @@ function drawTutorialMarks() {
 
 // ── 패치노트 (시작 화면) ─────────────────────────────
 const PATCH_NOTES = [
+  { v: 'v2.7.1', date: '2026-12-08', title: '정리와 다듬기', groups: [
+    ['✨ 새 기능', [
+      '<b>게임 안에서 패치노트 보기</b> — 설정(⚙️)과 도움말(H)에 📜 패치노트 버튼']],
+    ['🛠️ 개선', [
+      '<b>상단 바 정리</b> — 빵·달걀·고기를 🍽️ 식량 칸 하나로 묶어 한 줄에 들어감. 마우스를 올리면 종류별 개수·순증가·판매가를 표로 보여줌',
+      '대습격 15초 전 경고에 <b>성벽을 넘어올 적 수와 우리 군 전투력</b>을 함께 표시']],
+    ['⚖️ 밸런스', [
+      '시작 목재 40 → <b>60</b> — 시뮬레이션 결과 초반 주택·시장·대장간을 연달아 지으면 목재가 약 1분 막히던 구간을 없앰',
+      '<b>첫 대습격(Wave 10)</b>만 성벽 우회 40% → <b>30%</b> — 필요 병력 26 → 20. 이후 대습격(20·30…)은 그대로 40%']]]},
   { v: 'v2.7', date: '2026-12-08', title: '시대의 문', groups: [
     ['🆕 새 기능', [
       '<b>시대 과제</b> — 그 시대의 영지를 모두 차지하면 <b>시대 연구 3종</b>(💥화약 무기 · 📰인쇄술 · 🧭항해술)이 나타나고, 모두 마치면 과제가 내려옴',
@@ -842,14 +851,19 @@ const PATCH_NOTES = [
   { v: '이전', date: '', title: '초기 업데이트', groups: [
     ['', ['날씨(맑음·비·눈)', '시작 영지 위치 무작위(기본 건물 근처)', '"다음에 할 일" 카드 정리']]] },
 ];
+function patchNotesHTML(openFirst = 1) {
+  const block = (n, open) => `<details class="pn"${open ? ' open' : ''}><summary><b>${n.v}</b> ${n.title}${n.date ? ` <small>${n.date}</small>` : ''}</summary>
+    ${n.groups.map(([h, li]) => `${h ? `<div class="pn-h">${h}</div>` : ''}<ul>${li.map(x => `<li>${x}</li>`).join('')}</ul>`).join('')}</details>`;
+  return PATCH_NOTES.map((n, i) => block(n, i < openFirst)).join('');
+}
 function renderPatchNotes() {
   const el = document.getElementById('patch-panel'); if (!el) return;
   const prev = settings.lastSeenVersion, played = !!readSlot(SAVE_KEY_AUTO);
   const fresh = prev !== GAME_VERSION && (prev || played);
-  const block = (n, open) => `<details class="pn"${open ? ' open' : ''}><summary><b>${n.v}</b> ${n.title}${n.date ? ` <small>${n.date}</small>` : ''}</summary>
-    ${n.groups.map(([h, li]) => `${h ? `<div class="pn-h">${h}</div>` : ''}<ul>${li.map(x => `<li>${x}</li>`).join('')}</ul>`).join('')}</details>`;
-  el.innerHTML = `<div class="pn-title">📜 패치노트 ${fresh ? `<span class="pn-new">NEW${prev ? ` · ${prev} → ${GAME_VERSION}` : ` · ${GAME_VERSION}`}</span>` : ''}</div>
-    ${PATCH_NOTES.map((n, i) => block(n, i === 0)).join('')}`;
+  el.innerHTML = `<div class="pn-title">📜 패치노트 ${fresh ? `<span class="pn-new">NEW${prev ? ` · ${prev} → ${GAME_VERSION}` : ` · ${GAME_VERSION}`}</span>` : ''}</div>${patchNotesHTML()}`;
+}
+function renderPatchModal() {
+  document.getElementById('modal-patch').innerHTML = `<h2>📜 패치노트 ${xBtn}</h2><div class="sub">현재 버전 ${GAME_VERSION} · 버전을 눌러 펼치기</div><div class="patch-panel in-modal">${patchNotesHTML()}</div>`;
 }
 function markVersionSeen() { if (settings.lastSeenVersion !== GAME_VERSION) { settings.lastSeenVersion = GAME_VERSION; saveSettings(); } }
 renderPatchNotes();
