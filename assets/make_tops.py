@@ -8,7 +8,7 @@ import numpy as np
 from scipy import ndimage
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_W = 384   # 저장 너비(px) — 4×4 영주성은 더 크게
-BIG = {'top_starFort': 640, 'top_lordCastle': 640, 'top_castleSiege': 640, 'top_market': 512, 'top_smithy': 512}
+BIG = {'top_sawmill': 576, 'top_starFort': 640, 'top_lordCastle': 640, 'top_castleSiege': 640, 'top_market': 512, 'top_smithy': 512}
 TOPS = {
     'top_farm':       dict(file='top_farm.webp'),
     'top_potatofarm': dict(file='top_potato.webp'),
@@ -31,12 +31,59 @@ TOPS = {
     'top_townhouse':   dict(file='top_set4.webp', box=(1349, 248, 1930, 856)),
     # 네 번째 묶음 (top_set5: 능보식 요새 · [더미] 군사 훈련장 · [더미] 대포 주조소)
     'top_starFort':    dict(file='top_set5.webp', box=(29, 261, 678, 858)),
+    # 다섯 번째 묶음 (top_set6: 풍차 제재소 · 화약 작업장) — 풍차 날개는 따로 떼어 돌림 (rotor)
+    'top_sawmill':     dict(file='top_set6.webp', box=(166, 90, 938, 953), rotor=dict(hub=(415, 295), R=262, exclude=[(392, 336, 442, 408)], arms=[(-185, -168), (175, -183), (-175, 180), (185, 165)])),
+    'top_powdermill':  dict(file='top_set6.webp', box=(1063, 150, 1838, 953)),
 }
 # 더미: 아직 게임 시스템이 없는 시설 — assets/tops_dummy.js 로만 만들고 빌드에는 넣지 않음
 DUMMY = {
     'top_drillground': dict(file='top_set5.webp', box=(711, 319, 1291, 856)),   # 군사 훈련장
     'top_foundry':     dict(file='top_set5.webp', box=(1349, 240, 1930, 857)),  # 대포 주조소
 }
+def perp_spars(dx, dy, arms):   # 가장 가까운 날개 축까지의 거리
+    d = None
+    for ax_, ay_ in arms:
+        L = np.hypot(ax_, ay_); p = np.abs(dx * (-ay_ / L) + dy * (ax_ / L)) + np.where(dx * ax_ + dy * ay_ < 0, 1e9, 0)
+        d = p if d is None else np.minimum(d, p)
+    return d
+def split_rotor(im, r):
+    # 풍차 날개를 떼어 낸 본 그림(빈자리는 주변 색으로 메움)과 날개 층을 돌려줌
+    a = np.array(im).astype(float); H, W = a.shape[:2]; hx, hy = r['hub']; R = r['R']
+    yy, xx = np.mgrid[0:H, 0:W]; dx = xx - hx; dy = yy - hy
+    c = a[:, :, :3].astype(int); light = (c.min(axis=2) > 135) & (c.max(axis=2) - c.min(axis=2) < 80)
+    mask = np.zeros((H, W), bool)
+    for ax_, ay_ in r['arms']:
+        L = np.hypot(ax_, ay_); ux, uy = ax_ / L, ay_ / L; px, py = -uy, ux
+        along = dx * ux + dy * uy; perp = dx * px + dy * py; inR = (along >= 0) & (along <= R)
+        pos = (light & inR & (perp > 0) & (perp < 70)).sum(); neg = (light & inR & (perp < 0) & (perp > -70)).sum(); sd = 1 if pos > neg else -1
+        rect = inR & (sd * perp >= -9) & (sd * perp <= 66)
+        mask |= (inR & (np.abs(perp) <= 9)) | (ndimage.binary_dilation(light & rect, iterations=6) & rect)
+    mask |= (dx ** 2 + dy ** 2) <= 22 ** 2
+    mask = ndimage.binary_closing(mask, iterations=2)
+    for ex0, ey0, ex1, ey1 in r.get('exclude', []): mask[ey0:ey1, ex0:ex1] &= (np.hypot(dx, dy)[ey0:ey1, ex0:ex1] < 22) | (np.abs(perp_spars(dx, dy, r['arms']))[ey0:ey1, ex0:ex1] <= 9)
+    hole = ndimage.binary_dilation(mask, iterations=3)   # 날개 외곽선까지 지운 뒤 메움
+    # 날개 층
+    rot = np.zeros((H, W, 4), np.uint8); rot[mask, :3] = c[mask]; rot[mask, 3] = 255
+    rim = Image.fromarray(rot).crop((hx - R - 4, hy - R - 4, hx + R + 4, hy + R + 4))
+    # 본 그림: 가려졌던 곳을 바깥에서부터 이웃 평균으로 채움
+    base = a[:, :, :3].copy(); known = ~hole
+    y0, y1, x0, x1 = max(0, hy - R - 10), min(H, hy + R + 10), max(0, hx - R - 10), min(W, hx + R + 10)
+    B = base[y0:y1, x0:x1]; K = known[y0:y1, x0:x1].copy()
+    while not K.all():
+        acc = np.zeros_like(B); n = np.zeros(K.shape)
+        for sy, sx in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1)):
+            Ks = np.roll(np.roll(K, sy, 0), sx, 1); Bs = np.roll(np.roll(B, sy, 0), sx, 1)
+            acc += Bs * Ks[:, :, None]; n += Ks
+        new = (~K) & (n > 0)
+        B[new] = acc[new] / n[new][:, None]; K |= new
+    for _ in range(40):   # 메운 곳만 살짝 부드럽게
+        sm = (np.roll(B, 1, 0) + np.roll(B, -1, 0) + np.roll(B, 1, 1) + np.roll(B, -1, 1)) / 4
+        m = hole[y0:y1, x0:x1]; B[m] = sm[m]
+    base[y0:y1, x0:x1] = B
+    alpha = a[:, :, 3:4].copy() if a.shape[2] == 4 else np.full((H, W, 1), 255.0)
+    alpha[hole & (base.max(axis=2) < 70), 0] = 0   # 하늘(검은 배경)이었던 자리는 투명하게
+    out = np.concatenate([base, alpha], axis=2)
+    return Image.fromarray(out.clip(0, 255).astype(np.uint8)), (rim, (hx, hy), R, hole)
 def auto_box(im):
     px = im.load(); W, H = im.size
     pts = [(x, y) for x in range(0, int(W * .9), 2) for y in range(0, int(H * .9), 2) if max(px[x, y][:3]) > 45]
@@ -44,6 +91,8 @@ def auto_box(im):
 def make(t, key=''):
     im = Image.open(os.path.join(HERE, 'src', t['file'])).convert('RGBA')
     x0, y0, x1, y1 = t.get('box') or auto_box(im)
+    rotor = None
+    if t.get('rotor'): im, rotor = split_rotor(im, t['rotor'])
     im = im.crop((x0, y0, x1, y1)); W, H = im.size
     # 테두리에서 이어진 어두운 배경만 투명하게 (그림 안쪽 검은 외곽선은 유지)
     a = np.array(im); c = a[:, :, :3].astype(int); mx, mn = c.max(axis=2), c.min(axis=2)
@@ -51,10 +100,23 @@ def make(t, key=''):
     lab, n = ndimage.label(dark)
     edge = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}
     a[np.isin(lab, list(edge))] = 0
+    if rotor:   # 날개를 걷어낸 자리 중 건물 실루엣 밖(하늘)은 투명하게
+        hole = rotor[3][y0:y1, x0:x1]
+        op = (a[:, :, 3] > 0) & ~hole
+        core = ndimage.binary_opening(op, iterations=3)   # 남은 가는 날개 외곽선은 몸체에서 뺌
+        sil = ndimage.binary_fill_holes(ndimage.binary_closing(np.pad(core, 30), iterations=24))[30:-30, 30:-30]
+        a[ndimage.binary_dilation(hole, iterations=16) & ~sil] = 0
     im = Image.fromarray(a)
     ow = BIG.get(key, OUT_W); k = ow / W; im = im.resize((ow, round(H * k)), Image.LANCZOS)
     buf = io.BytesIO(); im.save(buf, 'WEBP', quality=82, method=6)
-    return dict(src='data:image/webp;base64,' + base64.b64encode(buf.getvalue()).decode(), ax=ow // 2, ay=im.height, span=ow)
+    extra = {}
+    if rotor:   # 날개 층: 허브 중심 정사각형, 본 그림과 같은 배율
+        rim, (hx, hy), R, _ = rotor
+        rim = rim.resize((max(1, round(rim.width * k)), max(1, round(rim.height * k))), Image.LANCZOS)
+        rb = io.BytesIO(); rim.save(rb, 'WEBP', quality=86, method=6)
+        extra['rotor'] = dict(src='data:image/webp;base64,' + base64.b64encode(rb.getvalue()).decode(), u=(hx - x0) / W, v=(hy - y0) / H, size=rim.width)
+        if len(sys.argv) > 1: rim.save(os.path.join(sys.argv[1], key + '_rotor.png'))
+    return dict(**extra, src='data:image/webp;base64,' + base64.b64encode(buf.getvalue()).decode(), ax=ow // 2, ay=im.height, span=ow)
 out = {k: make(t, k) for k, t in TOPS.items()}
 for k, v in out.items():
     if len(sys.argv) > 1: open(os.path.join(sys.argv[1], k + '.webp'), 'wb').write(base64.b64decode(v['src'].split(',')[1]))

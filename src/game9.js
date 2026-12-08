@@ -264,6 +264,8 @@ const TOP_FX = {
   top_sheepfarm: [{ k: 'smoke', u: 0.46, v: 0.09 }, { k: 'critters', kind: 'lamb', n: 3, box: [0.3, 0.72, 0.62, 0.9] }],
   top_weaver:    [{ k: 'smoke', u: 0.44, v: 0.04 }, { k: 'wheel', u: 0.77, v: 0.73, r: 0.045 }, { k: 'shuttle', u: 0.66, v: 0.53, d: 0.05 }, { k: 'shuttle', u: 0.81, v: 0.53, d: 0.05 }],
   top_townhouse: [{ k: 'smoke', u: 0.72, v: 0.05 }, { k: 'smoke', u: 0.17, v: 0.09 }, { k: 'fountain', u: 0.73, v: 0.69 }],
+  top_sawmill:   [{ k: 'rotor' }, { k: 'chop', u: 0.6, v: 0.7 }],
+  top_powdermill: [{ k: 'smoke', u: 0.55, v: 0.08 }, { k: 'smoke', u: 0.84, v: 0.3, dark: true }, { k: 'glow', u: 0.84, v: 0.41, r: 0.05 }],
   top_starFort: [{ k: 'flag', u: 0.63, v: 0.24, col: '#2e4f9a' }, { k: 'fire', u: 0.9, v: 0.33, small: true }, { k: 'smoke', u: 0.62, v: 0.18 },
     { k: 'cannon', u: 0.3, v: 0.23 }, { k: 'cannon', u: 0.75, v: 0.23 }, { k: 'cannon', u: 0.83, v: 0.38 }, { k: 'cannon', u: 0.26, v: 0.5 }, { k: 'cannon', u: 0.25, v: 0.74 }, { k: 'cannon', u: 0.73, v: 0.74 }],
   top_castleSiege: [{ k: 'fire', u: 0.2, v: 0.17 }, { k: 'fire', u: 0.81, v: 0.17 }, { k: 'fire', u: 0.2, v: 0.54 }, { k: 'fire', u: 0.86, v: 0.52, big: true },
@@ -336,6 +338,12 @@ function drawTopFx(key, x0, y0, w, h, active, seed, flip) {
       const ph = (t * 0.7 + i * 0.37) % 1;
       if (ph < 0.08) { ctx.fillStyle = `rgba(255,220,120,${1 - ph / 0.08})`; ctx.beginPath(); ctx.arc(x, y, 4 * sz, 0, Math.PI * 2); ctx.fill(); }
       if (ph < 0.6) { const q = ph / 0.6; ctx.globalAlpha = 0.7 * (1 - q); ctx.fillStyle = '#d8d4cc'; ctx.beginPath(); ctx.arc(x + q * 6 * sz, y - q * 8 * sz, (2 + q * 6) * sz, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; }
+    }
+    else if (f.k === 'rotor') {   // 풍차 날개가 천천히 돎 (일꾼 없으면 바람에 살짝 흔들리기만)
+      const ro = ART[key].rotor, im = sprites[key + '_rotor']; if (!ro || !im) return;
+      const cx = x0 + ro.u * w, cy = y0 + ro.v * h, d = ro.size * w / ART[key].span;
+      const ang = active ? t * 0.55 + seed : Math.sin(t * 0.7 + seed) * 0.06;
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang); ctx.drawImage(im, -d / 2, -d / 2, d, d); ctx.restore();
     }
     else if (f.k === 'flag') {   // 깃발이 바람에 펄럭임 (기존 깃발 위에 겹쳐 그림)
       const L = w * 0.075, hh = w * 0.03;

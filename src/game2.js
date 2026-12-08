@@ -1,6 +1,8 @@
 
 const sprites = {};
 for (const [key, a] of Object.entries(ART)) { const img = new Image(); img.onload = () => { sprites[key] = img; }; img.src = a.src; }
+// 풍차 날개처럼 따로 도는 층
+for (const [key, a] of Object.entries(ART)) if (a.rotor) { const img = new Image(); img.onload = () => { sprites[key + '_rotor'] = img; }; img.src = a.rotor.src; }
 
 // ── 게임 속도 ──────────────────────────────────────────
 let gameSpeed = 1;
