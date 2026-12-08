@@ -991,7 +991,8 @@ function raidUnits() {
       if (raidFx.result === 'win') { mode = 'down'; alpha = 1 - Math.max(0, k - 0.5) * 2; }
       else { mode = 'flee'; c = lerp(b.tgt.c, b.st.c, k); r = lerp(b.tgt.r, b.st.r, k); alpha = 1 - Math.max(0, k - 0.7) / 0.3; }
     } else if (fight) mode = 'fight';
-    out.push({ c, r, kind: 'bandit', mode, ph: b.ph, alpha, strong: b.strong });
+    const dir = Math.sign(iso(b.tgt.c, b.tgt.r).x - iso(b.st.c, b.st.r).x) || 1;
+    out.push({ c, r, kind: 'bandit', mode, ph: b.ph, alpha, strong: b.strong, dir: mode === 'flee' ? -dir : dir });
   }
   // 수비병: 습격 순간부터 성문에서 나와 맞섬 (성벽이 막아내면 성벽 위에서만 버팀)
   if (after >= 0 && raidFx.result !== 'wall') {
@@ -999,40 +1000,34 @@ function raidUnits() {
     for (const d of raidFx.defenders) {
       const lose = raidFx.result === 'lose' && after > 0.35;
       out.push({ c: lerp(d.st.c, d.tgt.c, lose ? Math.max(0, 1 - (after - 0.35) * 3) : k), r: lerp(d.st.r, d.tgt.r, lose ? Math.max(0, 1 - (after - 0.35) * 3) : k),
-                 kind: d.cav ? 'cavalry' : 'soldier', mode: fight ? 'fight' : 'walk', ph: d.ph, alpha: 1 });
+                 kind: d.cav ? 'cavalry' : 'soldier', mode: fight ? 'fight' : 'walk', ph: d.ph, alpha: 1,
+                 dir: (Math.sign(iso(d.tgt.c, d.tgt.r).x - iso(d.st.c, d.st.r).x) || 1) * (lose && after > 0.35 ? -1 : 1) });
     }
   }
   return out;
 }
+// 사용자 제공 픽셀 아트 유닛 (assets/make_units.py) — 종류별 변형은 개체마다 고정
+const UNIT_ART = { bandit: ['u_bandit', 'u_bandit3', 'u_bandit2', 'u_archer'], soldier: ['u_soldier', 'u_soldier2', 'u_soldier3'], cavalry: ['u_knight', 'u_rider'] };
+const UNIT_H = { bandit: 28, soldier: 28, cavalry: 38 };
 function drawRaidUnit(u) {
   const p = iso(u.c, u.r), t = performance.now() / 1000, x = p.x, y0 = p.y;
+  const list = UNIT_ART[u.kind], key = list[Math.floor(Math.abs(u.ph) * 1000) % list.length], img = sprites[key];
   ctx.save(); ctx.globalAlpha = Math.max(0, u.alpha);
-  ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(x, y0, u.kind === 'cavalry' ? 9 : 5, 2.5, 0, 0, Math.PI * 2); ctx.fill();
-  if (u.kind === 'cavalry' && sprites.c_horse) {
-    const a = ART.c_horse, k = 26 / a.ay; ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(sprites.c_horse, x - a.ax * k, y0 - a.ay * k, sprites.c_horse.width * k, sprites.c_horse.height * k);
-    ctx.fillStyle = '#2f5fa8'; ctx.fillRect(x - 3, y0 - 30, 6, 7); ctx.fillStyle = '#e9c39a'; ctx.fillRect(x - 2, y0 - 34, 4, 4);
-    ctx.restore(); return;
+  ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(x, y0, u.kind === 'cavalry' ? 10 : 5.5, 2.6, 0, 0, Math.PI * 2); ctx.fill();
+  if (img) {
+    const a = ART[key], h = UNIT_H[u.kind] * (u.strong ? 1.2 : 1), k = h / a.ay, w = img.width * k, dir = u.dir || 1;
+    const walk = u.mode === 'walk' || u.mode === 'flee', ph = t * (u.kind === 'cavalry' ? 11 : 9) + u.ph;
+    const bob = walk ? Math.abs(Math.sin(ph)) * (u.kind === 'cavalry' ? 2 : 1.4) : 0;
+    const lunge = u.mode === 'fight' ? Math.max(0, Math.sin(t * 12 + u.ph)) * 3 : 0;
+    ctx.save(); ctx.imageSmoothingEnabled = true;
+    ctx.translate(x + lunge * dir, y0 - bob);
+    if (u.mode === 'down') { ctx.rotate(dir * Math.PI / 2 * 0.92); ctx.translate(0, h * 0.25); ctx.filter = 'brightness(.65) saturate(.7)'; }
+    else if (walk) ctx.rotate(Math.sin(ph) * 0.05);
+    ctx.scale(dir, 1);
+    ctx.drawImage(img, -a.ax * k, -h, w, h);
+    ctx.restore();
   }
-  if (u.mode === 'down') {   // 쓰러진 도적
-    ctx.fillStyle = '#7a1f1f'; ctx.fillRect(x - 7, y0 - 4, 11, 4); ctx.fillStyle = '#d8b08a'; ctx.fillRect(x + 4, y0 - 4, 3, 3);
-    ctx.restore(); return;
-  }
-  const walk = u.mode === 'walk' || u.mode === 'flee', bob = walk ? Math.abs(Math.sin(t * 9 + u.ph)) * 1.5 : 0;
-  const y = y0 - bob, S = u.strong ? 1.25 : 1;
-  const body = u.kind === 'bandit' ? (u.strong ? '#5a0f0f' : '#8e2a2a') : '#2f5fa8', hood = u.kind === 'bandit' ? '#3b2a20' : '#c9ced6';
-  // 다리 · 몸 · 머리 (픽셀)
-  const leg = walk ? Math.round(Math.sin(t * 9 + u.ph) * 1.5) : 0;
-  ctx.fillStyle = '#2a2018'; ctx.fillRect(x - 3 * S + leg, y - 4 * S, 2 * S, 4 * S); ctx.fillRect(x + 1 * S - leg, y - 4 * S, 2 * S, 4 * S);
-  ctx.fillStyle = body; ctx.fillRect(x - 4 * S, y - 12 * S, 8 * S, 8 * S);
-  ctx.fillStyle = '#e2b896'; ctx.fillRect(x - 2.5 * S, y - 16 * S, 5 * S, 4 * S);
-  ctx.fillStyle = hood; ctx.fillRect(x - 3 * S, y - 17.5 * S, 6 * S, 2 * S);
-  // 무기: 휘두르기
-  const sw = u.mode === 'fight' ? Math.sin(t * 14 + u.ph) : 0.3;
-  ctx.strokeStyle = '#d9dde3'; ctx.lineWidth = 1.5; ctx.beginPath();
-  ctx.moveTo(x + 4 * S, y - 9 * S); ctx.lineTo(x + 4 * S + Math.cos(sw - 1) * 8 * S, y - 9 * S + Math.sin(sw - 1) * 8 * S); ctx.stroke();
-  if (u.kind === 'soldier') { ctx.fillStyle = '#8a6a3a'; ctx.fillRect(x - 7, y - 12, 3, 7); }   // 방패
   // 맞붙을 때 불꽃
-  if (u.mode === 'fight' && Math.sin(t * 14 + u.ph) > 0.85) { ctx.fillStyle = '#fff2a8'; ctx.fillRect(x + 9 * S, y - 13 * S, 2, 2); ctx.fillRect(x + 7 * S, y - 15 * S, 2, 2); ctx.fillRect(x + 11 * S, y - 11 * S, 2, 2); }
+  if (u.mode === 'fight' && Math.sin(t * 14 + u.ph) > 0.85) { ctx.fillStyle = '#fff2a8'; const fx = x + 8 * (u.dir || 1); ctx.fillRect(fx, y0 - 14, 2, 2); ctx.fillRect(fx - 2, y0 - 16, 2, 2); ctx.fillRect(fx + 2, y0 - 12, 2, 2); }
   ctx.restore();
 }

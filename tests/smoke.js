@@ -1,0 +1,68 @@
+// 스모크 테스트: 빌드 결과물(public/ 웹 빌드 + build/kingdom_single.html 단일 파일)을
+// 헤드리스 브라우저로 열어 새 게임·핵심 시스템·저장/불러오기가 오류 없이 동작하는지 확인합니다.
+// 사용: python3 build.py && node tests/smoke.js
+const http = require('http'), fs = require('fs'), path = require('path');
+const { chromium, devices } = require('playwright');
+const ROOT = path.join(__dirname, '..');
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.png': 'image/png', '.json': 'application/json' };
+
+function serve(dir) {
+  return new Promise(res => {
+    const srv = http.createServer((q, r) => {
+      let f = path.join(dir, decodeURIComponent(q.url.split('?')[0]));
+      if (!f.startsWith(dir)) { r.writeHead(403); return r.end(); }
+      if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, 'index.html');
+      if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); }
+      r.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
+    }).listen(0, '127.0.0.1', () => res(srv));
+  });
+}
+
+const failures = [];
+const check = (name, ok, info = '') => { console.log(`${ok ? '✅' : '❌'} ${name}${info ? ' — ' + info : ''}`); if (!ok) failures.push(name); };
+
+async function run(browser, label, url, ctxOpts = {}) {
+  console.log(`\n── ${label} (${url})`);
+  const ctx = await browser.newContext(ctxOpts), p = await ctx.newPage(), errs = [];
+  p.on('pageerror', e => errs.push(e.message));
+  await p.goto(url); await p.evaluate(() => localStorage.clear()); await p.reload();
+  await p.click('text=새 게임'); await p.waitForTimeout(800);
+  const r = await p.evaluate(() => {
+    const out = {};
+    out.started = gameStarted && buildingsList.length > 5;
+    out.tutorial = tut.step === 0; endTutorial(false);
+    out.sprites = Object.values(ART).filter(a => a && typeof a.src === 'string' && a.src.length > 20).length;
+    state.gold = 5000; state.wood = 500; state.pop = 30;
+    const o = getEstateOrigin(0); let placed = 0;
+    for (const t of ['house', 'farm', 'coop']) { let ok = false; for (let dr = -8; dr < 12 && !ok; dr++) for (let dc = -8; dc < 12 && !ok; dc++) ok = placeBuilding(o.c + dc, o.r + dr, t, 0, true, true); placed += ok ? 1 : 0; }
+    out.placed = placed;
+    for (let i = 0; i < 600; i++) update(0.1); // 60초 진행
+    out.produced = state.counters.produced.wheat;
+    state.wave = 10; out.strongRaid = raidInfo().strong === true || raidInfo().power > 0;
+    const save = JSON.stringify(createSavePayload()); out.saveSize = save.length;
+    return out;
+  });
+  check('새 게임 시작', r.started); check('튜토리얼 표시', r.tutorial); check('스프라이트 로드', r.sprites > 20, `${r.sprites}개`);
+  check('시설 건설', r.placed === 3, `${r.placed}/3`); check('60초 시뮬레이션 생산', r.produced > 0, `밀 ${r.produced}`);
+  check('습격 계산', r.strongRaid); check('저장 데이터 생성', r.saveSize > 500, `${r.saveSize}B`);
+  await p.evaluate(() => writeSlot(SAVE_KEY_AUTO));
+  await p.reload(); await p.waitForTimeout(500);
+  const cont = await p.isVisible('#btn-continue');
+  check('이어하기 버튼', cont);
+  if (cont) { await p.click('#btn-continue'); await p.waitForTimeout(500); check('불러오기 후 진행', await p.evaluate(() => gameStarted && buildingsList.length > 5)); }
+  check('페이지 오류 없음', errs.length === 0, errs.slice(0, 3).join(' | '));
+  await ctx.close();
+}
+
+(async () => {
+  for (const f of ['public/index.html', 'build/kingdom_single.html']) if (!fs.existsSync(path.join(ROOT, f))) { console.error(`${f} 없음 — 먼저 python3 build.py`); process.exit(1); }
+  const srv = await serve(path.join(ROOT, 'public')), port = srv.address().port;
+  const browser = await chromium.launch();
+  try {
+    await run(browser, '웹 빌드', `http://127.0.0.1:${port}/`, { viewport: { width: 1600, height: 900 } });
+    await run(browser, '모바일 웹 빌드', `http://127.0.0.1:${port}/`, { ...devices['Pixel 7'] });
+    await run(browser, '단일 파일(아티팩트)', 'file://' + path.join(ROOT, 'build/kingdom_single.html'), { viewport: { width: 1280, height: 800 } });
+  } finally { await browser.close(); srv.close(); }
+  console.log(failures.length ? `\n❌ 실패 ${failures.length}건: ${failures.join(', ')}` : '\n✅ 모든 스모크 테스트 통과');
+  process.exit(failures.length ? 1 : 0);
+})();

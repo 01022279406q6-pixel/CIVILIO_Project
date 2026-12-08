@@ -148,7 +148,7 @@ function renderHelp() {
     ['E', '영지 지도 (상위 지도)'], ['R', '생산 통계'], ['T', '기술 발전도'], ['H / F1', '도움말'],
     ['Z / C', '커서 위치 시설 배정 우선순위 ▲ / ▼ (최저 = 가동 중지)'], ['Shift + Z / C', '가공·축산 시설의 원료(밀·철광석) 받는 우선순위 ▲ / ▼'], ['X', '커서 위치 시설 철거'],
     ['M', '선택한 시설 이동'], ['L', '물류 경로 표시'], ['F / Home', '선택 시설로 / 처음 화면으로'],
-    ['W A S D · 방향키', '지도 이동'], ['마우스 휠', '확대 / 축소'], ['좌클릭 드래그', '지도 이동 (길·철거 도구는 연속 설치)'],
+    ['W A S D · 방향키', '지도 이동'], ['마우스 휠', '확대 / 축소'], ['📱 터치', '한 손가락 이동·탭 선택 · 두 손가락 확대 · 시설은 같은 자리 두 번 탭 · ☰ 메뉴'], ['좌클릭 드래그', '지도 이동 (길·철거 도구는 연속 설치)'],
     ['우클릭', '도구 취소 → 선택 해제'], ['Space / P', '일시정지'], ['N', '즉시 습격'], ['Ctrl + S', '빠른 저장 (브라우저)']
   ];
   document.getElementById('modal-help').innerHTML = `<h2>❔ 조작법 ${xBtn}</h2>
@@ -418,7 +418,7 @@ function openSaveLoad(mode) {
   const fileRow = mode === 'save'
     ? `<div class="slot"><div class="nm"><b>📄 파일로 내보내기</b><small>JSON 파일로 내려받아 다른 기기에서 이어할 수 있습니다.</small></div></div>
        <div style="display:flex;gap:8px"><input type="text" id="save-name" value="kingdom_save_${stamp}"><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="exportFile()">내보내기</button></div>`
-    : `<div class="slot"><div class="nm"><b>📄 파일에서 불러오기</b><small>v2.1 ~ v2.5 저장 파일(.json) 모두 지원합니다.</small></div><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="document.getElementById('save-file-input').click()">파일 선택</button></div>`;
+    : `<div class="slot"><div class="nm"><b>📄 파일에서 불러오기</b><small>v2.1 ~ v2.6 저장 파일(.json) 모두 지원합니다.</small></div><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="document.getElementById('save-file-input').click()">파일 선택</button></div>`;
   el.innerHTML = `<h2>${mode === 'save' ? '💾 저장' : '📂 불러오기'} ${xBtn}</h2><div class="sub">브라우저 슬롯은 이 기기·브라우저에만 남습니다.</div>${rows}<div style="margin-top:12px">${fileRow}</div>`;
   openModal('saveload');
 }

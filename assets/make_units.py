@@ -1,0 +1,93 @@
+"""습격 유닛 스프라이트 추출: assets/src/raid_bandits.webp · raid_soldiers.webp (사용자 제공 픽셀 아트)
+→ assets/units.js (Object.assign(ART, {...}))
+각 캐릭터 박스를 잘라 검은 배경과 발밑 땅(풀·흙·돌)을 테두리에서부터 지웁니다.
+사용: python3 assets/make_units.py [미리보기 폴더]"""
+import base64, io, json, sys, os
+from collections import deque
+from PIL import Image
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SRC = lambda f: os.path.join(HERE, 'src', f)
+H_OUT = 72  # 저장 높이(px) — 게임에서는 약 30px로 그림
+
+# box: 원본 좌표 (x0, y0, x1, y1), feet: 발바닥 y(원본), ground: 이 y 아래만 땅 제거, wipe: 지울 직사각형
+UNITS = {
+    'u_bandit':   dict(src='raid_bandits.webp', box=(720, 575, 1165, 1215), ground=1170),
+    'u_bandit2':  dict(src='raid_bandits.webp', box=(1116, 1020, 1640, 1640), ground=1575),
+    'u_bandit3':  dict(src='raid_bandits.webp', box=(210, 1070, 760, 1625), ground=1545),
+    'u_archer':   dict(src='raid_bandits.webp', box=(1200, 305, 1725, 930), ground=875),
+    'u_soldier':  dict(src='raid_soldiers.webp', box=(560, 305, 945, 835), ground=780),
+    'u_soldier2': dict(src='raid_soldiers.webp', box=(960, 205, 1495, 735), ground=690),
+    'u_soldier3': dict(src='raid_soldiers.webp', box=(1400, 375, 1785, 895), ground=850),
+    'u_knight':   dict(src='raid_soldiers.webp', box=(400, 905, 1045, 1690), ground=1580),
+    'u_rider':    dict(src='raid_soldiers.webp', box=(960, 855, 1590, 1610), ground=1540, wipe_gray=(1480, 1220, 1590, 1500)),
+}
+
+def is_bg(p): r, g, b = p; return 18 <= min(p) and max(p) <= 36 and max(p) - min(p) <= 5
+def is_ground(p, low):
+    r, g, b = p
+    if is_bg(p): return True
+    if g >= r - 6 and g > b + 14: return True                              # 풀
+    if r > g > b and 75 <= r <= 205 and r - b >= 28 and r - g <= 46: return True  # 흙 (그늘 포함)
+    if low and abs(r - g) < 14 and abs(g - b) < 18 and 70 < r < 190: return True  # 돌 (발밑만)
+    return False
+
+def cut(name, u, prev=None):
+    im = Image.open(SRC(u['src'])).convert('RGBA').crop(u['box'])
+    W, H = im.size; px = im.load(); x0, y0 = u['box'][:2]; gy = u['ground'] - y0
+    seen = bytearray(W * H); dq = deque()
+    for x in range(W): dq.append((x, 0)); dq.append((x, H - 1))
+    for y in range(H): dq.append((0, y)); dq.append((W - 1, y))
+    while dq:
+        x, y = dq.popleft()
+        if not (0 <= x < W and 0 <= y < H) or seen[y * W + x]: continue
+        p = px[x, y][:3]
+        if not is_ground(p, y >= gy): continue
+        seen[y * W + x] = 1; px[x, y] = (0, 0, 0, 0)
+        dq.extend(((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)))
+    # 활시위 안쪽처럼 갇힌 배경 덩어리 제거
+    for sy in range(H):
+        for sx in range(W):
+            if seen[sy * W + sx] or not is_bg(px[sx, sy][:3]): continue
+            comp = []; st = [(sx, sy)]; seen[sy * W + sx] = 1
+            while st:
+                x, y = st.pop(); comp.append((x, y))
+                for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                    if 0 <= nx < W and 0 <= ny < H and not seen[ny * W + nx] and is_bg(px[nx, ny][:3]): seen[ny * W + nx] = 1; st.append((nx, ny))
+            if len(comp) >= 80:
+                for x, y in comp: px[x, y] = (0, 0, 0, 0)
+    if 'wipe_gray' in u:
+        a, b_, c, d = u['wipe_gray']
+        for y in range(b_ - y0, d - y0):
+            for x in range(a - x0, c - x0):
+                r, g, b = px[x, y][:3]
+                if abs(r - g) < 18 and abs(g - b) < 20 and r > 60: px[x, y] = (0, 0, 0, 0)
+    # 작은 고립 조각 제거 (땅 잔여물)
+    alpha = [px[x, y][3] > 0 for y in range(H) for x in range(W)]
+    lab = [0] * (W * H); sizes = {}; n = 0
+    for i in range(W * H):
+        if alpha[i] and not lab[i]:
+            n += 1; st = [i]; lab[i] = n; cnt = 0
+            while st:
+                j = st.pop(); cnt += 1; x, y = j % W, j // W
+                for k in ((j + 1) if x + 1 < W else -1, (j - 1) if x > 0 else -1, j + W if y + 1 < H else -1, j - W if y > 0 else -1):
+                    if k >= 0 and alpha[k] and not lab[k]: lab[k] = n; st.append(k)
+            sizes[n] = cnt
+    big = max(sizes.values())
+    for i in range(W * H):
+        if lab[i] and sizes[lab[i]] < big * 0.25: px[i % W, i // W] = (0, 0, 0, 0)
+    bb = im.getbbox(); im = im.crop(bb)
+    k = H_OUT / im.height; im = im.resize((max(1, round(im.width * k)), H_OUT), Image.LANCZOS)
+    # 발 기준점: 아래쪽 10% 불투명 픽셀의 가로 중심
+    ip = im.load(); xs = [x for y in range(int(im.height * 0.9), im.height) for x in range(im.width) if ip[x, y][3] > 40]
+    ax = round(sum(xs) / len(xs)) if xs else im.width // 2
+    if prev: im.save(os.path.join(prev, name + '.png'))
+    buf = io.BytesIO(); im.save(buf, 'WEBP', quality=90, method=6)
+    return dict(src='data:image/webp;base64,' + base64.b64encode(buf.getvalue()).decode(), ax=ax, ay=im.height, span=1)
+
+if __name__ == '__main__':
+    prev = sys.argv[1] if len(sys.argv) > 1 else None
+    out = {k: cut(k, u, prev) for k, u in UNITS.items()}
+    js = '// 자동 생성: assets/make_units.py — 습격 유닛 (사용자 제공 픽셀 아트)\nObject.assign(ART, ' + json.dumps(out, separators=(',', ':')) + ');\n'
+    open(os.path.join(HERE, 'units.js'), 'w', encoding='utf-8').write(js)
+    print('units.js', len(js) // 1024, 'KB', {k: (v['ax'], v['ay']) for k, v in out.items()})
