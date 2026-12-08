@@ -258,6 +258,7 @@ function updateUI(force) {
   } else { $('wave-info').textContent = '🕊️ 평화 모드 (습격 없음)'; $('wave-bar').style.width = '0%'; }
   $('starve-pill').style.display = state.starving ? 'flex' : 'none';
   if (state.starving) { $('starve-text').textContent = `기아 ${Math.floor(state.starveTimer)}/${STARVE_LIMIT}초`; $('starve-bar').style.width = `${state.starveTimer / STARVE_LIMIT * 100}%`; }
+  updateWeatherUI();
   $('food-text').textContent = `식량 ${foodNeed()}/15초 · 다음 소비 ${Math.ceil(FOOD_INTERVAL - state.foodConsumeTimer)}초`;
   if (state.research) {
     const t = TECH_BY_ID[state.research.id];

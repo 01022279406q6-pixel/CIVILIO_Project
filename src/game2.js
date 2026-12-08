@@ -29,6 +29,7 @@ function defaultState() {
     // v2.2 추가 항목
     time: 0, starving: false, starveTimer: 0,
     raidsEnabled: true,
+    weather: 'clear', weatherT: 150,   // 날씨: 처음엔 맑음, 남은 시간(초)
     tech: {}, research: null,
     policy: {
       autoSell: { wheat: false, ore: false, bread: false, gear: false, egg: false, meat: false, horse: false },

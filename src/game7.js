@@ -158,6 +158,7 @@ function renderHelp() {
     • 15초마다 인구 10명당 <b>식량 1</b>을 먹습니다. 식량 가치: 🥚 달걀 0.5 · 🍞 빵 1.5 · 🍖 고기 2 (달걀부터 소비). 부족하면 <b>기아</b> 상태가 되고, 60초 동안 회복되지 않으면 영지민 1명이 떠납니다 (최소 ${MIN_POP}명 보장). 식량이 다시 충분해지면 기아 타이머가 초기화됩니다.<br>
     • <b>시장</b>은 시장을 짓고 영지민 1명이 배정되면 활성화됩니다(길 연결 불필요). 판매 외에 🥚🍖🐴 축산물을 <b>금화로 구매</b>하거나 <b>영지민과 교환</b>할 수 있습니다.<br>
     • 45초마다 도적단이 습격합니다. 단, 시작 후 Wave 1~${GRACE_WAVES}은 <b>초반 유예</b>로 습격이 없습니다. 성벽이 먼저 피해를 받고, 성벽이 무너지면 병사가 싸웁니다. 습격 직전부터 잠시 영주성이 불타는 공성 모습으로 바뀝니다. (설정에서 평화 모드 가능)<br>
+    • <b>날씨</b>: 기본은 ☀️ 맑음, 가끔 🌧️ 비(밀 농장 +20% · 흙길 운반 ×0.8)나 ❄️ 눈(밀 농장 −40% · 운반 ×0.85, 흙길 ×0.7)이 잠시 내립니다. 돌길·포장도로는 궂은 날씨에 강합니다. 설정에서 끌 수 있습니다.<br>
     • ${warCondText()}을 모으면 <b>영지전</b>으로 새 영지를 얻습니다. 아홉 영지를 모두 얻으면 왕국이 완성됩니다.</div>`;
 }
 
@@ -166,10 +167,11 @@ function renderSettings() {
     <label class="toggle"><input type="checkbox" ${state.raidsEnabled ? 'checked' : ''} onchange="setRaids(this.checked)"><div>⚔️ 도적단 습격<small>끄면 평화 모드 — Civilio 방향처럼 위협 없이 생산·물류 설계에 집중합니다.</small></div></label>
     <label class="toggle"><input type="checkbox" ${settings.autosave ? 'checked' : ''} onchange="settings.autosave=this.checked;saveSettings()"><div>💾 자동 저장 (30초마다, 브라우저)<small>${storageOK ? '시작 화면의 "이어하기"로 복구할 수 있습니다.' : '<span class="warn">이 환경에서는 브라우저 저장소를 쓸 수 없습니다.</span>'}</small></div></label>
     <label class="toggle"><input type="checkbox" ${settings.toasts ? 'checked' : ''} onchange="settings.toasts=this.checked;saveSettings()"><div>🔔 화면 알림<small>습격·기아·연구 완료 등 중요한 사건을 화면 위쪽에 띄웁니다.</small></div></label>
+    <label class="toggle"><input type="checkbox" ${settings.weatherOn !== false ? 'checked' : ''} onchange="setWeatherOn(this.checked)"><div>🌦️ 날씨 변화<small>맑음이 기본이고 가끔 🌧️ 비(밀 농장 +20%, 흙길 진흙) · ❄️ 눈(밀 농장 −40%, 운반 느려짐)이 내립니다. 끄면 항상 맑음.</small></div></label>
     <h4 style="color:var(--gold);margin:14px 0 6px">🎚️ 소리 <span class="muted" style="font-weight:normal;font-size:11px">— <kbd>B</kbd> 전체 켜기/끄기</span></h4>
     ${soundRow('soundOn', 'masterVol', '🔊', '전체 소리', '모든 소리의 최종 음량')}
     ${soundRow('bgmOn', 'bgmVol', '🎵', '배경음', 'CIVILIO — Kingdom Building · 게임이 끝날 때까지 반복 (기본 30%)')}
-    ${soundRow('ambOn', 'ambVol', '🌾', '환경음', '일하는 대장간 망치질 · 밀 농장 낫질 · 빵집 오븐 · 광산 광차 — 화면 가운데·확대할수록 크게')}
+    ${soundRow('ambOn', 'ambVol', '🌾', '환경음', '일하는 대장간 망치질 · 밀 농장 낫질 · 빵집 오븐 · 광산 광차 — 화면 가운데·확대할수록 크게 · 빗소리·눈바람')}
     ${soundRow('uiOn', 'uiVol', '🔔', '효과음', '버튼 클릭 · 시설 건설/철거 등 조작음')}
     <div class="row-btns" style="margin-top:14px"><button class="btn2 red" onclick="confirmRestartGame()">🔄 처음부터 다시하기</button></div>`;
 }
@@ -273,6 +275,7 @@ function ambUpdate() {
     }
   }
   const t = snd.ctx.currentTime;
+  weatherSound(want);
   for (const key of new Set(Object.values(AMBIENT))) {
     const v = (lv[key] || 0) * AMB_GAIN[key];
     if (v > 0) ambLoad(key);
@@ -280,6 +283,20 @@ function ambUpdate() {
     a.gain.gain.setTargetAtTime(v, t, 0.35);
     if (a.pan && px[key]) a.pan.pan.setTargetAtTime(Math.max(-0.8, Math.min(0.8, px[key][0] / px[key][1])), t, 0.3);
   }
+}
+// 날씨 소리 (합성): 비 — 띠 대역 잡음 · 눈 — 낮게 부는 바람. 환경음 채널을 따름
+function weatherSound(want) {
+  const ctx = snd.ctx; if (!ctx) return;
+  if (!snd.wx) {
+    const len = ctx.sampleRate * 3, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+    let b = 0; for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; b = 0.97 * b + 0.03 * w; d[i] = w * 0.6 + b * 2; }
+    const mk = (type, f, q) => { const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; const fl = ctx.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = ctx.createGain(); g.gain.value = 0; s.connect(fl); fl.connect(g); g.connect(snd.ambBus); s.start(0, Math.random() * 2); return { g, fl }; };
+    snd.wx = { rain: mk('bandpass', 1800, 0.5), wind: mk('lowpass', 420, 0.9) };
+  }
+  const t = ctx.currentTime, k = want ? wx.k : 0;
+  snd.wx.rain.g.gain.setTargetAtTime(wx.kind === 'rain' ? 0.22 * k : 0, t, 0.5);
+  snd.wx.wind.g.gain.setTargetAtTime(wx.kind === 'snow' ? 0.16 * k * (0.7 + 0.3 * Math.sin(t * 0.4)) : 0, t, 0.8);
+  snd.wx.wind.fl.frequency.setTargetAtTime(380 + 120 * Math.sin(t * 0.27), t, 1);
 }
 // 매 프레임 호출 — 시작/게임 오버/설정에 맞춰 재생·정지 (탭이 숨겨져도 계속 재생)
 function soundSync(dt = 0) {
@@ -324,7 +341,7 @@ function confirmRestartGame() { uiConfirm('🔄 다시하기', '현재 진행 �
 
 // ── 저장 · 불러오기 ────────────────────────────────────
 const storageOK = (() => { try { localStorage.setItem('__kb', '1'); localStorage.removeItem('__kb'); return true; } catch { return false; } })();
-const settings = { autosave: true, toasts: true, soundOn: true, masterVol: 1, bgmOn: true, bgmVol: 0.3, ambOn: true, ambVol: 0.6, uiOn: true, uiVol: 0.5, audioVer: 2 };
+const settings = { autosave: true, toasts: true, soundOn: true, masterVol: 1, bgmOn: true, bgmVol: 0.3, ambOn: true, ambVol: 0.6, uiOn: true, uiVol: 0.5, audioVer: 2, weatherOn: true };
 function loadSettings() {
   if (!storageOK) return;
   try { const s = JSON.parse(localStorage.getItem('kingdomBuilder.settings') || '{}'); if (!s.audioVer) { delete s.bgmVol; s.audioVer = 2; } Object.assign(settings, s); } catch {}   // 이전 기본 음량(50%) → 새 기본 30%

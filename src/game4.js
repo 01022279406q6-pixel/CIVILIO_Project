@@ -691,6 +691,7 @@ function draw() {
     }
   });
   drawPreview();
+  drawWeather();
 
   // 비네트 (분위기)
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -788,4 +789,93 @@ function drawMinimap() {
   const sc = MINI_SC();
   const vx = (-camera.x / camera.zoom + PROJ_W / 2) * sc, vy = -camera.y / camera.zoom * sc + 4;
   mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5; mctx.strokeRect(vx, vy, viewW / camera.zoom * sc, viewH / camera.zoom * sc);
+}
+
+// ── 날씨 (맑음[기본] · 비 · 눈) ─────────────────────────
+//  맑음이 오래 이어지다가 가끔 비나 눈이 잠시 내린다. 효과는 가볍게:
+//   비 — 밀 농장 생산 +20%, 흙길은 진흙탕이라 운반 ×0.8 (돌길·포장도로는 영향 없음)
+//   눈 — 밀 농장 생산 −40%, 모든 운반 ×0.85 (흙길은 ×0.7)
+const WEATHER = {
+  clear: { icon: '☀️', name: '맑음', farm: 1, road: { dirt: 1, stone: 1, paved: 1 }, desc: '특별한 효과 없음' },
+  rain:  { icon: '🌧️', name: '비', ga: '가',   farm: 1.2, road: { dirt: 0.8, stone: 1, paved: 1 }, desc: '밀 농장 +20% · 흙길 운반 ×0.8 (진흙)' },
+  snow:  { icon: '❄️', name: '눈', ga: '이',   farm: 0.6, road: { dirt: 0.7, stone: 0.85, paved: 0.85 }, desc: '밀 농장 −40% · 운반 ×0.85 (흙길 ×0.7)' }
+};
+const rnd = (a, b) => a + Math.random() * (b - a);
+function weatherKind() { return settings.weatherOn !== false && WEATHER[state.weather] ? state.weather : 'clear'; }
+function weatherFarmMult() { return WEATHER[weatherKind()].farm; }
+function weatherRoadMult(roadKind) { return WEATHER[weatherKind()].road[roadKind] ?? 1; }
+function updateWeather(dt) {
+  if (!WEATHER[state.weather]) state.weather = 'clear';
+  if (!Number.isFinite(state.weatherT)) state.weatherT = rnd(120, 200);
+  if (settings.weatherOn === false) { state.weather = 'clear'; return; }
+  state.weatherT -= dt;
+  if (state.weatherT > 0) return;
+  if (state.weather === 'clear') {
+    state.weather = Math.random() < 0.6 ? 'rain' : 'snow';
+    state.weatherT = rnd(45, 80);
+    const w = WEATHER[state.weather];
+    notify(`${w.icon} ${w.name}${w.ga} 내리기 시작합니다 — ${w.desc}`, 'info', true);
+  } else {
+    notify(`☀️ ${WEATHER[state.weather].name}${WEATHER[state.weather].ga} 그치고 날이 갰습니다.`, 'info', true);
+    state.weather = 'clear'; state.weatherT = rnd(120, 200);
+  }
+}
+function setWeatherOn(v) {
+  settings.weatherOn = !!v; saveSettings();
+  if (!v) state.weather = 'clear';
+  updateWeatherUI();
+}
+function updateWeatherUI() {
+  const el = document.getElementById('weather-text'); if (!el) return;
+  const k = weatherKind(), w = WEATHER[k];
+  const t = settings.weatherOn === false ? '고정' : `${Math.max(0, Math.ceil(state.weatherT))}초`;
+  const txt = `${w.icon} ${w.name} · ${t}`;
+  if (el.textContent !== txt) el.textContent = txt;
+  const pill = document.getElementById('weather-pill');
+  pill.title = settings.weatherOn === false ? '날씨 변화 꺼짐 (설정에서 켤 수 있음)' : `${w.name}: ${w.desc}\n${k === 'clear' ? '다음 날씨 변화까지' : '그칠 때까지'} ${t}`;
+  pill.dataset.w = k;
+}
+
+// 화면 효과 — 실제 시간으로 서서히 들어오고 빠짐
+const wx = { k: 0, kind: 'rain', parts: [], flash: 0, nextFlash: 12, last: 0 };
+function drawWeather() {
+  const now = performance.now() / 1000, dt = Math.min(0.1, wx.last ? now - wx.last : 0); wx.last = now;
+  const cur = weatherKind();
+  if (cur !== 'clear' && cur !== wx.kind && wx.k < 0.05) { wx.kind = cur; wx.parts.length = 0; }
+  const target = cur === wx.kind ? 1 : 0;
+  wx.k += (target - wx.k) * Math.min(1, dt / (target ? 2.5 : cur === 'clear' ? 2 : 0.6));   // 다른 날씨로 바뀔 땐 빨리 걷힘
+  if (wx.k < 0.01) { wx.k = target ? wx.k : 0; if (!target) return; }
+  const W = canvas.width, H = canvas.height, s = DPR, k = wx.k;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const snow = wx.kind === 'snow';
+  // 하늘빛
+  ctx.fillStyle = snow ? `rgba(222,232,246,${0.26 * k})` : `rgba(16,26,48,${0.32 * k})`;
+  ctx.fillRect(0, 0, W, H);
+  // 입자
+  const want = Math.round((W * H) / (s * s) / (snow ? 2600 : 3000) * k);
+  while (wx.parts.length < want) wx.parts.push(snow
+    ? { x: Math.random() * W, y: Math.random() * H, r: rnd(1.6, 3.6) * s, v: rnd(22, 55) * s, ph: Math.random() * 6.28 }
+    : { x: Math.random() * W, y: Math.random() * H, l: rnd(10, 20) * s, v: rnd(520, 760) * s });
+  if (wx.parts.length > want) wx.parts.length = want;
+  if (snow) {
+    ctx.fillStyle = 'rgba(255,255,255,.95)';
+    for (const p of wx.parts) {
+      p.y += p.v * dt; p.ph += dt * 1.3; p.x += Math.sin(p.ph) * 14 * s * dt - 8 * s * dt;
+      if (p.y > H + 4) { p.y = -4; p.x = Math.random() * W; } if (p.x < -4) p.x = W + 4;
+      ctx.fillRect(Math.round(p.x), Math.round(p.y), Math.ceil(p.r), Math.ceil(p.r));   // 픽셀 눈송이
+    }
+  } else {
+    ctx.strokeStyle = `rgba(185,205,235,${0.62 * k})`; ctx.lineWidth = Math.max(1.5, 1.5 * s);
+    ctx.beginPath();
+    for (const p of wx.parts) {
+      p.y += p.v * dt; p.x -= p.v * 0.22 * dt;
+      if (p.y > H + 20) { p.y = -20; p.x = Math.random() * (W + 200); } if (p.x < -20) p.x += W + 40;
+      ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + p.l * 0.22, p.y - p.l);
+    }
+    ctx.stroke();
+    // 가끔 번개
+    wx.nextFlash -= dt;
+    if (wx.nextFlash <= 0 && k > 0.8) { wx.flash = 1; wx.nextFlash = rnd(14, 30); }
+    if (wx.flash > 0) { ctx.fillStyle = `rgba(230,235,255,${0.22 * wx.flash})`; ctx.fillRect(0, 0, W, H); wx.flash = Math.max(0, wx.flash - dt * 4); }
+  }
 }

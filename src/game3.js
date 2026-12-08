@@ -25,7 +25,7 @@ function productionTick(b, c, r, dt, staffed) {
   if (b.type === 'farm' || b.type === 'mine') {
     const kind = b.type === 'farm' ? 'wheat' : 'ore';
     const stackKey = kind + 'Stack';
-    b.progress += dt / 3; // 3초에 1개 (원본)
+    b.progress += dt / 3 * (b.type === 'farm' ? weatherFarmMult() : 1); // 3초에 1개 (원본) · 날씨 보정
     if (b.progress >= 1) { b.progress -= 1; P[kind]++; b[stackKey] = (+b[stackKey] || 0) + 1; }
     const rr = rawRoute(b, c, r);
     drainStack(b, stackKey, kind, rr.route, dt);
@@ -70,7 +70,7 @@ function moveItems(dt) {
     if (it.route && it.routeIndex < it.route.length) {
       const wp = it.route[it.routeIndex];
       const tx = wp.c * TILE_SIZE + TILE_SIZE / 2, ty = wp.r * TILE_SIZE + TILE_SIZE / 2;
-      const here = occ[r]?.[c]?.building, mult = here && here.type === 'belt' ? ROAD_TIERS[roadOf(here)].speed : 1;
+      const here = occ[r]?.[c]?.building, mult = here && here.type === 'belt' ? ROAD_TIERS[roadOf(here)].speed * weatherRoadMult(roadOf(here)) : weatherRoadMult('dirt');
       const dx = tx - it.x, dy = ty - it.y, dist = Math.hypot(dx, dy), step = speed * mult * dt;
       if (dist <= step + 0.5) { it.x = tx; it.y = ty; it.routeIndex++; if (it.routeIndex >= it.route.length) delete it.route; }
       else { it.x += dx / dist * step; it.y += dy / dist * step; }
@@ -206,6 +206,7 @@ function update(dt) {
     else if (state.research.progress >= t.time) completeResearch();
   }
   updateFood(dt);
+  updateWeather(dt);
   const staffed = getStaffed();
   for (const e of buildingsList) productionTick(e.b, e.c, e.r, dt, staffed);
   moveItems(dt);
