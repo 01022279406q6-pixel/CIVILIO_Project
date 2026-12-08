@@ -6,7 +6,7 @@
 //  · Civilio 방향(창고 중심 저장, 기아 규칙, 인력 회수 우선순위,
 //    단축키 체계, 상위 지도·통계·기술 발전도, 자동화의 자동화)을 접목
 // =====================================================================
-const GAME_VERSION = 'v3.2';
+const GAME_VERSION = 'v3.3';
 const SAVE_KEY_AUTO = 'kingdomBuilder.autosave';
 const SAVE_KEY_SLOT = n => 'kingdomBuilder.slot' + n;
 
@@ -103,7 +103,7 @@ function isUnlockedTile(c, r) {
   return i >= 0 && i < state.estates;
 }
 
-// ── 탑 뷰 투영 · 카메라 (v3.2) ──────────────────────────
+// ── 탑 뷰 투영 · 카메라 (v3.3) ──────────────────────────
 // 시뮬레이션은 격자 좌표(px = 칸 × TILE_SIZE)를 그대로 쓰고, 그리기만 위에서 내려다본 정사각 격자로 투영
 // (함수 이름 iso 는 예전 아이소메트릭 시절 이름을 그대로 둠 — 모든 그리기가 이 함수를 거침)
 //  x 는 지도 가운데가 0, y 는 맨 위가 0

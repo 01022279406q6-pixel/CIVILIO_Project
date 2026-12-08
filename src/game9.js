@@ -264,6 +264,8 @@ const TOP_FX = {
   top_sheepfarm: [{ k: 'smoke', u: 0.46, v: 0.09 }, { k: 'critters', kind: 'lamb', n: 3, box: [0.3, 0.72, 0.62, 0.9] }],
   top_weaver:    [{ k: 'smoke', u: 0.44, v: 0.04 }, { k: 'wheel', u: 0.77, v: 0.73, r: 0.045 }, { k: 'shuttle', u: 0.66, v: 0.53, d: 0.05 }, { k: 'shuttle', u: 0.81, v: 0.53, d: 0.05 }],
   top_townhouse: [{ k: 'smoke', u: 0.72, v: 0.05 }, { k: 'smoke', u: 0.17, v: 0.09 }, { k: 'fountain', u: 0.73, v: 0.69 }],
+  top_starFort: [{ k: 'flag', u: 0.63, v: 0.24, col: '#2e4f9a' }, { k: 'fire', u: 0.9, v: 0.33, small: true }, { k: 'smoke', u: 0.62, v: 0.18 },
+    { k: 'cannon', u: 0.3, v: 0.23 }, { k: 'cannon', u: 0.75, v: 0.23 }, { k: 'cannon', u: 0.83, v: 0.38 }, { k: 'cannon', u: 0.26, v: 0.5 }, { k: 'cannon', u: 0.25, v: 0.74 }, { k: 'cannon', u: 0.73, v: 0.74 }],
   top_castleSiege: [{ k: 'fire', u: 0.2, v: 0.17 }, { k: 'fire', u: 0.81, v: 0.17 }, { k: 'fire', u: 0.2, v: 0.54 }, { k: 'fire', u: 0.86, v: 0.52, big: true },
     { k: 'smoke', u: 0.72, v: 0.1, dark: true }, { k: 'smoke', u: 0.33, v: 0.3, dark: true }, { k: 'flag', u: 0.47, v: 0.02 }]
 };
@@ -329,10 +331,15 @@ function drawTopFx(key, x0, y0, w, h, active, seed, flip) {
         ctx.beginPath(); ctx.ellipse(cx, cy, s * 1.2, s * 0.9, 0, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = f.kind === 'chicken' ? '#d83a2a' : '#5a4a3a'; ctx.fillRect(cx + face * s * 0.9, cy - s * 0.9 + peck * s * 0.8, s * 0.6, s * 0.6);
       }
-    } else if (f.k === 'fire') drawFlameAt(x, y, (f.big ? 16 : 9) * sz, seed + i * 1.7);
+    } else if (f.k === 'fire') drawFlameAt(x, y, (f.big ? 16 : f.small ? 4 : 9) * sz, seed + i * 1.7);
+    else if (f.k === 'cannon' && siegeActive()) {   // 습격 때 능보의 대포가 번갈아 불을 뿜음
+      const ph = (t * 0.7 + i * 0.37) % 1;
+      if (ph < 0.08) { ctx.fillStyle = `rgba(255,220,120,${1 - ph / 0.08})`; ctx.beginPath(); ctx.arc(x, y, 4 * sz, 0, Math.PI * 2); ctx.fill(); }
+      if (ph < 0.6) { const q = ph / 0.6; ctx.globalAlpha = 0.7 * (1 - q); ctx.fillStyle = '#d8d4cc'; ctx.beginPath(); ctx.arc(x + q * 6 * sz, y - q * 8 * sz, (2 + q * 6) * sz, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; }
+    }
     else if (f.k === 'flag') {   // 깃발이 바람에 펄럭임 (기존 깃발 위에 겹쳐 그림)
       const L = w * 0.075, hh = w * 0.03;
-      ctx.fillStyle = '#9c2f24'; ctx.beginPath(); ctx.moveTo(x, y);
+      ctx.fillStyle = f.col || '#9c2f24'; ctx.beginPath(); ctx.moveTo(x, y);
       for (let k = 0; k <= 6; k++) ctx.lineTo(x + L * k / 6, y + Math.sin(t * 6 - k * 0.9 + seed) * hh * 0.25 * k / 6);
       for (let k = 6; k >= 0; k--) ctx.lineTo(x + L * k / 6, y + hh + Math.sin(t * 6 - k * 0.9 + seed) * hh * 0.25 * k / 6);
       ctx.closePath(); ctx.fill(); ctx.fillStyle = '#e0b040'; ctx.fillRect(x + L * 0.3, y + hh * 0.3, L * 0.2, hh * 0.4);

@@ -177,7 +177,7 @@ function renderHelp() {
 }
 
 function renderSettings() {
-  document.getElementById('modal-settings').innerHTML = `<h2>⚙️ 설정 ${xBtn}</h2><div class="sub">게임 진행 방식과 편의 기능</div>
+  document.getElementById('modal-settings').innerHTML = `<h2>⚙️ 설정 ${xBtn}</h2><div class="sub">게임 진행 방식과 편의 기능 · ⏸ 설정창이 열려 있는 동안 게임이 멈춥니다</div>
     <label class="toggle"><input type="checkbox" ${state.raidsEnabled ? 'checked' : ''} onchange="setRaids(this.checked)"><div>⚔️ 도적단 습격<small>끄면 평화 모드 — Civilio 방향처럼 위협 없이 생산·물류 설계에 집중합니다.</small></div></label>
     <label class="toggle"><input type="checkbox" ${settings.autosave ? 'checked' : ''} onchange="settings.autosave=this.checked;saveSettings()"><div>💾 자동 저장 (30초마다, 브라우저)<small>${storageOK ? '시작 화면의 "이어하기"로 복구할 수 있습니다.' : '<span class="warn">이 환경에서는 브라우저 저장소를 쓸 수 없습니다.</span>'}</small></div></label>
     <label class="toggle"><input type="checkbox" ${settings.toasts ? 'checked' : ''} onchange="settings.toasts=this.checked;saveSettings()"><div>🔔 화면 알림<small>습격·기아·연구 완료 등 중요한 사건을 화면 위쪽에 띄웁니다.</small></div></label>
@@ -542,7 +542,7 @@ function openSaveLoad(mode) {
   const fileRow = mode === 'save'
     ? `<div class="slot"><div class="nm"><b>📄 파일로 내보내기</b><small>JSON 파일로 내려받아 다른 기기에서 이어할 수 있습니다.</small></div></div>
        <div style="display:flex;gap:8px"><input type="text" id="save-name" value="kingdom_save_${stamp}"><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="exportFile()">내보내기</button></div>`
-    : `<div class="slot"><div class="nm"><b>📄 파일에서 불러오기</b><small>v2.1 ~ v3.2 저장 파일(.json) 모두 지원합니다.</small></div><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="document.getElementById('save-file-input').click()">파일 선택</button></div>`;
+    : `<div class="slot"><div class="nm"><b>📄 파일에서 불러오기</b><small>v2.1 ~ v3.3 저장 파일(.json) 모두 지원합니다.</small></div><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="document.getElementById('save-file-input').click()">파일 선택</button></div>`;
   el.innerHTML = `<h2>${mode === 'save' ? '💾 저장' : '📂 불러오기'} ${xBtn}</h2><div class="sub">브라우저 슬롯은 이 기기·브라우저에만 남습니다.</div>${rows}<div style="margin-top:12px">${fileRow}</div>`;
   openModal('saveload');
 }
@@ -728,7 +728,7 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 // 확인 창·저장 창이 열려 있는 동안만 시간 정지 (통계·기술·지도 창은 실시간 진행)
-function openModalIsBlocking() { return openModalId === 'confirm' || openModalId === 'saveload' || openModalId === 'help'; }
+function openModalIsBlocking() { return openModalId === 'confirm' || openModalId === 'saveload' || openModalId === 'help' || openModalId === 'settings'; }   // 설정창이 열려 있는 동안 게임 일시정지
 window.addEventListener('beforeunload', autosave);
 document.addEventListener('visibilitychange', () => { if (document.hidden) autosave(); });
 
@@ -809,6 +809,12 @@ function drawTutorialMarks() {
 
 // ── 패치노트 (시작 화면) ─────────────────────────────
 const PATCH_NOTES = [
+  { v: 'v3.3', date: '2026-12-08', title: '별 모양 요새 그림 · 설정창 정리', groups: [
+    ['🎨 새 탑 뷰 픽셀 아트', [
+      '<b>별 모양 요새</b>(능보식 요새로 개축한 영주성)를 받은 그림으로 교체 — 파란 깃발이 펄럭이고, 습격 때 능보의 대포 여섯 문이 번갈아 불을 뿜음']],
+    ['🛠️ 개선', [
+      '상단 바의 🧪 치트 모드 표시를 없애고 <b>설정창에서만</b> 켜고 끔',
+      '<b>설정창이 열려 있는 동안 게임이 멈춤</b> — 닫으면 다시 흐름']]]},
   { v: 'v3.2', date: '2026-12-08', title: '탑 뷰 그림 7종 추가', groups: [
     ['🎨 새 탑 뷰 픽셀 아트', [
       '창고 · 양계장 · 마구간 · 벌목장 · 양 목장 · 직조 공방 · 고급 주택을 받은 그림으로 교체',

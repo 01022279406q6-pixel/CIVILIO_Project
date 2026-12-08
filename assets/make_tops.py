@@ -8,7 +8,7 @@ import numpy as np
 from scipy import ndimage
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_W = 384   # 저장 너비(px) — 4×4 영주성은 더 크게
-BIG = {'top_lordCastle': 640, 'top_castleSiege': 640, 'top_market': 512, 'top_smithy': 512}
+BIG = {'top_starFort': 640, 'top_lordCastle': 640, 'top_castleSiege': 640, 'top_market': 512, 'top_smithy': 512}
 TOPS = {
     'top_farm':       dict(file='top_farm.webp'),
     'top_potatofarm': dict(file='top_potato.webp'),
@@ -29,6 +29,13 @@ TOPS = {
     'top_sheepfarm':   dict(file='top_set4.webp', box=(71, 242, 654, 857)),
     'top_weaver':      dict(file='top_set4.webp', box=(711, 240, 1292, 857)),
     'top_townhouse':   dict(file='top_set4.webp', box=(1349, 248, 1930, 856)),
+    # 네 번째 묶음 (top_set5: 능보식 요새 · [더미] 군사 훈련장 · [더미] 대포 주조소)
+    'top_starFort':    dict(file='top_set5.webp', box=(29, 261, 678, 858)),
+}
+# 더미: 아직 게임 시스템이 없는 시설 — assets/tops_dummy.js 로만 만들고 빌드에는 넣지 않음
+DUMMY = {
+    'top_drillground': dict(file='top_set5.webp', box=(711, 319, 1291, 856)),   # 군사 훈련장
+    'top_foundry':     dict(file='top_set5.webp', box=(1349, 240, 1930, 857)),  # 대포 주조소
 }
 def auto_box(im):
     px = im.load(); W, H = im.size
@@ -53,6 +60,8 @@ for k, v in out.items():
     if len(sys.argv) > 1: open(os.path.join(sys.argv[1], k + '.webp'), 'wb').write(base64.b64decode(v['src'].split(',')[1]))
 js = '// 자동 생성: assets/make_tops.py — 탑 뷰 건물 (사용자 제공 픽셀 아트)\nObject.assign(ART, ' + json.dumps(out, separators=(',', ':')) + ');\n'
 open(os.path.join(HERE, 'tops.js'), 'w', encoding='utf-8').write(js)
+dj = '// 자동 생성: assets/make_tops.py — 더미 (빌드에 포함하지 않음, 시스템 추가 전까지 보관)\nObject.assign(ART, ' + json.dumps({k: make(t, k) for k, t in DUMMY.items()}, separators=(',', ':')) + ');\n'
+open(os.path.join(HERE, 'tops_dummy.js'), 'w', encoding='utf-8').write(dj)
 print('tops.js', len(js) // 1024, 'KB', {k: (v['ax'], v['ay']) for k, v in out.items()})
 
 # ── 운반꾼 (감자·양모·직물): 기존 운반꾼 그림에서 짐 부분만 다시 칠함 ──
