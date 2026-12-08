@@ -201,7 +201,7 @@ const DIRS = [{ dx: 1, dy: 0 }, { dx: 0, dy: 1 }, { dx: -1, dy: 0 }, { dx: 0, dy
 
 function buildingFootprint(type) {
   if (type === 'lordCastle') return { w: 4, h: 4 };
-  if (type === 'farm' || type === 'bakery' || type === 'mine' || type === 'warehouse' || type === 'coop' || type === 'pigsty' || type === 'stable' || type === 'lumber' || type === 'powdermill' || type === 'printshop' || type === 'potatofarm' || type === 'sheepfarm' || type === 'weaver') return { w: 2, h: 2 };
+  if (type === 'farm' || type === 'bakery' || type === 'mine' || type === 'warehouse' || type === 'coop' || type === 'pigsty' || type === 'stable' || type === 'lumber' || type === 'powdermill' || type === 'printshop' || type === 'potatofarm' || type === 'sheepfarm' || type === 'weaver' || type === 'townhouse') return { w: 2, h: 2 };
   if (type === 'sawmill') return { w: 3, h: 3 };
   if (type === 'smithy' || type === 'market') return { w: 3, h: 3 };
   return { w: 1, h: 1 };

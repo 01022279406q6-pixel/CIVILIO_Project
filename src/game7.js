@@ -542,7 +542,7 @@ function openSaveLoad(mode) {
   const fileRow = mode === 'save'
     ? `<div class="slot"><div class="nm"><b>📄 파일로 내보내기</b><small>JSON 파일로 내려받아 다른 기기에서 이어할 수 있습니다.</small></div></div>
        <div style="display:flex;gap:8px"><input type="text" id="save-name" value="kingdom_save_${stamp}"><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="exportFile()">내보내기</button></div>`
-    : `<div class="slot"><div class="nm"><b>📄 파일에서 불러오기</b><small>v2.1 ~ v3.1 저장 파일(.json) 모두 지원합니다.</small></div><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="document.getElementById('save-file-input').click()">파일 선택</button></div>`;
+    : `<div class="slot"><div class="nm"><b>📄 파일에서 불러오기</b><small>v2.1 ~ v3.2 저장 파일(.json) 모두 지원합니다.</small></div><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="document.getElementById('save-file-input').click()">파일 선택</button></div>`;
   el.innerHTML = `<h2>${mode === 'save' ? '💾 저장' : '📂 불러오기'} ${xBtn}</h2><div class="sub">브라우저 슬롯은 이 기기·브라우저에만 남습니다.</div>${rows}<div style="margin-top:12px">${fileRow}</div>`;
   openModal('saveload');
 }
@@ -809,6 +809,14 @@ function drawTutorialMarks() {
 
 // ── 패치노트 (시작 화면) ─────────────────────────────
 const PATCH_NOTES = [
+  { v: 'v3.2', date: '2026-12-08', title: '탑 뷰 그림 7종 추가', groups: [
+    ['🎨 새 탑 뷰 픽셀 아트', [
+      '창고 · 양계장 · 마구간 · 벌목장 · 양 목장 · 직조 공방 · 고급 주택을 받은 그림으로 교체',
+      '고급 주택은 그림에 맞춰 2×2로 넓힘 (인구 한도 +25 그대로)']],
+    ['✨ 애니메이션', [
+      '창고·마구간·벌목장·양 목장·직조 공방·고급 주택 굴뚝 연기',
+      '벌목장 도끼질마다 나뭇조각 · 직조 공방 물레 회전과 베틀 북 · 고급 주택 분수 물줄기',
+      '양계장 닭이 모이를 쪼며 돌아다님 · 양 목장 새끼 양 · 마구간 말 꼬리 흔들기 (일할 때만 활발)']]]},
   { v: 'v3.1', date: '2026-12-08', title: '탑 뷰 그림 적용과 다듬기', groups: [
     ['🎨 새 탑 뷰 픽셀 아트', [
       '시장 · 철광산 · 빵집 · 대장간 · 영지 주택 · 영주성 · 기습당한 성 · 돼지 농장을 받은 그림으로 교체 (주택은 좌우 반전으로 변화)',

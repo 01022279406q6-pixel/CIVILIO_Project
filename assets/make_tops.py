@@ -21,6 +21,14 @@ TOPS = {
     'top_lordCastle':  dict(file='top_set2.webp', box=(95, 103, 954, 1092)),
     'top_castleSiege': dict(file='top_set2.webp', box=(1048, 103, 1907, 1091)),
     'top_pigsty':      dict(file='top_set2.webp', box=(671, 1160, 1330, 1832)),
+    # 세 번째 묶음 (top_set3: 창고·양계장·마구간·벌목장 / top_set4: 양 농장·직조 작업장·고급 주택)
+    'top_warehouse':   dict(file='top_set3.webp', box=(130, 120, 930, 890)),
+    'top_coop':        dict(file='top_set3.webp', box=(1075, 126, 1866, 890)),
+    'top_stable':      dict(file='top_set3.webp', box=(136, 1029, 928, 1840)),
+    'top_lumber':      dict(file='top_set3.webp', box=(1072, 1000, 1865, 1840)),
+    'top_sheepfarm':   dict(file='top_set4.webp', box=(71, 242, 654, 857)),
+    'top_weaver':      dict(file='top_set4.webp', box=(711, 240, 1292, 857)),
+    'top_townhouse':   dict(file='top_set4.webp', box=(1349, 248, 1930, 856)),
 }
 def auto_box(im):
     px = im.load(); W, H = im.size
