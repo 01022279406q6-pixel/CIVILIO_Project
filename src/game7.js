@@ -539,9 +539,9 @@ function startNewGame() {
   notify('새로운 영지 운영을 시작합니다. 💡 왼쪽 위 안내와 오른쪽 "다음에 할 일"을 참고하세요.', 'good');
   toast('🏰 영지 운영 시작! H 키로 조작법을 볼 수 있습니다.', 'good');
   if (!settings.tutorialDone) startTutorial();
-  mobileNotice();
+  mobileNotice(); markVersionSeen();
 }
-function continueGame() { const p = readSlot(SAVE_KEY_AUTO); if (p) { applyPayload(p, '자동 저장'); mobileNotice(); } }
+function continueGame() { const p = readSlot(SAVE_KEY_AUTO); if (p) { applyPayload(p, '자동 저장'); mobileNotice(); markVersionSeen(); } }
 function mobileNotice() {
   if (isCompact()) requestAnimationFrame(() => { resizeCanvas(); resetCamera(); });
   if (!isTouchUI()) return;
@@ -675,3 +675,42 @@ function drawTutorialMarks() {
   for (const e of buildingsList) if (types.includes(e.b.type) && estateIndexAt(e.c, e.r) === 0)
     outlineDiamond(e.c, e.r, buildingFootprint(e.b.type), null, '#ffe27a', pulse);
 }
+
+// ── 패치노트 (시작 화면) ─────────────────────────────
+const PATCH_NOTES = [
+  { v: 'v2.6', date: '2026-12-08', title: '첫걸음과 전장', groups: [
+    ['🆕 새 기능', [
+      '<b>튜토리얼</b> — 첫 게임에서 길 깔기 → 빵집 연결 → 영지민 모집 → 연구를 4단계로 안내 (설정에서 다시 보기)',
+      '<b>모바일·터치</b> — 한 손가락 이동·탭 선택, 두 손가락 확대, 시설은 같은 자리 두 번 탭으로 건설, ☰ 메뉴 서랍',
+      '<b>목재 · 벌목장</b> — 숲 가장자리(2칸 이내)에 짓는 새 시설. 주택·대장간·시장·창고·축사·마구간 건설과 성벽 수리에 목재 필요',
+      '<b>말 수레</b> 연구 — 돌길·포장도로에서 운송 속도 ×1.35 (흙길 ×1.1), 수레 앞에 말이 보임',
+      '<b>밀 사료 우선순위</b> — 빵집·양계장·돼지 농장 중 어디에 먼저 밀을 보낼지 높음/보통/낮음 지정 (Shift+Z/C)',
+      '<b>보이는 습격</b> — 도적단이 숲에서 몰려오고 병사·기병이 성문에서 나와 맞섬. 새 픽셀 아트: 도적 4종·보병 3종·기병 2종']],
+    ['⚖️ 밸런스', [
+      '돼지 농장: 밀 2 → 고기 1 (7초)',
+      '강한 습격(10웨이브마다)은 성벽이 있어도 40%가 우회해 군대와 싸움',
+      '겨울 식량 소비 ×1.2 · 가을에 미리 경고']],
+    ['🛠️ 개선', [
+      '목재 아이콘이 오래된 글꼴에서 네모(□)로 보이던 문제 수정',
+      '알림·기록에 굵은 글씨가 태그 그대로 보이던 문제 수정',
+      '업데이트마다 자동 점검(스모크 테스트) 실행']]] },
+  { v: 'v2.5', date: '2026-12-08', title: '강한 습격', groups: [
+    ['🆕 새 기능', ['<b>강한 습격</b> — 10웨이브마다 2배 규모, 15초 전 예고, 눈 오는 날 ×0.7 · 비 ×0.85로 약화', '양계장·돼지 농장이 <b>밀을 사료로 소비</b>']],
+    ['⚖️ 밸런스', ['기병 비용 인하: 말 1 · 무구 1 · 식량 3', '마구간 건설비 💰70']]] },
+  { v: 'v2.4', date: '2026-12-08', title: '계절과 시대', groups: [
+    ['🆕 새 기능', ['<b>기병</b> — 말과 무구로 모집, 보병보다 강함', '<b>계절</b> — 봄·여름·가을·겨울에 따라 농장 생산과 비/눈 확률이 바뀜', '<b>시대 · 배경음악</b> — 시대 표시와 시대별 BGM']],
+    ['🛠️ 개선', ['모집 비용을 식량 가치로 계산 (빵·달걀·고기 모두 사용) · 식량 툴팁', 'Shift+1~4 축사 단축키', '그림·소리 파일 분리로 첫 로딩 빨라짐']]] },
+  { v: '이전', date: '', title: '초기 업데이트', groups: [
+    ['', ['날씨(맑음·비·눈)', '시작 영지 위치 무작위(기본 건물 근처)', '"다음에 할 일" 카드 정리']]] },
+];
+function renderPatchNotes() {
+  const el = document.getElementById('patch-panel'); if (!el) return;
+  const prev = settings.lastSeenVersion, played = !!readSlot(SAVE_KEY_AUTO);
+  const fresh = prev !== GAME_VERSION && (prev || played);
+  const block = (n, open) => `<details class="pn"${open ? ' open' : ''}><summary><b>${n.v}</b> ${n.title}${n.date ? ` <small>${n.date}</small>` : ''}</summary>
+    ${n.groups.map(([h, li]) => `${h ? `<div class="pn-h">${h}</div>` : ''}<ul>${li.map(x => `<li>${x}</li>`).join('')}</ul>`).join('')}</details>`;
+  el.innerHTML = `<div class="pn-title">📜 패치노트 ${fresh ? `<span class="pn-new">NEW${prev ? ` · ${prev} → ${GAME_VERSION}` : ` · ${GAME_VERSION}`}</span>` : ''}</div>
+    ${PATCH_NOTES.map((n, i) => block(n, i === 0)).join('')}`;
+}
+function markVersionSeen() { if (settings.lastSeenVersion !== GAME_VERSION) { settings.lastSeenVersion = GAME_VERSION; saveSettings(); } }
+renderPatchNotes();

@@ -346,5 +346,18 @@ body{overscroll-behavior:none}
 @media (max-width:560px){#minimap-wrap{display:none}#zoom-hud #btn-overlay kbd{display:none}}
 .ri{width:1.15em;height:1.15em;vertical-align:-.22em;image-rendering:pixelated;object-fit:contain;display:inline-block}
 .chip .ico .ri{width:20px;height:20px;vertical-align:middle}
+
+#start-screen{gap:18px;flex-wrap:wrap;overflow-y:auto}
+.patch-panel{position:relative;width:min(380px,94vw);max-height:min(640px,86vh);overflow-y:auto;background:linear-gradient(170deg,rgba(40,30,18,.95),rgba(22,19,12,.97));border:3px solid #120c06;box-shadow:inset 0 0 0 2px #6b5533,0 10px 30px #000a;padding:16px 16px 12px;text-align:left;font-size:12px;line-height:1.55;color:#e4d8bf}
+.patch-panel .pn-title{color:#f3d27d;font-size:15px;margin-bottom:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.patch-panel .pn-new{background:#a8321f;color:#fff3d6;font-size:10.5px;padding:2px 7px;border:1px solid #f08a5a;animation:pulse 1.4s infinite}
+.patch-panel details{border-top:1px solid #4f4329;padding:6px 0}
+.patch-panel summary{cursor:pointer;color:#ffd98a;list-style:none}
+.patch-panel summary::before{content:'▸ ';color:#9f8a5b}.patch-panel details[open] summary::before{content:'▾ '}
+.patch-panel summary small{color:#9f927b;margin-left:4px}
+.patch-panel .pn-h{color:#c9b27a;margin:6px 0 2px;font-size:11.5px}
+.patch-panel ul{margin:0;padding-left:16px}.patch-panel li{margin:2px 0;color:#d9ccb3}.patch-panel li b{color:#ffe9b0}
+@media (max-width:900px){#start-screen{align-items:flex-start}.patch-panel{max-height:none}}
+@media (max-width:600px){.start-feats{grid-template-columns:1fr}.start-panel{padding:26px 16px 20px}}
 </style>
 </head>
