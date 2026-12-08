@@ -542,7 +542,7 @@ function openSaveLoad(mode) {
   const fileRow = mode === 'save'
     ? `<div class="slot"><div class="nm"><b>📄 파일로 내보내기</b><small>JSON 파일로 내려받아 다른 기기에서 이어할 수 있습니다.</small></div></div>
        <div style="display:flex;gap:8px"><input type="text" id="save-name" value="kingdom_save_${stamp}"><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="exportFile()">내보내기</button></div>`
-    : `<div class="slot"><div class="nm"><b>📄 파일에서 불러오기</b><small>v2.1 ~ v3.4 저장 파일(.json) 모두 지원합니다.</small></div><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="document.getElementById('save-file-input').click()">파일 선택</button></div>`;
+    : `<div class="slot"><div class="nm"><b>📄 파일에서 불러오기</b><small>v2.1 ~ v3.5 저장 파일(.json) 모두 지원합니다.</small></div><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="document.getElementById('save-file-input').click()">파일 선택</button></div>`;
   el.innerHTML = `<h2>${mode === 'save' ? '💾 저장' : '📂 불러오기'} ${xBtn}</h2><div class="sub">브라우저 슬롯은 이 기기·브라우저에만 남습니다.</div>${rows}<div style="margin-top:12px">${fileRow}</div>`;
   openModal('saveload');
 }
@@ -809,6 +809,11 @@ function drawTutorialMarks() {
 
 // ── 패치노트 (시작 화면) ─────────────────────────────
 const PATCH_NOTES = [
+  { v: 'v3.5', date: '2026-12-08', title: '인쇄소 그림 · 용병단과 반란군', groups: [
+    ['🎨 새 픽셀 아트', [
+      '<b>인쇄소</b>를 받은 그림으로 교체 — 굴뚝 연기, 일할 때 인쇄기에서 찍은 종이가 건조대로 날아감',
+      '초기 근대 습격의 <b>용병단</b>(깃털 모자·보라 옷)과 <b>반란군</b>(두건·누더기) 전용 그림 — 이전에는 화승총병·도적 그림을 빌려 썼음',
+      '행군할 때는 총을 든 자세, 성 앞에서 맞붙으면 <b>조준 사격 자세</b>로 바뀌고 총구에서 불꽃과 연기']]]},
   { v: 'v3.4', date: '2026-12-08', title: '풍차 제재소 · 화약 공방 그림', groups: [
     ['🎨 새 탑 뷰 픽셀 아트', [
       '<b>풍차 제재소</b>를 받은 그림으로 교체 — 풍차 날개가 천천히 돌아가고, 톱질하는 통나무에서 톱밥이 튐',

@@ -28,6 +28,11 @@ UNITS = {
     'u_musket':   dict(src='raid_pikeshot.webp', box=(300, 1060, 812, 1650), ground=1560, wipe=[(640, 1350, 830, 1535)]),
     'u_musket2':  dict(src='raid_pikeshot.webp', box=(840, 1100, 1150, 1665), ground=1590),
     'u_musket3':  dict(src='raid_pikeshot.webp', box=(1385, 1100, 1880, 1650), ground=1560, wipe=[(1655, 1345, 1880, 1600)]),
+    # 초기 근대 습격 (top_set7.webp): 반란군 2 · 용병 2
+    'u_rebel':    dict(src='top_set7.webp', box=(785, 420, 1020, 720), ground=690, wipe=[(785, 490, 818, 600)]),
+    'u_rebel2':   dict(src='top_set7.webp', box=(1012, 425, 1282, 720), ground=690, wipe=[(1180, 400, 1282, 497), (1182, 518, 1282, 545), (1170, 545, 1282, 720), (1143, 575, 1282, 720)], wipe_green=(1100, 500, 1190, 720)),
+    'u_merc':     dict(src='top_set7.webp', box=(1428, 412, 1656, 720), ground=690),
+    'u_merc2':    dict(src='top_set7.webp', box=(1632, 412, 1925, 720), ground=690),
 }
 
 def is_bg(p): r, g, b = p; return 18 <= min(p) and max(p) <= 36 and max(p) - min(p) <= 5
@@ -72,6 +77,12 @@ def cut(name, u, prev=None):
             for x in range(a - x0, c - x0):
                 r, g, b = px[x, y][:3]
                 if abs(r - g) < 18 and abs(g - b) < 20 and r > 60: px[x, y] = (0, 0, 0, 0)
+    if 'wipe_green' in u:   # 풀·흙빛 덩어리(받침대 뒤 땅) 제거
+        a, b_, c, d = u['wipe_green']
+        for y in range(max(0, b_ - y0), min(H, d - y0)):
+            for x in range(max(0, a - x0), min(W, c - x0)):
+                r, g, b = px[x, y][:3]
+                if g >= r - 10 and g > b + 10: px[x, y] = (0, 0, 0, 0)
     # 작은 고립 조각 제거 (땅 잔여물)
     alpha = [px[x, y][3] > 0 for y in range(H) for x in range(W)]
     lab = [0] * (W * H); sizes = {}; n = 0

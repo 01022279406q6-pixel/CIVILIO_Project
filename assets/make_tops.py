@@ -34,6 +34,7 @@ TOPS = {
     # 다섯 번째 묶음 (top_set6: 풍차 제재소 · 화약 작업장) — 풍차 날개는 따로 떼어 돌림 (rotor)
     'top_sawmill':     dict(file='top_set6.webp', box=(166, 90, 938, 953), rotor=dict(hub=(415, 295), R=262, exclude=[(392, 336, 442, 408)], arms=[(-185, -168), (175, -183), (-175, 180), (185, 165)])),
     'top_powdermill':  dict(file='top_set6.webp', box=(1063, 150, 1838, 953)),
+    'top_printshop':   dict(file='top_set7.webp', box=(68, 252, 660, 860)),
 }
 # 더미: 아직 게임 시스템이 없는 시설 — assets/tops_dummy.js 로만 만들고 빌드에는 넣지 않음
 DUMMY = {

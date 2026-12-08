@@ -939,7 +939,7 @@ function spawnRaidFx() {
   const o = getEstateOrigin(cs.b.estateIndex || 0), ri = raidInfo();
   const n = Math.max(4, Math.min(28, Math.round(ri.power / 4)));
   const gate = { c: cs.c + 2, r: cs.r + 4.6 };   // 영주성 앞(아래쪽) 문
-  raidFx.wave = state.wave; raidFx.result = null; raidFx.bandits = []; raidFx.defenders = [];
+  raidFx.wave = state.wave; raidFx.enemy = ri.name; raidFx.result = null; raidFx.bandits = []; raidFx.defenders = [];
   const side = Math.floor(Math.random() * 4);
   for (let i = 0; i < n; i++) {
     const t = Math.random(), s = (side + (Math.random() < 0.25 ? 1 : 0)) % 4;
@@ -984,7 +984,7 @@ function raidUnits() {
       else { mode = 'flee'; c = lerp(b.tgt.c, b.st.c, k); r = lerp(b.tgt.r, b.st.r, k); alpha = 1 - Math.max(0, k - 0.7) / 0.3; }
     } else if (fight) mode = 'fight';
     const dir = Math.sign(iso(b.tgt.c, b.tgt.r).x - iso(b.st.c, b.st.r).x) || 1;
-    out.push({ c, r, kind: isEarlyModern() ? 'merc' : 'bandit', mode, ph: b.ph, alpha, strong: b.strong, dir: mode === 'flee' ? -dir : dir });
+    out.push({ c, r, kind: isEarlyModern() ? (raidFx.enemy === '반란군' ? 'rebel' : 'merc') : 'bandit', mode, ph: b.ph, alpha, strong: b.strong, dir: mode === 'flee' ? -dir : dir });
   }
   // 수비병: 습격 순간부터 성문에서 나와 맞섬 (성벽이 막아내면 성벽 위에서만 버팀)
   if (after >= 0 && raidFx.result !== 'wall') {
@@ -1001,11 +1001,12 @@ function raidUnits() {
 // 사용자 제공 픽셀 아트 유닛 (assets/make_units.py) — 종류별 변형은 개체마다 고정
 const UNIT_ART = { bandit: ['u_bandit', 'u_bandit3', 'u_bandit2', 'u_archer'], soldier: ['u_soldier', 'u_soldier2', 'u_soldier3'], cavalry: ['u_knight', 'u_rider'],
   pike: ['u_pike', 'u_pike2', 'u_pike3'], musket: ['u_musket', 'u_musket2', 'u_musket3'],
-  merc: ['u_musket2', 'u_bandit', 'u_musket3', 'u_bandit3', 'u_pike'] };   // 용병단·반란군 (임시: 기존 그림 재사용 — 전용 그림 요청 중)   // 초기 근대: 창병 · 화승총병
-const UNIT_H = { merc: 28, bandit: 28, soldier: 28, cavalry: 38, pike: 28, musket: 28 };
+  merc: ['u_merc', 'u_merc2'], rebel: ['u_rebel', 'u_rebel2'] };   // 초기 근대 습격: 용병단 · 반란군 — [0] 행군(총을 든 자세) · [1] 교전(조준 사격)   // 초기 근대: 창병 · 화승총병
+const UNIT_H = { merc: 28, rebel: 28, bandit: 28, soldier: 28, cavalry: 38, pike: 28, musket: 28 };
 function drawRaidUnit(u) {
   const p = iso(u.c, u.r), t = performance.now() / 1000, x = p.x, y0 = p.y;
-  const list = UNIT_ART[u.kind], key = list[Math.floor(Math.abs(u.ph) * 1000) % list.length], img = sprites[key];
+  const gun = u.kind === 'merc' || u.kind === 'rebel', aim = gun && u.mode === 'fight';
+  const list = UNIT_ART[u.kind], key = gun ? list[aim ? 1 : 0] : list[Math.floor(Math.abs(u.ph) * 1000) % list.length], img = sprites[key];
   ctx.save(); ctx.globalAlpha = Math.max(0, u.alpha);
   ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(x, y0, u.kind === 'cavalry' ? 10 : 5.5, 2.6, 0, 0, Math.PI * 2); ctx.fill();
   if (img) {
@@ -1020,6 +1021,14 @@ function drawRaidUnit(u) {
     ctx.scale(dir, 1);
     ctx.drawImage(img, -a.ax * k, -h, w, h);
     ctx.restore();
+    if (aim) {   // 조준 사격: 이따금 총구에서 불꽃과 연기
+      const q = (t * 0.6 + u.ph * 0.37) % 1;
+      if (q < 0.12) {
+        const gx = x + dir * (w - a.ax * k + 1), gy = y0 - h * 0.7, f = 1 - q / 0.12;
+        ctx.fillStyle = `rgba(255,210,110,${f})`; ctx.beginPath(); ctx.arc(gx + dir * 2, gy, 2.6 * f + 0.8, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = `rgba(200,200,200,${0.55 * (1 - f)})`; ctx.beginPath(); ctx.arc(gx + dir * (3 + 6 * (1 - f)), gy - 2 * (1 - f), 2 + 3 * (1 - f), 0, Math.PI * 2); ctx.fill();
+      }
+    }
   }
   // 맞붙을 때 불꽃
   if (u.mode === 'fight' && Math.sin(t * 14 + u.ph) > 0.85) { ctx.fillStyle = '#fff2a8'; const fx = x + 8 * (u.dir || 1); ctx.fillRect(fx, y0 - 14, 2, 2); ctx.fillRect(fx - 2, y0 - 16, 2, 2); ctx.fillRect(fx + 2, y0 - 12, 2, 2); }
