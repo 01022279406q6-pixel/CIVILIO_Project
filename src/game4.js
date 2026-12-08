@@ -645,9 +645,11 @@ function draw() {
     objs.push({ d: e.c + s.w / 2 + e.r + s.h / 2, e, s });
   }
   for (const it of items) objs.push({ d: it.x / TILE_SIZE + it.y / TILE_SIZE + 0.01, it });
+  for (const u of raidUnits()) objs.push({ d: u.c + u.r + 0.02, u });
   objs.sort((a, b) => a.d - b.d);
   const labels = [];
   for (const o of objs) {
+    if (o.u) { drawRaidUnit(o.u); continue; }
     if (o.it) { drawCarrier(o.it); continue; }
     const { e, s } = o, b = e.b;
     const st = facilityStatus.get(b);
@@ -934,4 +936,102 @@ function drawSeasonTint() {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = `rgba(${L(0) | 0},${L(1) | 0},${L(2) | 0},${L(3).toFixed(3)})`;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
+}
+
+// ── 눈에 보이는 습격 ────────────────────────────────────
+//  습격 6초 전 도적단이 숲 가장자리에서 영주성으로 걸어오고, 습격 순간 맞붙은 뒤
+//  결과에 따라 쓰러지거나(격퇴) 물러난다(성벽에 막힘·약탈 후 도주). 게임 시간 기준이라 일시정지·배속을 따른다.
+const raidFx = { wave: -1, bandits: [], defenders: [], result: null, resultAt: -99, wallDmg: 0 };
+function raidCastle() { return buildingsList.find(e => e.b.type === 'lordCastle' && (e.b.estateIndex || 0) === 0) || buildingsList.find(e => e.b.type === 'lordCastle'); }
+function spawnRaidFx() {
+  const cs = raidCastle(); if (!cs) return;
+  const o = getEstateOrigin(cs.b.estateIndex || 0), ri = raidInfo();
+  const n = Math.max(4, Math.min(28, Math.round(ri.power / 4)));
+  const gate = { c: cs.c + 2, r: cs.r + 4.6 };   // 영주성 앞(아래쪽) 문
+  raidFx.wave = state.wave; raidFx.result = null; raidFx.bandits = []; raidFx.defenders = [];
+  const side = Math.floor(Math.random() * 4);
+  for (let i = 0; i < n; i++) {
+    const t = Math.random(), s = (side + (Math.random() < 0.25 ? 1 : 0)) % 4;
+    const st = s === 0 ? { c: o.c + t * FIELD_COLS, r: o.r - 0.6 } : s === 1 ? { c: o.c + FIELD_COLS + 0.6, r: o.r + t * FIELD_ROWS }
+             : s === 2 ? { c: o.c + t * FIELD_COLS, r: o.r + FIELD_ROWS + 0.6 } : { c: o.c - 0.6, r: o.r + t * FIELD_ROWS };
+    // 성 둘레에 고르게 둘러섬
+    const a = (i / n) * Math.PI * 2, tgt = { c: cs.c + 2 + Math.cos(a) * 3.1, r: cs.r + 2 + Math.sin(a) * 3.1 };
+    raidFx.bandits.push({ st, tgt, ph: Math.random() * 6, dly: Math.random() * 0.25, strong: ri.strong && i % 4 === 0 });
+  }
+  const nd = Math.min(16, Math.ceil(state.army / 3)), nc = Math.min(6, Math.ceil((state.cavalry || 0) / 2));
+  for (let i = 0; i < nd + nc; i++) {
+    const a = (i / Math.max(1, nd + nc)) * Math.PI * 2;
+    raidFx.defenders.push({ st: gate, tgt: { c: cs.c + 2 + Math.cos(a) * 2.5, r: cs.r + 2 + Math.sin(a) * 2.5 }, ph: Math.random() * 6, cav: i >= nd });
+  }
+}
+function setRaidResult(kind, wallDmg) {
+  if (raidFx.wave !== state.wave) spawnRaidFx();
+  raidFx.result = kind; raidFx.resultAt = state.time; raidFx.wallDmg = wallDmg;
+  const cs = raidCastle();
+  if (cs && wallDmg > 0) addFloatingText(cs.c + 1, cs.r + 1, `🧱 -${wallDmg}`, '#ff9a7a');
+}
+const lerp = (a, b, t) => a + (b - a) * t;
+function raidUnits() {
+  if (!state.raidsEnabled || state.gameOver || !gameStarted || inGrace()) { if (raidFx.wave !== -1 && state.time - raidFx.resultAt > SIEGE_AFTER) raidFx.bandits = raidFx.defenders = []; }
+  // 습격 직전: 도적단 생성
+  if (state.raidsEnabled && !inGrace() && !state.gameOver && state.waveTimer <= SIEGE_LEAD && raidFx.wave !== state.wave) spawnRaidFx();
+  const out = [];
+  if (!raidFx.bandits.length) return out;
+  const approaching = raidFx.result === null && raidFx.wave === state.wave;
+  const after = raidFx.result !== null ? (state.time - raidFx.resultAt) / SIEGE_AFTER : -1;
+  if (!approaching && (after < 0 || after > 1)) { raidFx.bandits = []; raidFx.defenders = []; return out; }
+  const p = approaching ? Math.max(0, Math.min(1, 1 - state.waveTimer / SIEGE_LEAD)) : 1;
+  const fight = after >= 0 && after < 0.35;            // 맞붙는 구간
+  for (const b of raidFx.bandits) {
+    const q = Math.max(0, Math.min(1, (p - b.dly) / (1 - b.dly)));
+    let c = lerp(b.st.c, b.tgt.c, q), r = lerp(b.st.r, b.tgt.r, q), mode = q < 1 ? 'walk' : 'fight', alpha = 1;
+    if (after >= 0.35) {
+      const k = (after - 0.35) / 0.65;
+      if (raidFx.result === 'win') { mode = 'down'; alpha = 1 - Math.max(0, k - 0.5) * 2; }
+      else { mode = 'flee'; c = lerp(b.tgt.c, b.st.c, k); r = lerp(b.tgt.r, b.st.r, k); alpha = 1 - Math.max(0, k - 0.7) / 0.3; }
+    } else if (fight) mode = 'fight';
+    out.push({ c, r, kind: 'bandit', mode, ph: b.ph, alpha, strong: b.strong });
+  }
+  // 수비병: 습격 순간부터 성문에서 나와 맞섬 (성벽이 막아내면 성벽 위에서만 버팀)
+  if (after >= 0 && raidFx.result !== 'wall') {
+    const k = Math.min(1, after / 0.2);
+    for (const d of raidFx.defenders) {
+      const lose = raidFx.result === 'lose' && after > 0.35;
+      out.push({ c: lerp(d.st.c, d.tgt.c, lose ? Math.max(0, 1 - (after - 0.35) * 3) : k), r: lerp(d.st.r, d.tgt.r, lose ? Math.max(0, 1 - (after - 0.35) * 3) : k),
+                 kind: d.cav ? 'cavalry' : 'soldier', mode: fight ? 'fight' : 'walk', ph: d.ph, alpha: 1 });
+    }
+  }
+  return out;
+}
+function drawRaidUnit(u) {
+  const p = iso(u.c, u.r), t = performance.now() / 1000, x = p.x, y0 = p.y;
+  ctx.save(); ctx.globalAlpha = Math.max(0, u.alpha);
+  ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(x, y0, u.kind === 'cavalry' ? 9 : 5, 2.5, 0, 0, Math.PI * 2); ctx.fill();
+  if (u.kind === 'cavalry' && sprites.c_horse) {
+    const a = ART.c_horse, k = 26 / a.ay; ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(sprites.c_horse, x - a.ax * k, y0 - a.ay * k, sprites.c_horse.width * k, sprites.c_horse.height * k);
+    ctx.fillStyle = '#2f5fa8'; ctx.fillRect(x - 3, y0 - 30, 6, 7); ctx.fillStyle = '#e9c39a'; ctx.fillRect(x - 2, y0 - 34, 4, 4);
+    ctx.restore(); return;
+  }
+  if (u.mode === 'down') {   // 쓰러진 도적
+    ctx.fillStyle = '#7a1f1f'; ctx.fillRect(x - 7, y0 - 4, 11, 4); ctx.fillStyle = '#d8b08a'; ctx.fillRect(x + 4, y0 - 4, 3, 3);
+    ctx.restore(); return;
+  }
+  const walk = u.mode === 'walk' || u.mode === 'flee', bob = walk ? Math.abs(Math.sin(t * 9 + u.ph)) * 1.5 : 0;
+  const y = y0 - bob, S = u.strong ? 1.25 : 1;
+  const body = u.kind === 'bandit' ? (u.strong ? '#5a0f0f' : '#8e2a2a') : '#2f5fa8', hood = u.kind === 'bandit' ? '#3b2a20' : '#c9ced6';
+  // 다리 · 몸 · 머리 (픽셀)
+  const leg = walk ? Math.round(Math.sin(t * 9 + u.ph) * 1.5) : 0;
+  ctx.fillStyle = '#2a2018'; ctx.fillRect(x - 3 * S + leg, y - 4 * S, 2 * S, 4 * S); ctx.fillRect(x + 1 * S - leg, y - 4 * S, 2 * S, 4 * S);
+  ctx.fillStyle = body; ctx.fillRect(x - 4 * S, y - 12 * S, 8 * S, 8 * S);
+  ctx.fillStyle = '#e2b896'; ctx.fillRect(x - 2.5 * S, y - 16 * S, 5 * S, 4 * S);
+  ctx.fillStyle = hood; ctx.fillRect(x - 3 * S, y - 17.5 * S, 6 * S, 2 * S);
+  // 무기: 휘두르기
+  const sw = u.mode === 'fight' ? Math.sin(t * 14 + u.ph) : 0.3;
+  ctx.strokeStyle = '#d9dde3'; ctx.lineWidth = 1.5; ctx.beginPath();
+  ctx.moveTo(x + 4 * S, y - 9 * S); ctx.lineTo(x + 4 * S + Math.cos(sw - 1) * 8 * S, y - 9 * S + Math.sin(sw - 1) * 8 * S); ctx.stroke();
+  if (u.kind === 'soldier') { ctx.fillStyle = '#8a6a3a'; ctx.fillRect(x - 7, y - 12, 3, 7); }   // 방패
+  // 맞붙을 때 불꽃
+  if (u.mode === 'fight' && Math.sin(t * 14 + u.ph) > 0.85) { ctx.fillStyle = '#fff2a8'; ctx.fillRect(x + 9 * S, y - 13 * S, 2, 2); ctx.fillRect(x + 7 * S, y - 15 * S, 2, 2); ctx.fillRect(x + 11 * S, y - 11 * S, 2, 2); }
+  ctx.restore();
 }

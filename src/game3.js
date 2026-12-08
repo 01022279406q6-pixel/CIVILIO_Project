@@ -198,6 +198,7 @@ function triggerRaid() {
         fight = `성벽을 넘은 ${over}을 막지 못함 · 병사 ${dead}명 전사 · 금화 ${lossGold} 약탈.`;
       }
     }
+    setRaidResult(over > 0 ? (fight.startsWith('성벽을 넘은') && fight.includes('격퇴') ? 'win' : 'lose') : 'wall', damage);
     notify(`${ri.strong ? '⚠️ 대습격! ' : ''}도적단(전투력 ${enemyPower})${tag} 습격! 성벽 -${damage} (HP ${state.wallHp}/${WALL_MAX}). ${fight}`, state.wallHp > 0 && !over ? '' : 'warn', state.wallHp <= 300 || over > 0);
     if (state.wallHp <= 0) {
       notify('성벽이 파괴되었습니다! 수리 전까지 병사가 직접 피해를 받습니다.', 'warn', true);
@@ -212,12 +213,14 @@ function triggerRaid() {
     state.gold += loot; state.counters.produced.gold += loot;
     const dead = loseTroops(baseCasualties);
     state.pop = Math.max(MIN_POP, state.pop - dead);
+    setRaidResult('win', 0);
     notify(`${ri.strong ? '⚠️ 대습격 ' : ''}도적단(전투력 ${enemyPower})${tag} 격퇴! 전리품 💰${loot}${dead ? ` · 병사 ${dead}명 전사` : ' · 피해 없음'}`, 'good', true);
   } else {
     const lossGold = Math.min(state.gold, state.wave * 25);
     state.gold -= lossGold; state.counters.consumed.gold += lossGold;
     const extraLoss = Math.ceil((enemyPower - power) / 2);
     const totalDead = loseTroops(baseCasualties + extraLoss);
+    setRaidResult('lose', 0);
     state.pop = Math.max(MIN_POP, state.pop - totalDead);
     notify(`방어 실패! (적 ${enemyPower}${tag}) 금화 ${lossGold} 약탈 · 병사 ${totalDead}명 전사`, 'warn', true);
   }
