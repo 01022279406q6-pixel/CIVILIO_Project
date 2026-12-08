@@ -266,9 +266,11 @@ const TOP_FX = {
   top_townhouse: [{ k: 'smoke', u: 0.72, v: 0.05 }, { k: 'smoke', u: 0.17, v: 0.09 }, { k: 'fountain', u: 0.73, v: 0.69 }],
   top_sawmill:   [{ k: 'rotor' }, { k: 'chop', u: 0.6, v: 0.7 }],
   top_powdermill: [{ k: 'smoke', u: 0.55, v: 0.08 }, { k: 'smoke', u: 0.84, v: 0.3, dark: true }, { k: 'glow', u: 0.84, v: 0.41, r: 0.05 }],
+  top_drillground: [{ k: 'smoke', u: 0.55, v: 0.02 }, { k: 'volley', pts: [[0.44, 0.4], [0.53, 0.39], [0.58, 0.47], [0.4, 0.5]] }],
+  top_foundry:     [{ k: 'smoke', u: 0.49, v: 0.03, dark: true }, { k: 'smoke', u: 0.17, v: 0.14 }, { k: 'glow', u: 0.5, v: 0.43, r: 0.05 }, { k: 'sparks', u: 0.6, v: 0.6 }],
   top_printshop: [{ k: 'smoke', u: 0.46, v: 0.05 }, { k: 'sheets', u: 0.76, v: 0.72, u2: 0.88, v2: 0.5 }],
   top_starFort: [{ k: 'flag', u: 0.63, v: 0.24, col: '#2e4f9a' }, { k: 'fire', u: 0.9, v: 0.33, small: true }, { k: 'smoke', u: 0.62, v: 0.18 },
-    { k: 'cannon', u: 0.3, v: 0.23 }, { k: 'cannon', u: 0.75, v: 0.23 }, { k: 'cannon', u: 0.83, v: 0.38 }, { k: 'cannon', u: 0.26, v: 0.5 }, { k: 'cannon', u: 0.25, v: 0.74 }, { k: 'cannon', u: 0.73, v: 0.74 }],
+    { k: 'cannon', n: 0, u: 0.3, v: 0.23 }, { k: 'cannon', n: 1, u: 0.75, v: 0.23 }, { k: 'cannon', n: 2, u: 0.83, v: 0.38 }, { k: 'cannon', n: 3, u: 0.26, v: 0.5 }, { k: 'cannon', n: 4, u: 0.25, v: 0.74 }, { k: 'cannon', n: 5, u: 0.73, v: 0.74 }],
   top_castleSiege: [{ k: 'fire', u: 0.2, v: 0.17 }, { k: 'fire', u: 0.81, v: 0.17 }, { k: 'fire', u: 0.2, v: 0.54 }, { k: 'fire', u: 0.86, v: 0.52, big: true },
     { k: 'smoke', u: 0.72, v: 0.1, dark: true }, { k: 'smoke', u: 0.33, v: 0.3, dark: true }, { k: 'flag', u: 0.47, v: 0.02 }]
 };
@@ -335,7 +337,7 @@ function drawTopFx(key, x0, y0, w, h, active, seed, flip) {
         ctx.fillStyle = f.kind === 'chicken' ? '#d83a2a' : '#5a4a3a'; ctx.fillRect(cx + face * s * 0.9, cy - s * 0.9 + peck * s * 0.8, s * 0.6, s * 0.6);
       }
     } else if (f.k === 'fire') drawFlameAt(x, y, (f.big ? 16 : f.small ? 4 : 9) * sz, seed + i * 1.7);
-    else if (f.k === 'cannon' && siegeActive()) {   // 습격 때 능보의 대포가 번갈아 불을 뿜음
+    else if (f.k === 'cannon' && siegeActive() && f.n < Math.min(state.cannon || 0, cannonSlots())) {   // 습격 때 포대에 올린 대포만 번갈아 불을 뿜음
       const ph = (t * 0.7 + i * 0.37) % 1;
       if (ph < 0.08) { ctx.fillStyle = `rgba(255,220,120,${1 - ph / 0.08})`; ctx.beginPath(); ctx.arc(x, y, 4 * sz, 0, Math.PI * 2); ctx.fill(); }
       if (ph < 0.6) { const q = ph / 0.6; ctx.globalAlpha = 0.7 * (1 - q); ctx.fillStyle = '#d8d4cc'; ctx.beginPath(); ctx.arc(x + q * 6 * sz, y - q * 8 * sz, (2 + q * 6) * sz, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; }
@@ -348,6 +350,13 @@ function drawTopFx(key, x0, y0, w, h, active, seed, flip) {
         ctx.restore();
       }
       ctx.globalAlpha = 1;
+    }
+    else if (f.k === 'volley' && active) {   // 훈련병이 번갈아 일제 사격 — 총구 불꽃과 흰 연기
+      f.pts.forEach(([pu, pv], j) => {
+        const ph = (t * 0.5 + j * 0.25 + seed * 0.07) % 1, px = x0 + pu * w, py = y0 + pv * h;
+        if (ph < 0.06) { ctx.fillStyle = `rgba(255,220,120,${1 - ph / 0.06})`; ctx.beginPath(); ctx.arc(px, py, 2.2 * sz, 0, Math.PI * 2); ctx.fill(); }
+        if (ph < 0.5) { const q = ph / 0.5; ctx.globalAlpha = 0.6 * (1 - q); ctx.fillStyle = '#e4e0d8'; ctx.beginPath(); ctx.arc(px + q * 5 * sz, py - q * 6 * sz, (1.5 + q * 4) * sz, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; }
+      });
     }
     else if (f.k === 'rotor') {   // 풍차 날개가 천천히 돎 (일꾼 없으면 바람에 살짝 흔들리기만)
       const ro = ART[key].rotor, im = sprites[key + '_rotor']; if (!ro || !im) return;

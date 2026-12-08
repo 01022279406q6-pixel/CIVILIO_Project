@@ -7,7 +7,7 @@ for (const [key, a] of Object.entries(ART)) if (a.rotor) { const img = new Image
 // ── 게임 속도 ──────────────────────────────────────────
 let gameSpeed = 1;
 let paused = false;
-function lvlMult(b) { return (1 + 0.15 * (b.lvl || 0)) * (state.policy && state.policy.tax === 3 ? 0.9 : 1); }   // 시대 과제 개량: 단계당 생산 +15% · 높은 세금: 불만으로 -10%
+function lvlMult(b) { return (1 + 0.15 * (b.lvl || 0)) * (state.policy && state.policy.tax === 3 ? 0.9 : 1) * ((state.unrest || 0) >= 75 ? 0.9 : 1); }   // 민심 75 이상: 폭동 직전 -10%   // 시대 과제 개량: 단계당 생산 +15% · 높은 세금: 불만으로 -10%
 function setGameSpeed(speed) {
   gameSpeed = [1, 3, 10, 30].includes(speed) ? speed : 1;
   paused = false;
@@ -31,7 +31,8 @@ function defaultState() {
     wave: 1, waveTimer: WAVE_INTERVAL, foodConsumeTimer: 0,
     estates: 1, warOfferDismissed: false, warLosses: 0,
     cavalry: 0, musket: 0,          // 화승총병 수 (병사 army에 포함) — 초기 근대
-    starFort: false, debt: 0, fiscalT: 0,   // 능보식 요새 개축 · 국채 잔액 · 세금/상환 타이머
+    starFort: false, debt: 0, fiscalT: 0, unrest: 20, cannon: 0, hired: null, emStartWave: 0,   // v3.6 민심 · 대포 · 고용 용병 · 초기 근대 시작 웨이브
+      // 능보식 요새 개축 · 국채 잔액 · 세금/상환 타이머
     era: 'feudal',   // 현재 시대 (ERAS 참고)   // 기병 수 (병사 army에 포함, 전투력 2배)
     // v2.2 추가 항목
     time: 0, starving: false, starveTimer: 0,
@@ -41,7 +42,7 @@ function defaultState() {
     policy: {
       autoSell: { wheat: false, ore: false, bread: false, gear: false, egg: false, meat: false, horse: false, wood: false, plank: false, powder: false, potato: false, wool: false, cloth: false },
       reserve: { wheat: 30, ore: 30, bread: 40, gear: 30, egg: 30, meat: 20, horse: 5, wood: 40, plank: 40, powder: 30, potato: 40, wool: 20, cloth: 20 },
-      tariff: 0, putout: true,   // 수입 관세 0~2 · 선대제(유휴 영지민이 양모 → 직물)
+      tariff: 0, putout: true, uniform: false,   // 수입 관세 0~2 · 선대제(유휴 영지민이 양모 → 직물)
       tax: 0,   // 세율 0 징수 안 함 · 1 낮음 · 2 보통 · 3 높음 (재정 국가 연구)
       autoRecruit: false, recruitBreadReserve: 30,
       autoConscript: false, armyTarget: 20,
@@ -203,7 +204,7 @@ const DIRS = [{ dx: 1, dy: 0 }, { dx: 0, dy: 1 }, { dx: -1, dy: 0 }, { dx: 0, dy
 
 function buildingFootprint(type) {
   if (type === 'lordCastle') return { w: 4, h: 4 };
-  if (type === 'farm' || type === 'bakery' || type === 'mine' || type === 'warehouse' || type === 'coop' || type === 'pigsty' || type === 'stable' || type === 'lumber' || type === 'powdermill' || type === 'printshop' || type === 'potatofarm' || type === 'sheepfarm' || type === 'weaver' || type === 'townhouse') return { w: 2, h: 2 };
+  if (type === 'farm' || type === 'bakery' || type === 'mine' || type === 'warehouse' || type === 'coop' || type === 'pigsty' || type === 'stable' || type === 'lumber' || type === 'powdermill' || type === 'printshop' || type === 'potatofarm' || type === 'sheepfarm' || type === 'weaver' || type === 'townhouse' || type === 'drillground' || type === 'foundry') return { w: 2, h: 2 };
   if (type === 'sawmill') return { w: 3, h: 3 };
   if (type === 'smithy' || type === 'market') return { w: 3, h: 3 };
   return { w: 1, h: 1 };

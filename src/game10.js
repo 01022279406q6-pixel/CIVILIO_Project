@@ -25,11 +25,15 @@ function isWinter() { return seasonsOn() && calendar().season.id === 'winter'; }
 // ── 습격 상대: 초기 근대에는 용병단 · 반란군 (화승총) ──
 function enemyMods(ri) {
   if (!isEarlyModern()) return ri;
-  const rebels = (state.policy.tax || 0) >= 3 || (state.debt || 0) > BOND.total * 2 ? true : ri.w % 2 === 0;
-  ri.name = rebels ? '반란군' : '용병단';
-  ri.power = Math.round(ri.power * 1.2); ri.notes.push('🔫 화승총 ×1.2');
-  if ((state.policy.tax || 0) >= 3 && rebels) { ri.power = Math.round(ri.power * 1.15); ri.notes.push('😠 무거운 세금 ×1.15'); }
-  if (!state.starFort) { ri.wallMult = 1.5; ri.shotOver = 0.1; ri.notes.push('🧱 능보 없음: 성벽 피해 ×1.5 · 10%가 성벽 너머로 사격'); }
+  // 민심으로 적이 정해짐: 25 미만 용병단 · 50 이상 반란군 · 그 사이는 번갈아
+  const u = state.unrest ?? 20, rebels = u >= 50 ? true : u < 25 ? false : ri.w % 2 === 0;
+  ri.name = rebels ? '반란군' : '용병단'; ri.icon = rebels ? '✊' : '🎩';
+  const k = emRamp(ri.w), gm = 1 + 0.2 * k;   // 적응 기간: 4웨이브에 걸쳐 보정이 서서히 붙음
+  ri.power = Math.round(ri.power * gm); ri.notes.push(`🔫 화승총 ×${gm.toFixed(2)}${k < 1 ? ' (적응 기간)' : ''}`);
+  if (rebels && u > 30) { const m = 1 + (u - 30) / 200; ri.power = Math.round(ri.power * m); ri.notes.push(`😠 민심 ${Math.round(u)} ×${m.toFixed(2)}`); }
+  if (!state.starFort) { ri.wallMult = 1 + 0.5 * k; ri.shotOver = 0.1 * k; ri.notes.push(`🧱 능보 없음: 성벽 피해 ×${ri.wallMult.toFixed(2)} · ${Math.round(ri.shotOver * 100)}%가 성벽 너머로 사격`); }
+  const sh = cannonShots();
+  if (sh) { const cut = Math.min(ri.power - 1, sh * cannonPow()); ri.power -= cut; ri.cannons = sh; ri.notes.push(`💣 포대 ${sh}문 -${cut}`); }
   return ri;
 }
 

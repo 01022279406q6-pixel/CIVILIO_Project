@@ -23,6 +23,7 @@ window.addEventListener('keydown', e => {
   if (state.gameOver) return;
   if (code === 'KeyQ') { deselectTool(); toast('🔍 조사 모드'); return; }
   if (e.shiftKey && code === 'Digit0') { if (isEarlyModern()) selectTool('weaver'); return; }
+  if (e.shiftKey && (code === 'Minus' || code === 'Equal')) { if (isEarlyModern()) selectTool(code === 'Minus' ? 'drillground' : 'foundry'); return; }   // ⇧- 훈련장 · ⇧= 주조소
   if (e.shiftKey && /^Digit[1-9]$/.test(code)) { const t = ['coop', 'pigsty', 'stable', 'lumber', 'sawmill', 'powdermill', 'printshop', 'potatofarm', 'sheepfarm'][+code.slice(5) - 1]; if (!BUILDINGS[t].era || isEarlyModern()) selectTool(t); return; }   // Shift+1~7: 양계장·돼지 농장·마구간·벌목장·(초기 근대) 제재소·화약 공방·인쇄소
   if (code === 'Digit1' && state.selectedTool === 'belt') { cycleRoadTier(); return; }
   if (code === 'Digit1' && state.selectedTool === 'autoroad') { cycleAutoRoadTier(); return; }
@@ -266,7 +267,7 @@ function updateUI(force) {
     $('rate-gear').innerHTML = `${POWDER_ICON}화약 ${Math.floor(state.powder)}`; $('rate-gear').className = 's';
   }
   renderEarlyModern();
-  renderEM2();
+  renderEM2(); renderEM3();
   $('res-pop').textContent = state.pop;
   $('res-pop-cap').textContent = ` / ${state.popCap}`;
   $('res-workers').textContent = `유휴 ${unassignedWorkers()} · 필요 ${workerDemand()}`;
@@ -285,7 +286,7 @@ function updateUI(force) {
   // 상태 줄
   if (state.raidsEnabled) {
     const ri = raidInfo();
-    $('wave-info').textContent = inGrace() ? `🕊️ 유예 Wave ${state.wave}/${GRACE_WAVES} · ${Math.ceil(state.waveTimer)}초` : `${ri.strong ? '⚠️ 대습격' : '⚔️'} Wave ${state.wave} · ${Math.ceil(state.waveTimer)}초`;
+    $('wave-info').textContent = inGrace() ? `🕊️ 유예 Wave ${state.wave}/${GRACE_WAVES} · ${Math.ceil(state.waveTimer)}초` : `${ri.strong ? '⚠️ 대습격' : '⚔️'} Wave ${state.wave}${ri.icon ? ` · ${ri.icon} ${ri.name}` : ''} · ${Math.ceil(state.waveTimer)}초`;
     $('wave-pill').classList.toggle('strong', !inGrace() && ri.strong);
     $('wave-pill').title = inGrace() ? `초반 유예 — Wave ${GRACE_WAVES + 1}부터 습격` : `다음 습격 전투력 약 ${ri.power} (기본 ${ri.base}${ri.notes.length ? ' · ' + ri.notes.join(' · ') : ''})\n우리 전투력 ${armyPower()} · 성벽 ${Math.max(0, state.wallHp)}/${wallMax()}\n${STRONG_EVERY}웨이브마다 대습격(×${STRONG_MULT}, ${STRONG_BYPASS * 100}%는 성벽을 넘어옴, 전리품 2배) · 눈 오는 날 ×0.7 · 비 오는 날 ×0.85`;
     $('wave-bar').style.width = `${(1 - state.waveTimer / WAVE_INTERVAL) * 100}%`;

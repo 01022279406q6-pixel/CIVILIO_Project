@@ -69,7 +69,9 @@ function productionTick(b, c, r, dt, staffed) {
     drainStack(b, stackKey, output, outRoute, dt);
     if ((b.buffer || 0) < need && !(b.progress > 0)) setStatus(b, 'wait');
     else setStatus(b, outRoute ? 'ok' : 'noroute');
-  } else if (b.type === 'market' || b.type === 'printshop') {
+  } else if (b.type === 'foundry') {
+    foundryTick(b, c, r, dt);
+  } else if (b.type === 'market' || b.type === 'printshop' || b.type === 'drillground') {
     setStatus(b, 'ok');
   }
 }
@@ -150,7 +152,7 @@ function endWave() {
   if (inGrace()) {
     const left = GRACE_WAVES - state.wave;
     notify(left > 0 ? `🕊️ 초반 유예 — Wave ${state.wave} 습격 없음 (유예 ${left}웨이브 남음)` : `🕊️ 초반 유예가 끝났습니다. 다음 웨이브부터 도적단이 습격합니다! 성벽과 병사를 준비하세요.`, left > 0 ? '' : 'warn', left === 0);
-  } else triggerRaid();
+  } else { triggerRaid(); afterRaidEM(); }
   state.wave += 1; state.waveTimer = WAVE_INTERVAL;
   if (state.raidsEnabled && !inGrace() && !state.gameOver) {
     if (isStrongWave()) notify(`⚠️ 대습격 예고 — 이번 Wave ${state.wave}에는 도적단이 ${STRONG_MULT}배로 몰려옵니다! (${WAVE_INTERVAL}초 후)`, 'warn', true);
@@ -193,6 +195,7 @@ function triggerRaid() {
   lastRaidAt = state.time;
   if (cheatOn()) { setRaidResult('win', 0); notify('🧪 치트: 습격 무적 — 도적단을 피해 없이 격퇴했습니다.', 'good'); return; }
   const ri = raidInfo(), enemyPower = ri.power, tag = ri.notes.length ? ` [${ri.notes.join(' · ')}]` : '';
+  if (ri.cannons) fireCannons();   // 포대가 먼저 쏨 (전투력 감소는 raidInfo 에 반영됨)
   if (state.wallHp > 0) {
     // 대습격은 일부(첫 회 30%, 이후 40%)가 성벽을 넘어 병사와 직접 싸운다
     // 초기 근대: 화승총을 쓰는 적 — 능보 성벽이 없으면 일부가 늘 성벽 너머로 쏘고, 성벽 피해도 커짐
@@ -207,7 +210,7 @@ function triggerRaid() {
       else {
         const dead = loseTroops(Math.max(1, Math.round(over / 8)) + Math.ceil((over - ap) / 2)); state.pop = Math.max(MIN_POP, state.pop - dead);
         const lossGold = Math.min(state.gold, state.wave * 25); state.gold -= lossGold; state.counters.consumed.gold += lossGold;
-        fight = `성벽을 넘은 ${over}을 막지 못함 · 병사 ${dead}명 전사 · 금화 ${lossGold} 약탈.`;
+        fight = `성벽을 넘은 ${over}을 막지 못함 · 병사 ${dead}명 전사 · 금화 ${lossGold} 약탈.`; unrestBump(8, '방어 실패');
       }
     }
     setRaidResult(over > 0 ? (fight.startsWith('성벽을 넘은') && fight.includes('격퇴') ? 'win' : 'lose') : 'wall', damage);
@@ -234,7 +237,7 @@ function triggerRaid() {
     const totalDead = loseTroops(baseCasualties + extraLoss);
     setRaidResult('lose', 0);
     state.pop = Math.max(MIN_POP, state.pop - totalDead);
-    notify(`방어 실패! (적 ${enemyPower}${tag}) 금화 ${lossGold} 약탈 · 병사 ${totalDead}명 전사`, 'warn', true);
+    notify(`방어 실패! (적 ${enemyPower}${tag}) 금화 ${lossGold} 약탈 · 병사 ${totalDead}명 전사`, 'warn', true); unrestBump(8, '방어 실패');
   }
   if (state.wallHp <= 0 && state.army <= 0) triggerGameOver();
 }
@@ -269,7 +272,7 @@ function update(dt) {
   }
   fiscalTick(dt);
   wallMasonTick(dt);
-  earlyModern2Tick(dt);
+  earlyModern2Tick(dt); earlyModern3Tick(dt);
   updateFood(dt);
   updateWeather(dt);
   const staffed = getStaffed();
@@ -432,7 +435,7 @@ const CAVALRY = { horse: 1, gear: 1, food: 3 };
 // 초기 근대: 화승총병(musket)은 전투력 2.5 — 단, 창병(보병) 1명이 총병 2명까지만 엄호하고, 쏠 화약이 있어야 함
 function pikeCount() { return Math.max(0, state.army - (state.cavalry || 0) - (state.musket || 0)); }
 function effMusket() { return Math.max(0, Math.min(state.musket || 0, pikeCount() * 2, Math.floor(state.powder || 0))); }
-function armyPower() { return state.army + Math.min(state.cavalry || 0, state.army) + effMusket() * 1.5; }
+function armyPower() { return (state.army + Math.min(state.cavalry || 0, state.army) + effMusket() * 1.5) * armyMult() + hiredPower(); }   // 훈련장·군복 배율 + 고용 용병
 function clampCavalry() {
   state.cavalry = Math.max(0, Math.min(state.cavalry || 0, state.army));
   state.musket = Math.max(0, Math.min(state.musket || 0, state.army - state.cavalry));

@@ -15,9 +15,9 @@ for src in sorted(glob.glob(os.path.join(HERE, 'src', 'bgm_*.mp3'))):
         out = os.path.join(td, 'o.mp3')
         subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', src, '-af',
                         'silenceremove=start_periods=1:start_threshold=-60dB,areverse,silenceremove=start_periods=1:start_threshold=-60dB,areverse',
-                        '-ac', '2', '-b:a', '96k', out], check=True)
+                        '-ac', '2', '-b:a', '72k', out], check=True)
         tracks[tid] = 'data:audio/mpeg;base64,' + base64.b64encode(open(out, 'rb').read()).decode()
     print(tid, len(tracks[tid]) * 3 // 4, 'bytes')
 with open(os.path.join(HERE, 'bgm.js'), 'w', encoding='utf-8') as f:
-    f.write('// 자동 생성: assets/make_bgm.py — assets/src/bgm_*.mp3 (사용자 제공 BGM, 96kbps 재인코딩 · 앞뒤 무음 제거)\n')
+    f.write('// 자동 생성: assets/make_bgm.py — assets/src/bgm_*.mp3 (사용자 제공 BGM, 72kbps 재인코딩 · 앞뒤 무음 제거)\n')
     f.write('const BGM_TRACKS = {\n' + ''.join(f'  {k!r}: "{v}",\n' for k, v in tracks.items()) + '};\n')

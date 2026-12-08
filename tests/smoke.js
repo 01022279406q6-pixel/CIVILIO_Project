@@ -64,6 +64,14 @@ async function run(browser, label, url, ctxOpts = {}) {
     return { menu: ['sawmill', 'powdermill', 'printshop'].every(k => menu.includes(k)), m, fort: state.starFort && wallMax() === 2000, pow: armyPower() };
   });
   check('초기 근대: 제재소·화약 공방·인쇄소 · 화승총병 · 별 모양 요새', em.menu && em.m && em.fort && em.pow > 11, JSON.stringify(em));
+  const em3 = await p.evaluate(() => {
+    const base = armyPower(); state.cannon = 3; const r0 = raidInfo();
+    Object.assign(state, { unrest: 70 }); const r1 = raidInfo(); state.unrest = 10; const r2 = raidInfo();
+    state.gold = 99999; hireMercs(); const hired = armyPower() - base;
+    const s = findFreeSpot(0, 'drillground'), placed = !!(s && placeBuilding(s.c, s.r, 'drillground', 0, false, true));
+    return { cannons: r0.cannons, rebels: r1.name, merc: r2.name, hired, placed, menu: ['drillground', 'foundry'].every(k => BUILD_ORDER.includes(k)), slots: cannonSlots() };
+  });
+  check('v3.6: 포대 · 민심(반란군/용병단) · 용병 고용 · 훈련장', em3.cannons === 3 && em3.rebels === '반란군' && em3.merc === '용병단' && em3.hired > 0 && em3.placed && em3.menu && em3.slots === 6, JSON.stringify(em3));
   check('페이지 오류 없음', errs.length === 0, errs.slice(0, 3).join(' | '));
   await ctx.close();
 }

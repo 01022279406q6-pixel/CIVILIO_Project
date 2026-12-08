@@ -32,15 +32,14 @@ TOPS = {
     # 네 번째 묶음 (top_set5: 능보식 요새 · [더미] 군사 훈련장 · [더미] 대포 주조소)
     'top_starFort':    dict(file='top_set5.webp', box=(29, 261, 678, 858)),
     # 다섯 번째 묶음 (top_set6: 풍차 제재소 · 화약 작업장) — 풍차 날개는 따로 떼어 돌림 (rotor)
-    'top_sawmill':     dict(file='top_set6.webp', box=(166, 90, 938, 953), rotor=dict(hub=(415, 295), R=262, exclude=[(392, 336, 442, 408)], arms=[(-185, -168), (175, -183), (-175, 180), (185, 165)])),
+    'top_sawmill':     dict(file='top_set8.webp', box=(1080, 1012, 1860, 1822), rotor=dict(file='top_set6.webp', at=(1320, 1200), hub=(415, 295), R=262, exclude=[(392, 336, 442, 408)], arms=[(-185, -168), (175, -183), (-175, 180), (185, 165)])),
     'top_powdermill':  dict(file='top_set6.webp', box=(1063, 150, 1838, 953)),
+    'top_drillground': dict(file='top_set5.webp', box=(711, 319, 1291, 856)),   # 군사 훈련장
+    'top_foundry':     dict(file='top_set5.webp', box=(1349, 240, 1930, 857)),  # 대포 주조소
     'top_printshop':   dict(file='top_set7.webp', box=(68, 252, 660, 860)),
 }
 # 더미: 아직 게임 시스템이 없는 시설 — assets/tops_dummy.js 로만 만들고 빌드에는 넣지 않음
-DUMMY = {
-    'top_drillground': dict(file='top_set5.webp', box=(711, 319, 1291, 856)),   # 군사 훈련장
-    'top_foundry':     dict(file='top_set5.webp', box=(1349, 240, 1930, 857)),  # 대포 주조소
-}
+DUMMY = {}   # 시스템 추가 전 그림 보관용 (v3.6: 훈련장·주조소는 TOPS 로 옮김)
 def perp_spars(dx, dy, arms):   # 가장 가까운 날개 축까지의 거리
     d = None
     for ax_, ay_ in arms:
@@ -93,7 +92,12 @@ def make(t, key=''):
     im = Image.open(os.path.join(HERE, 'src', t['file'])).convert('RGBA')
     x0, y0, x1, y1 = t.get('box') or auto_box(im)
     rotor = None
-    if t.get('rotor'): im, rotor = split_rotor(im, t['rotor'])
+    if t.get('rotor'):
+        r = t['rotor']
+        if r.get('file'):   # 날개 없는 바탕 그림 + 다른 그림에서 떼어 낸 날개 (축 끝 at 에 붙임)
+            _, rotor = split_rotor(Image.open(os.path.join(HERE, 'src', r['file'])).convert('RGBA'), r)
+            rotor = (rotor[0], r['at'], rotor[2], None)
+        else: im, rotor = split_rotor(im, r)
     im = im.crop((x0, y0, x1, y1)); W, H = im.size
     # 테두리에서 이어진 어두운 배경만 투명하게 (그림 안쪽 검은 외곽선은 유지)
     a = np.array(im); c = a[:, :, :3].astype(int); mx, mn = c.max(axis=2), c.min(axis=2)
@@ -101,7 +105,7 @@ def make(t, key=''):
     lab, n = ndimage.label(dark)
     edge = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}
     a[np.isin(lab, list(edge))] = 0
-    if rotor:   # 날개를 걷어낸 자리 중 건물 실루엣 밖(하늘)은 투명하게
+    if rotor and rotor[3] is not None:   # 날개를 걷어낸 자리 중 건물 실루엣 밖(하늘)은 투명하게
         hole = rotor[3][y0:y1, x0:x1]
         op = (a[:, :, 3] > 0) & ~hole
         core = ndimage.binary_opening(op, iterations=3)   # 남은 가는 날개 외곽선은 몸체에서 뺌
@@ -124,7 +128,7 @@ for k, v in out.items():
 js = '// 자동 생성: assets/make_tops.py — 탑 뷰 건물 (사용자 제공 픽셀 아트)\nObject.assign(ART, ' + json.dumps(out, separators=(',', ':')) + ');\n'
 open(os.path.join(HERE, 'tops.js'), 'w', encoding='utf-8').write(js)
 dj = '// 자동 생성: assets/make_tops.py — 더미 (빌드에 포함하지 않음, 시스템 추가 전까지 보관)\nObject.assign(ART, ' + json.dumps({k: make(t, k) for k, t in DUMMY.items()}, separators=(',', ':')) + ');\n'
-open(os.path.join(HERE, 'tops_dummy.js'), 'w', encoding='utf-8').write(dj)
+if DUMMY: open(os.path.join(HERE, 'tops_dummy.js'), 'w', encoding='utf-8').write(dj)
 print('tops.js', len(js) // 1024, 'KB', {k: (v['ax'], v['ay']) for k, v in out.items()})
 
 # ── 운반꾼 (감자·양모·직물): 기존 운반꾼 그림에서 짐 부분만 다시 칠함 ──

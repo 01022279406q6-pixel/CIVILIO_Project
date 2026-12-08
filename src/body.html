@@ -4,7 +4,7 @@
   <div class="start-panel">
     <div class="start-emblem">🏰</div><img class="start-hero" id="start-hero" alt="">
     <h1>왕국건설</h1>
-    <div class="start-subtitle">KINGDOM BUILDER · v3.5 픽셀 영지</div>
+    <div class="start-subtitle">KINGDOM BUILDER · v3.6 픽셀 영지</div>
     <div class="start-divider"></div>
     <p class="start-description">황무지에서 시작해 영지를 발전시키고,<br>생산과 물류를 연결해 강력한 왕국을 건설하세요.</p>
     <div class="start-buttons">
@@ -24,7 +24,7 @@
 
 <div id="topbar">
   <button class="icon-btn" id="btn-drawer" onclick="setDrawer()" title="메뉴">☰</button>
-  <div class="brand"><span class="logo">🏰</span><div><h1>왕국건설</h1><small id="era-label">v3.5 · 🏰 봉건 시대</small></div></div>
+  <div class="brand"><span class="logo">🏰</span><div><h1>왕국건설</h1><small id="era-label">v3.6 · 🏰 봉건 시대</small></div></div>
   <div id="resources">
     <div class="chip" id="chip-gold" data-tip="gold"><span class="ico">💰</span><div><span class="v" id="res-gold">0</span><span class="s" id="rate-gold">—</span></div></div>
     <div class="chip" id="chip-wheat" data-tip="wheat"><span class="ico">🌾</span><div><span class="v" id="res-wheat">0</span><span class="s" id="rate-wheat">—</span></div></div>
@@ -137,6 +137,7 @@
         </div>
       </div>
       <div class="sec" id="em-panel" style="display:none"></div>
+      <div class="sec" id="em3-panel" style="display:none"></div>
       <div class="sec" id="putout-panel" style="display:none"></div>
       <div class="sec"><h4>🧱 성벽 <span id="wall-sub">💰 500 → HP +50</span></h4>
         <button class="btn2 gold" style="width:100%" id="btn-repair-wall2" onclick="repairWall()">🔧 성벽 수리</button>
@@ -176,6 +177,7 @@
   <div class="modal" id="modal-help" style="display:none"></div>
   <div class="modal" id="modal-settings" style="display:none"></div>
   <div class="modal" id="modal-patch" style="display:none"></div>
+  <div class="modal" id="modal-eraintro" style="display:none;width:min(560px,94vw)"></div>
   <div class="modal" id="modal-saveload" style="display:none"></div>
   <div class="modal" id="modal-confirm" style="display:none;width:min(420px,94vw)"></div>
 </div>

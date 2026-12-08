@@ -33,6 +33,13 @@ UNITS = {
     'u_rebel2':   dict(src='top_set7.webp', box=(1012, 425, 1282, 720), ground=690, wipe=[(1180, 400, 1282, 497), (1182, 518, 1282, 545), (1170, 545, 1282, 720), (1143, 575, 1282, 720)], wipe_green=(1100, 500, 1190, 720)),
     'u_merc':     dict(src='top_set7.webp', box=(1428, 412, 1656, 720), ground=690),
     'u_merc2':    dict(src='top_set7.webp', box=(1632, 412, 1925, 720), ground=690),
+    # 초기 근대 아군 (top_set8.webp, 흙·풀 바탕 → 외곽선 방식): 보병 2 · 흉갑 기병 2 · 용기병 2
+    'u_inf':      dict(src='top_set8.webp', box=(258, 322, 502, 678), outline=True),
+    'u_inf2':     dict(src='top_set8.webp', box=(538, 332, 873, 678), outline=True),
+    'u_cuir':     dict(src='top_set8.webp', box=(1128, 262, 1442, 712), outline=True),
+    'u_cuir2':    dict(src='top_set8.webp', box=(1453, 252, 1827, 702), outline=True),
+    'u_drag':     dict(src='top_set8.webp', box=(203, 1207, 512, 1652), outline=True),
+    'u_drag2':    dict(src='top_set8.webp', box=(518, 1237, 878, 1652), outline=True),
 }
 
 def is_bg(p): r, g, b = p; return 18 <= min(p) and max(p) <= 36 and max(p) - min(p) <= 5
@@ -44,7 +51,21 @@ def is_ground(p, low):
     if low and abs(r - g) < 14 and abs(g - b) < 18 and 70 < r < 190: return True  # 돌 (발밑만)
     return False
 
+def cut_outline(u):
+    """바탕이 흙·풀이라 색으로 못 가를 때: 테두리에서 어두운 외곽선(1px 두껍게)에 막힐 때까지 채워 바탕으로 봄"""
+    import numpy as np
+    from scipy import ndimage
+    a = np.array(Image.open(SRC(u['src'])).convert('RGB').crop(u['box'])).astype(int)
+    passable = ~ndimage.binary_dilation(a.max(axis=2) <= 60, iterations=1)
+    lab, n = ndimage.label(passable)
+    edge = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}
+    obj = ~np.isin(lab, list(edge))
+    lab2, n2 = ndimage.label(obj); sz = ndimage.sum(obj, lab2, range(1, n2 + 1))
+    obj = ndimage.binary_fill_holes(lab2 == 1 + int(np.argmax(sz)))
+    return Image.fromarray(np.dstack([a, obj * 255]).astype(np.uint8), 'RGBA')
+
 def cut(name, u, prev=None):
+    if u.get('outline'): return finish(name, cut_outline(u), prev)
     im = Image.open(SRC(u['src'])).convert('RGBA').crop(u['box'])
     W, H = im.size; px = im.load(); x0, y0 = u['box'][:2]; gy = u['ground'] - y0
     seen = bytearray(W * H); dq = deque()
@@ -97,6 +118,9 @@ def cut(name, u, prev=None):
     big = max(sizes.values())
     for i in range(W * H):
         if lab[i] and sizes[lab[i]] < big * 0.25: px[i % W, i // W] = (0, 0, 0, 0)
+    return finish(name, im, prev)
+
+def finish(name, im, prev):
     bb = im.getbbox(); im = im.crop(bb)
     k = H_OUT / im.height; im = im.resize((max(1, round(im.width * k)), H_OUT), Image.LANCZOS)
     # 발 기준점: 아래쪽 10% 불투명 픽셀의 가로 중심

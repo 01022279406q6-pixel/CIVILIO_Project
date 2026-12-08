@@ -781,7 +781,7 @@ function drawMinimap() {
     const o = getEstateOrigin(i);
     dia(o.c, o.r, FIELD_COLS, FIELD_ROWS, i < state.estates ? '#536b2b' : (i === state.estates ? '#34481f' : '#22311a'));
   }
-  const col = { belt: '#c9a978', farm: '#e6c84a', bakery: '#e3874a', mine: '#9fb3c8', smithy: '#d46a6a', market: '#4fd18b', house: '#c08a5c', warehouse: '#a37a4a', lordCastle: '#ffe28a', coop: '#efe3b0', pigsty: '#e9a0a0', stable: '#a8744a', lumber: '#6b8a3a', sawmill: '#d9b27a', powdermill: '#5a5a62', printshop: '#9a86b8', potatofarm: '#7a9a3a', sheepfarm: '#efece2', weaver: '#b84a3a', townhouse: '#d8a060' };
+  const col = { belt: '#c9a978', farm: '#e6c84a', bakery: '#e3874a', mine: '#9fb3c8', smithy: '#d46a6a', market: '#4fd18b', house: '#c08a5c', warehouse: '#a37a4a', lordCastle: '#ffe28a', coop: '#efe3b0', pigsty: '#e9a0a0', stable: '#a8744a', lumber: '#6b8a3a', sawmill: '#d9b27a', powdermill: '#5a5a62', printshop: '#9a86b8', potatofarm: '#7a9a3a', sheepfarm: '#efece2', weaver: '#b84a3a', townhouse: '#d8a060', drillground: '#7a6a4a', foundry: '#5a4a3a' };
   for (const e of buildingsList) {
     const s = buildingFootprint(e.b.type);
     dia(e.c, e.r, s.w, s.h, col[e.b.type] || '#fff');
@@ -951,10 +951,11 @@ function spawnRaidFx() {
   }
   const nd = Math.min(16, Math.ceil(state.army / 3)), nc = Math.min(6, Math.ceil((state.cavalry || 0) / 2));
   for (let i = 0; i < nd + nc; i++) {
-    const a = (i / Math.max(1, nd + nc)) * Math.PI * 2;
+    const N = Math.max(1, nd + nc), j = i < nd ? i + Math.floor(nc / 2) : i - nd < Math.floor(nc / 2) ? i - nd : i;   // 성 앞(아래쪽) 반원에 늘어섬: 보병 가운데, 기병 양 날개
+    const a = Math.PI * (0.02 + 0.96 * (j + 0.5) / N), rad = i >= nd ? 4.2 : j % 2 ? 3.9 : 3.2;   // 두 줄 + 기병은 바깥
     // 초기 근대: 보병은 창병, 총병 비율만큼 화승총병으로 그림
     const foot = isEarlyModern() ? (Math.random() < (state.musket || 0) / Math.max(1, state.army - (state.cavalry || 0)) ? 'musket' : 'pike') : 'soldier';
-    raidFx.defenders.push({ st: gate, tgt: { c: cs.c + 2 + Math.cos(a) * 2.5, r: cs.r + 2 + Math.sin(a) * 2.5 }, ph: Math.random() * 6, cav: i >= nd, foot });
+    raidFx.defenders.push({ st: gate, tgt: { c: cs.c + 2 + Math.cos(a) * rad, r: cs.r + 2 + Math.sin(a) * rad }, ph: Math.random() * 6, cav: i >= nd, foot });
   }
 }
 function setRaidResult(kind, wallDmg) {
@@ -992,7 +993,7 @@ function raidUnits() {
     for (const d of raidFx.defenders) {
       const lose = raidFx.result === 'lose' && after > 0.35;
       out.push({ c: lerp(d.st.c, d.tgt.c, lose ? Math.max(0, 1 - (after - 0.35) * 3) : k), r: lerp(d.st.r, d.tgt.r, lose ? Math.max(0, 1 - (after - 0.35) * 3) : k),
-                 kind: d.cav ? 'cavalry' : (d.foot || 'soldier'), mode: fight ? 'fight' : 'walk', ph: d.ph, alpha: 1,
+                 kind: d.cav ? (isEarlyModern() ? 'emcav' : 'cavalry') : (d.foot || 'soldier'), mode: fight ? 'fight' : 'walk', ph: d.ph, alpha: 1,
                  dir: (Math.sign(iso(d.tgt.c, d.tgt.r).x - iso(d.st.c, d.st.r).x) || 1) * (lose && after > 0.35 ? -1 : 1) });
     }
   }
@@ -1000,19 +1001,22 @@ function raidUnits() {
 }
 // 사용자 제공 픽셀 아트 유닛 (assets/make_units.py) — 종류별 변형은 개체마다 고정
 const UNIT_ART = { bandit: ['u_bandit', 'u_bandit3', 'u_bandit2', 'u_archer'], soldier: ['u_soldier', 'u_soldier2', 'u_soldier3'], cavalry: ['u_knight', 'u_rider'],
-  pike: ['u_pike', 'u_pike2', 'u_pike3'], musket: ['u_musket', 'u_musket2', 'u_musket3'],
+  pike: ['u_pike', 'u_pike2', 'u_pike3'], musket: ['u_inf', 'u_inf2'], emcav: ['u_cuir', 'u_cuir2', 'u_drag', 'u_drag2'],   // 아군 화승총병 · 흉갑 기병/용기병 — [짝수] 행군 · [홀수] 교전
   merc: ['u_merc', 'u_merc2'], rebel: ['u_rebel', 'u_rebel2'] };   // 초기 근대 습격: 용병단 · 반란군 — [0] 행군(총을 든 자세) · [1] 교전(조준 사격)   // 초기 근대: 창병 · 화승총병
-const UNIT_H = { merc: 28, rebel: 28, bandit: 28, soldier: 28, cavalry: 38, pike: 28, musket: 28 };
+const UNIT_H = { emcav: 38, merc: 28, rebel: 28, bandit: 28, soldier: 28, cavalry: 38, pike: 28, musket: 28 };
+const POSED_UNITS = new Set(['merc', 'rebel', 'musket', 'emcav']);
+const GUN_Y = { u_merc2: 0.7, u_rebel2: 0.7, u_inf2: 0.72, u_drag2: 0.8 };   // 조준 자세 그림의 총구 높이 (발에서 위로, 키 대비)
 function drawRaidUnit(u) {
   const p = iso(u.c, u.r), t = performance.now() / 1000, x = p.x, y0 = p.y;
-  const gun = u.kind === 'merc' || u.kind === 'rebel', aim = gun && u.mode === 'fight';
-  const list = UNIT_ART[u.kind], key = gun ? list[aim ? 1 : 0] : list[Math.floor(Math.abs(u.ph) * 1000) % list.length], img = sprites[key];
+  const posed = POSED_UNITS.has(u.kind), act = posed && u.mode === 'fight';   // 행군/교전 자세가 따로 있는 유닛
+  const list = UNIT_ART[u.kind], key = posed ? list[(u.kind === 'emcav' ? (Math.floor(Math.abs(u.ph) * 1000) % 2) * 2 : 0) + (act ? 1 : 0)] : list[Math.floor(Math.abs(u.ph) * 1000) % list.length], img = sprites[key];
+  const aim = act && GUN_Y[key] != null;
   ctx.save(); ctx.globalAlpha = Math.max(0, u.alpha);
-  ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(x, y0, u.kind === 'cavalry' ? 10 : 5.5, 2.6, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(x, y0, u.kind === 'cavalry' || u.kind === 'emcav' ? 10 : 5.5, 2.6, 0, 0, Math.PI * 2); ctx.fill();
   if (img) {
     const a = ART[key], h = UNIT_H[u.kind] * (u.strong ? 1.2 : 1), k = h / a.ay, w = img.width * k, dir = u.dir || 1;
-    const walk = u.mode === 'walk' || u.mode === 'flee', ph = t * (u.kind === 'cavalry' ? 11 : 9) + u.ph;
-    const bob = walk ? Math.abs(Math.sin(ph)) * (u.kind === 'cavalry' ? 2 : 1.4) : 0;
+    const walk = u.mode === 'walk' || u.mode === 'flee', ph = t * (u.kind === 'cavalry' || u.kind === 'emcav' ? 11 : 9) + u.ph;
+    const bob = walk ? Math.abs(Math.sin(ph)) * (u.kind === 'cavalry' || u.kind === 'emcav' ? 2 : 1.4) : 0;
     const lunge = u.mode === 'fight' ? Math.max(0, Math.sin(t * 12 + u.ph)) * 3 : 0;
     ctx.save(); ctx.imageSmoothingEnabled = true;
     ctx.translate(x + lunge * dir, y0 - bob);
@@ -1024,7 +1028,7 @@ function drawRaidUnit(u) {
     if (aim) {   // 조준 사격: 이따금 총구에서 불꽃과 연기
       const q = (t * 0.6 + u.ph * 0.37) % 1;
       if (q < 0.12) {
-        const gx = x + dir * (w - a.ax * k + 1), gy = y0 - h * 0.7, f = 1 - q / 0.12;
+        const gx = x + dir * (w - a.ax * k + 1), gy = y0 - h * GUN_Y[key], f = 1 - q / 0.12;
         ctx.fillStyle = `rgba(255,210,110,${f})`; ctx.beginPath(); ctx.arc(gx + dir * 2, gy, 2.6 * f + 0.8, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = `rgba(200,200,200,${0.55 * (1 - f)})`; ctx.beginPath(); ctx.arc(gx + dir * (3 + 6 * (1 - f)), gy - 2 * (1 - f), 2 + 3 * (1 - f), 0, Math.PI * 2); ctx.fill();
       }

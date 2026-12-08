@@ -81,7 +81,7 @@ function renderReport() {
     const net = x ? x.net : null;
     return `<tr><td>${RES[k].icon} ${RES[k].name}</td><td>${Math.floor(state[k]).toLocaleString()}</td><td class="good">${x ? '+' + f(x.prod) : '—'}</td><td class="warn">${x ? '−' + f(x.cons) : '—'}</td><td class="${net > 0 ? 'good' : net < 0 ? 'warn' : ''}">${net == null ? '—' : (net >= 0 ? '+' : '') + f(net)}</td></tr>`;
   }).join('');
-  const types = ['farm', 'bakery', 'coop', 'pigsty', 'mine', 'smithy', 'stable', 'market', 'lumber', ...(isEarlyModern() ? ['sawmill', 'powdermill', 'printshop'] : [])];
+  const types = ['farm', 'bakery', 'coop', 'pigsty', 'mine', 'smithy', 'stable', 'market', 'lumber', ...(isEarlyModern() ? ['sawmill', 'powdermill', 'printshop', 'drillground', 'foundry'] : [])];
   const fac = types.map(t => {
     const c = { n: 0, ok: 0, nostaff: 0, paused: 0, wait: 0, noroute: 0 };
     for (const e of buildingsList) if (e.b.type === t) { c.n++; const s = facilityStatus.get(e.b); if (c[s] !== undefined) c[s]++; }
@@ -150,7 +150,7 @@ function refreshTechProgress() {
 
 function renderHelp() {
   const K = [
-    ['1 – 8', '시설 선택 (길·농장·빵집·광산·대장간·시장·주택·창고)'], ['Shift + 1 – 7', '양계장 · 돼지 농장 · 마구간 · 벌목장 · (초기 근대) 풍차 제재소 · 화약 공방 · 인쇄소'], ['9 / 0', '자동 도로 / 철거 도구'],
+    ['1 – 8', '시설 선택 (길·농장·빵집·광산·대장간·시장·주택·창고)'], ['Shift + 1 – 9 · 0 · - · =', '양계장 · 돼지 농장 · 마구간 · 벌목장 · (초기 근대) 풍차 제재소 · 화약 공방 · 인쇄소 · 감자 농장 · 양 목장 · 직조 공방 · 군사 훈련장 · 대포 주조소'], ['9 / 0', '자동 도로 / 철거 도구'],
     ['Q', '선택·건설 모드 해제 → 조사 모드'], ['1 (길 선택 중)', '길 등급 전환: 흙길 → 돌길 → 포장도로 (속도 ×1.0 / ×1.4 / ×1.8) · 기존 길 위로 끌면 업그레이드'], ['1 (자동 도로 중)', '자동 도로가 까는 길 등급 전환 (기본 흙길)'], ['Esc', '창 닫기 · 건설 모드 해제'], ['B', '전체 소리 켜기/끄기 (설정에서 배경음·환경음 따로 조절)'],
     ['E', '영지 지도 (상위 지도)'], ['R', '생산 통계'], ['T', '기술 발전도'], ['H / F1', '도움말'],
     ['Z / C', '커서 위치 시설 배정 우선순위 ▲ / ▼ (최저 = 가동 중지)'], ['Shift + Z / C', '가공·축산 시설의 원료(밀·철광석) 받는 우선순위 ▲ / ▼'], ['X', '커서 위치 시설 철거'],
@@ -171,7 +171,7 @@ function renderHelp() {
     • 45초마다 도적단이 습격합니다. 단, 시작 후 Wave 1~${GRACE_WAVES}은 <b>초반 유예</b>로 습격이 없습니다. 성벽이 먼저 피해를 받고, 성벽이 무너지면 병사가 싸웁니다. 서 있는 성벽은 석공이 조금씩 저절로 보수합니다(초당 0.4). <b>10웨이브마다 대습격</b>(전투력 ×2, 그중 40%는 성벽을 넘어 병사와 직접 싸움, 전리품 2배)이 오며 한 웨이브 전부터 예고됩니다. 눈 오는 날엔 습격이 약해지고(×0.7), 비 오는 날도 조금 약해집니다(×0.85). 습격 직전부터 잠시 영주성이 불타는 공성 모습으로 바뀝니다. (설정에서 평화 모드 가능)<br>
     • <b>계절</b>: 하루 30초, 계절 5일. 밀 농장은 🌸봄 ×1.0 · 🌞여름 ×1.1 · 🍂가을 ×1.25 · ⛄겨울 ×0.8 (겨울엔 식량 소비도 +20%). <b>날씨</b>: 기본은 ☀️ 맑음, 가끔 🌧️ 비(밀 농장 +20% · 흙길 운반 ×0.8)나 겨울엔 ❄️ 눈(밀 농장 −25% · 운반 ×0.85, 흙길 ×0.7)이 잠시 내립니다. 돌길·포장도로는 궂은 날씨에 강합니다. 설정에서 끌 수 있습니다.<br>
     • <b>🐎 기병</b>: 말 1 · 무구 1 · 식량 3으로 징집하는 병사로, 습격 방어와 영지전에서 <b>전투력 2배</b>로 계산됩니다. 모집·징집 비용의 식량은 달걀·빵·고기 아무거나 식량 가치로 냅니다.<br>
-    • <b>⚓ 초기 근대</b>: 판자·화약·화승총병·세금·국채, <b>⭐ 별 모양 요새</b>(능보식 요새 연구 후 <b>영주성 클릭 → ⬆️ 업그레이드</b>)에 더해 🥔 <b>감자 농장</b>(겨울에 강한 식량) · 🐑 <b>양 목장</b>과 🧶 <b>선대제</b>(유휴 영지민이 양모 → 직물, 겨울 2배) · <b>직조 공방</b> · <b>고급 주택</b>(인구 +25, 직물 10) · 🚢 <b>중상주의</b>(교역 탭: 수출 계약 · 수입 관세). 습격은 <b>용병단·반란군</b>이 화승총을 들고 오며, 별 모양 요새가 없으면 성벽 피해가 1.5배입니다. 적의 약 25%는 기병이라 창병 1명이 적 기병 전투력 0.5를 막습니다.<br>
+    • <b>⚓ 초기 근대</b>: 판자·화약·화승총병·세금·국채, <b>⭐ 별 모양 요새</b>(능보식 요새 연구 후 <b>영주성 클릭 → ⬆️ 업그레이드</b>)에 더해 🥔 <b>감자 농장</b>(겨울에 강한 식량) · 🐑 <b>양 목장</b>과 🧶 <b>선대제</b>(유휴 영지민이 양모 → 직물, 겨울 2배) · <b>직조 공방</b> · <b>고급 주택</b>(인구 +25, 직물 10) · 🚢 <b>중상주의</b>(교역 탭: 수출 계약 · 수입 관세). <b>😠 민심</b>(세금·빚·굶주림↑ · 인쇄소↓)이 50을 넘으면 <b>반란군</b>, 25 미만이면 <b>용병단</b>이 화승총을 들고 오며, 🎯 <b>군사 훈련장</b>(전투력 +10%/곳) · 💣 <b>대포 주조소</b>(영주성 포대가 먼저 쏨) · 🎩 <b>용병 고용</b> · 🧥 <b>군복</b>(직물)으로 맞섭니다. 별 모양 요새가 없으면 성벽 피해가 1.5배입니다. 적의 약 25%는 기병이라 창병 1명이 적 기병 전투력 0.5를 막습니다.<br>
     • <b>시장 단가</b>는 일하는 시장이 2곳 이상이면 1곳당 +5% (최대 +15%) 오릅니다.<br>
     • ${warCondText()}을 모으면 <b>영지전</b>으로 새 영지를 얻습니다. 아홉 영지를 모두 얻으면 왕국이 완성됩니다.</div>`;
 }
@@ -184,7 +184,7 @@ function renderSettings() {
     <label class="toggle"><input type="checkbox" ${settings.weatherOn !== false ? 'checked' : ''} onchange="setWeatherOn(this.checked)"><div>🌦️ 날씨·계절 변화<small>🌸봄 → 🌞여름 → 🍂가을 → ⛄겨울이 순환하고(하루 30초 · 계절 5일), 맑음이 기본에 가끔 🌧️ 비(밀 +20%, 흙길 진흙) · ❄️ 눈(겨울만, 밀 −25%, 운반 느려짐)이 내립니다. 끄면 항상 맑음·보정 없음.</small></div></label>
     <h4 style="color:var(--gold);margin:14px 0 6px">🎚️ 소리 <span class="muted" style="font-weight:normal;font-size:11px">— <kbd>B</kbd> 전체 켜기/끄기</span></h4>
     ${soundRow('soundOn', 'masterVol', '🔊', '전체 소리', '모든 소리의 최종 음량')}
-    ${soundRow('bgmOn', 'bgmVol', '🎵', '배경음', 'CIVILIO — Kingdom Building · 게임이 끝날 때까지 반복 (기본 30%)')}
+    ${soundRow('bgmOn', 'bgmVol', '🎵', '배경음', `지금: ${currentEra().bgm === 'early_modern' ? 'The New Era (초기 근대)' : 'CIVILIO — Kingdom Building (봉건 시대)'} · 시대가 바뀌면 곡도 바뀜 (기본 30%)`)}
     ${soundRow('ambOn', 'ambVol', '🌾', '환경음', '일하는 대장간 망치질 · 밀 농장 낫질 · 빵집 오븐 · 광산 광차 — 화면 가운데·확대할수록 크게 · 빗소리·눈바람')}
     ${soundRow('uiOn', 'uiVol', '🔔', '효과음', '버튼 클릭 · 시설 건설/철거 등 조작음')}
     <h4 style="color:var(--gold);margin:14px 0 6px">🧪 테스트</h4>
@@ -201,7 +201,7 @@ function renderSettings() {
     <div class="row-btns" style="margin-top:14px"><button class="btn2" onclick="openModal('patch')">📜 패치노트</button><button class="btn2" onclick="closeModal();startTutorial()">📘 튜토리얼 다시 보기</button><button class="btn2 red" onclick="confirmRestartGame()">🔄 처음부터 다시하기</button></div>`;
 }
 // ── 사운드 (전체 · 배경음 · 환경음 · 효과음 믹서) ─────────────
-//  배경음: 사용자 제공 BGM, 게임이 끝날 때까지 무한 반복 (다른 탭에서도 계속 재생 — 추후 시대 변경 시 곡 교체 예정)
+//  배경음: 사용자 제공 BGM, 게임이 끝날 때까지 무한 반복 (다른 탭에서도 계속 재생 — 시대가 바뀌면 곡을 서서히 교체)
 //  효과음: 버튼 클릭 · 시설 건설/철거 등 조작음
 //  환경음: 일하는 대장간(망치질)·밀 농장(낫질)·빵집(오븐)·광산(광차) 소리 — 화면 중앙에 가까울수록, 확대할수록 크게 · 좌우 위치에 따라 패닝
 const AMBIENT = { smithy: 'anvil', farm: 'scythe', bakery: 'oven', mine: 'orecart' };          // 시설 종류 → 환경음
@@ -314,6 +314,7 @@ function advanceEra(force = false) {
   state.kingdomEnded = false;
   refreshEraUI(); renderEraQuest(true); initBuildMenu(); renderSellList(); renderPolicies(); renderTech(); emSig = '';
   if (snd.ctx) soundSync();
+  if (next.id === 'early_modern') { state.emStartWave = state.wave; state.unrest = 20; if (!cheatOn()) setTimeout(showEraIntro, 600); }
   notify(`${next.icon} 새 시대 — <b>${next.name}</b>! ${next.desc} · 영지 ${state.estates}/${MAX_ESTATES} · 영지전 조건: ${warCondText()}`, 'good', true);
   toast(`${next.icon} ${next.name}가 열렸습니다! 영지 판이 ${WORLD_N}×${WORLD_N}으로 넓어졌습니다.`, 'good');
   fitAllEstates();
@@ -542,7 +543,7 @@ function openSaveLoad(mode) {
   const fileRow = mode === 'save'
     ? `<div class="slot"><div class="nm"><b>📄 파일로 내보내기</b><small>JSON 파일로 내려받아 다른 기기에서 이어할 수 있습니다.</small></div></div>
        <div style="display:flex;gap:8px"><input type="text" id="save-name" value="kingdom_save_${stamp}"><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="exportFile()">내보내기</button></div>`
-    : `<div class="slot"><div class="nm"><b>📄 파일에서 불러오기</b><small>v2.1 ~ v3.5 저장 파일(.json) 모두 지원합니다.</small></div><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="document.getElementById('save-file-input').click()">파일 선택</button></div>`;
+    : `<div class="slot"><div class="nm"><b>📄 파일에서 불러오기</b><small>v2.1 ~ v3.6 저장 파일(.json) 모두 지원합니다.</small></div><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="document.getElementById('save-file-input').click()">파일 선택</button></div>`;
   el.innerHTML = `<h2>${mode === 'save' ? '💾 저장' : '📂 불러오기'} ${xBtn}</h2><div class="sub">브라우저 슬롯은 이 기기·브라우저에만 남습니다.</div>${rows}<div style="margin-top:12px">${fileRow}</div>`;
   openModal('saveload');
 }
@@ -728,7 +729,7 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 // 확인 창·저장 창이 열려 있는 동안만 시간 정지 (통계·기술·지도 창은 실시간 진행)
-function openModalIsBlocking() { return openModalId === 'confirm' || openModalId === 'saveload' || openModalId === 'help' || openModalId === 'settings'; }   // 설정창이 열려 있는 동안 게임 일시정지
+function openModalIsBlocking() { return openModalId === 'confirm' || openModalId === 'saveload' || openModalId === 'help' || openModalId === 'settings' || openModalId === 'eraintro'; }   // 설정창이 열려 있는 동안 게임 일시정지
 window.addEventListener('beforeunload', autosave);
 document.addEventListener('visibilitychange', () => { if (document.hidden) autosave(); });
 
@@ -809,6 +810,27 @@ function drawTutorialMarks() {
 
 // ── 패치노트 (시작 화면) ─────────────────────────────
 const PATCH_NOTES = [
+  { v: 'v3.6', date: '2026-12-08', title: '새 시대의 음악 · 민심과 군비', groups: [
+    ['🎵 배경음악', [
+      '초기 근대에 들어서면 배경음악이 <b>The New Era</b>로 서서히 바뀜 (설정창에 지금 곡 표시)']],
+    ['🎨 새 픽셀 아트', [
+      '<b>아군 화승총병</b>(파란 옷 · 모리온 투구) · <b>흉갑 기병</b> · <b>용기병</b> — 초기 근대 습격 때 성문에서 나와 싸움, 맞붙으면 조준 사격·돌격 자세',
+      '수비병이 성 앞 반원에 두 줄로 늘어서고, 기병은 양 날개에 섬',
+      '<b>풍차 제재소</b> 바탕을 날개 없는 그림으로 교체 — 날개를 걷어낸 자리가 번져 보이던 문제 해결',
+      '<b>군사 훈련장</b>(일제 사격 연기) · <b>대포 주조소</b>(용광로 불빛·불똥) 그림']],
+    ['🆕 새 시설 · 기술', [
+      '🎯 <b>네덜란드식 훈련</b> → <b>군사 훈련장</b> (⇧-): 일하는 곳마다 전체 전투력 +10% (최대 3곳)',
+      '💣 <b>대포 주조</b> → <b>대포 주조소</b> (⇧=): 30초마다 철광석 8 + 판자 4 → 대포 1. 영주성 포대(옛 성 2문 · <b>별 모양 요새 6문</b>)에 올라가 습격 때 먼저 쏨 — 1문당 적 전투력 -3 (10웨이브마다 +1), 한 발에 화약 2. 별 모양 요새의 대포 불꽃은 실제로 올린 대포 수만큼만 보임',
+      '🎩 <b>용병 고용</b> (재정 국가): 금화로 3웨이브 동안 전투력을 빌림',
+      '🧥 <b>군복</b> (선대제): 15초마다 병사 25명당 직물 1 → 전투력 ×1.1 · 민심 -0.5']],
+    ['😠 민심', [
+      '영지 탭 <b>민심 · 군비</b> 패널: 0~100, 15초마다 세금·국채·높은 관세·굶주림이 올리고 <b>인쇄소</b>(곳당 -1.5)·군복이 내림 · 방어 실패 +8',
+      '<b>25 미만 → 용병단, 50 이상 → 반란군</b> (민심이 나쁠수록 반란군이 셈) · 75 이상이면 모든 시설 생산 -10%',
+      '상단 습격 막대에 다음 적(🎩 용병단 / ✊ 반란군) 표시']],
+    ['🛠️ 조정', [
+      '초기 근대 <b>첫 안내 창</b> — 시대가 바뀔 때 새로 생긴 것들을 한눈에 (영지 탭에서 다시 보기)',
+      '<b>적응 기간</b>: 초기 근대에 들어선 뒤 4웨이브에 걸쳐 적의 화승총(×1.2)·능보 없음(성벽 피해 ×1.5) 보정이 서서히 붙음 — 시대가 바뀌자마자 난이도가 튀던 문제 완화',
+      '배경음악 압축(96k → 72k)으로 단일 파일 크기 축소']]]},
   { v: 'v3.5', date: '2026-12-08', title: '인쇄소 그림 · 용병단과 반란군', groups: [
     ['🎨 새 픽셀 아트', [
       '<b>인쇄소</b>를 받은 그림으로 교체 — 굴뚝 연기, 일할 때 인쇄기에서 찍은 종이가 건조대로 날아감',
