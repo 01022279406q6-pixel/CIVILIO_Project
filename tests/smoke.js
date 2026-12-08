@@ -56,6 +56,14 @@ async function run(browser, label, url, ctxOpts = {}) {
   await p.reload(); await p.click('#btn-continue'); await p.waitForTimeout(400);
   const ld = await p.evaluate(() => [state.era, WORLD_N, state.estates, gameStarted]);
   check('4×4 저장 불러오기', ld[0] === 'early_modern' && ld[1] === 4 && ld[2] === 9, JSON.stringify(ld));
+  const em = await p.evaluate(() => {
+    const menu = [...document.querySelectorAll('#build-buttons .bbtn')].map(x => x.dataset.tool);
+    for (const t of TECHS) if (t.minEra || !t.era) state.tech[t.id] = true;
+    Object.assign(state, { gold: 20000, bread: 100, gear: 50, powder: 40, plank: 400, ore: 500, army: 10, musket: 0, cavalry: 0, pop: 120, popCap: 200 });
+    const m = recruitMusket(true); buildStarFort();
+    return { menu: ['sawmill', 'powdermill', 'printshop'].every(k => menu.includes(k)), m, fort: state.starFort && wallMax() === 2000, pow: armyPower() };
+  });
+  check('초기 근대: 제재소·화약 공방·인쇄소 · 화승총병 · 별 모양 요새', em.menu && em.m && em.fort && em.pow > 11, JSON.stringify(em));
   check('페이지 오류 없음', errs.length === 0, errs.slice(0, 3).join(' | '));
   await ctx.close();
 }

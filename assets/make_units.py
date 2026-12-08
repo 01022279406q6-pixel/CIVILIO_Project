@@ -21,6 +21,13 @@ UNITS = {
     'u_soldier3': dict(src='raid_soldiers.webp', box=(1400, 375, 1785, 895), ground=850),
     'u_knight':   dict(src='raid_soldiers.webp', box=(400, 905, 1045, 1690), ground=1580),
     'u_rider':    dict(src='raid_soldiers.webp', box=(960, 855, 1590, 1610), ground=1540, wipe_gray=(1480, 1220, 1590, 1500)),
+    # 초기 근대 병사 (raid_pikeshot.webp): 창병 3 · 화승총병 3
+    'u_pike':     dict(src='raid_pikeshot.webp', box=(250, 140, 670, 930), ground=840),
+    'u_pike2':    dict(src='raid_pikeshot.webp', box=(670, 360, 1440, 890), ground=800),
+    'u_pike3':    dict(src='raid_pikeshot.webp', box=(1170, 185, 1860, 935), ground=840),
+    'u_musket':   dict(src='raid_pikeshot.webp', box=(300, 1060, 812, 1650), ground=1560, wipe=[(640, 1350, 830, 1535)]),
+    'u_musket2':  dict(src='raid_pikeshot.webp', box=(840, 1100, 1150, 1665), ground=1590),
+    'u_musket3':  dict(src='raid_pikeshot.webp', box=(1385, 1100, 1880, 1650), ground=1560, wipe=[(1655, 1345, 1880, 1600)]),
 }
 
 def is_bg(p): r, g, b = p; return 18 <= min(p) and max(p) <= 36 and max(p) - min(p) <= 5
@@ -56,6 +63,9 @@ def cut(name, u, prev=None):
                     if 0 <= nx < W and 0 <= ny < H and not seen[ny * W + nx] and is_bg(px[nx, ny][:3]): seen[ny * W + nx] = 1; st.append((nx, ny))
             if len(comp) >= 80:
                 for x, y in comp: px[x, y] = (0, 0, 0, 0)
+    for a, b_, c, d in u.get('wipe', []):
+        for y in range(max(0, b_ - y0), min(H, d - y0)):
+            for x in range(max(0, a - x0), min(W, c - x0)): px[x, y] = (0, 0, 0, 0)
     if 'wipe_gray' in u:
         a, b_, c, d = u['wipe_gray']
         for y in range(b_ - y0, d - y0):

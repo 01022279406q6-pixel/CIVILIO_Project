@@ -12,7 +12,7 @@ rd = lambda p: open(p, encoding='utf-8').read()
 head = rd(P('src', 'head.html'))
 body = rd(P('src', 'body.html'))
 assets_js = ''.join(rd(P('assets', f)) for f in ('sprites.js', 'units.js', 'bgm.js', 'sfx.js'))
-js = ''.join(rd(P('src', f'game{i}.js')) for i in range(1, 8))
+js = ''.join(rd(P('src', f'game{i}.js')) for i in range(1, 9))
 MARK = "// ── 스프라이트 (사용자 제공 픽셀 아트) ─────────────────\n"
 assert MARK in js, 'sprite marker missing'
 

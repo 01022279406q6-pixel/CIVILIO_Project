@@ -320,6 +320,8 @@ function resourceTipHTML(k) {
     if (FOOD_VALUE[k]) s += `<br>식량 가치 ${FOOD_VALUE[k]} · 보유 식량 합계 ${foodTotal().toFixed(1)}<br><span class="muted">15초마다 식량 ${foodNeed().toFixed(1)} 소비 (달걀 → 빵 → 고기 순)</span>`;
     if (BUY_PRICE[k]) s += `<br><span class="muted">시장 구매 💰${BUY_PRICE[k]} · ${HIRE_COST[k]}개 → 영지민 1명</span>`;
     if (SELL_PRICE[k]) s += `<br><span class="muted">시장 단가 💰${SELL_PRICE[k]}</span>`;
+    const sub = isEarlyModern() && { wood: 'plank', gear: 'powder' }[k];
+    if (sub) { const y = rates()[sub]; s += `<hr style="border-color:#4a3a28;margin:5px 0">${RES[sub].icon} <b>${RES[sub].name}</b> ${Math.floor(state[sub])}${y ? ` · 순변화 ${y.net >= 0 ? '+' : ''}${y.net.toFixed(1)}/분` : ''}<br><span class="muted">${sub === 'plank' ? '풍차 제재소: 목재 2 → 판자 3 · 근대 시설·요새 재료' : '화약 공방: 목재 2 → 화약 1 · 화승총병 징집 3 · 싸울 때 1인당 1'} · 단가 💰${SELL_PRICE[sub]}</span>`; }
     return s;
   }
   if (k === 'food') {
@@ -330,7 +332,7 @@ function resourceTipHTML(k) {
       <br><span class="muted">시장 단가 🍞${SELL_PRICE.bread} 🥚${SELL_PRICE.egg} 🍖${SELL_PRICE.meat}</span>`;
   }
   if (k === 'pop') return `<b>👥 인구</b> ${state.pop} / ${state.popCap} (최대 ${getMaxPopCap()})<br>병사 ${state.army} · 노동 가능 ${availableWorkers()}<br>시설 필요 인력 ${workerDemand()} · 유휴 ${unassignedWorkers()}<br><span class="muted">인력이 모자라면 식량 → 채취 → 공방 → 시장 순으로 배정</span>`;
-  if (k === 'army') return `<b>🛡️ 병사</b> ${state.army} (보병 ${state.army - (state.cavalry || 0)} · 🐎 기병 ${state.cavalry || 0})<br>전투력 <b>${armyPower()}</b> — 기병은 2배<br>성벽이 무너진 뒤 습격을 막습니다.<br><span class="muted">${inGrace() ? `초반 유예 중 — Wave ${GRACE_WAVES + 1}부터 습격` : `다음 적 전투력 ≈ ${raidInfo().power}${raidInfo().notes.length ? ' (' + raidInfo().notes.join(' · ') + ')' : ''}`}</span>`;
-  if (k === 'wall') return `<b>🧱 성벽</b> ${state.wallHp}/${WALL_MAX}<br>성벽이 있으면 습격 피해를 성벽이 받습니다.<br>수리: 💰${REPAIR_COST} → HP +${repairAmount()}`;
+  if (k === 'army') return `<b>🛡️ 병사</b> ${state.army} (${armyMixText()})<br>전투력 <b>${fmtPow(armyPower())}</b> — 기병 2배${hasTech('pike_shot') ? ' · 화승총병 2.5배 (창병 1명당 2명 엄호 · 화약 필요)' : ''}<br>성벽이 무너진 뒤 습격을 막습니다.<br><span class="muted">${inGrace() ? `초반 유예 중 — Wave ${GRACE_WAVES + 1}부터 습격` : `다음 적 전투력 ≈ ${raidInfo().power}${raidInfo().notes.length ? ' (' + raidInfo().notes.join(' · ') + ')' : ''}`}</span>`;
+  if (k === 'wall') return `<b>🧱 성벽</b> ${state.wallHp}/${wallMax()}<br>성벽이 있으면 습격 피해를 성벽이 받습니다.<br>수리: 💰${REPAIR_COST} → HP +${repairAmount()}`;
   return '';
 }

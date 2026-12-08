@@ -22,7 +22,9 @@ const PROCESSORS = {
   smithy: { input: 'ore',   need: 2, output: 'gear',  n: 1, t: 5 },
   stable: { input: 'wheat', need: 2, output: 'horse', n: 1, t: 15 },
   coop:   { input: 'wheat', need: 1, output: 'egg',   n: 2, t: 8 },
-  pigsty: { input: 'wheat', need: 2, output: 'meat',  n: 1, t: 7 }
+  pigsty: { input: 'wheat', need: 2, output: 'meat',  n: 1, t: 7 },
+  sawmill:    { input: 'wood', need: 2, output: 'plank',  n: 3, t: 4 },   // 풍차 제재소 (초기 근대)
+  powdermill: { input: 'wood', need: 2, output: 'powder', n: 1, t: 6 }    // 화약 공방: 목재를 숯으로
 };
 function productionTick(b, c, r, dt, staffed) {
   if (!WORKER_BUILDING_TYPES.has(b.type)) return;
@@ -63,7 +65,7 @@ function productionTick(b, c, r, dt, staffed) {
     drainStack(b, stackKey, output, outRoute, dt);
     if ((b.buffer || 0) < need && !(b.progress > 0)) setStatus(b, 'wait');
     else setStatus(b, outRoute ? 'ok' : 'noroute');
-  } else if (b.type === 'market') {
+  } else if (b.type === 'market' || b.type === 'printshop') {
     setStatus(b, 'ok');
   }
 }
@@ -160,7 +162,7 @@ function siegeActive() {
 // 습격 세기: 10웨이브마다 대습격(×2), 날씨 보정 — 눈 오는 날 ×0.7(눈길), 비 오는 날 ×0.85(진흙)
 const STRONG_EVERY = 10, STRONG_MULT = 2, STRONG_BYPASS = 0.4;   // 대습격은 40%가 성벽을 넘어온다
 const FIRST_STRONG_BYPASS = 0.3;   // 첫 대습격(Wave 10)만 30% — 필요 병력 26→20, 초반 급경사 완화
-function strongBypass(w = state.wave) { return w <= STRONG_EVERY ? FIRST_STRONG_BYPASS : STRONG_BYPASS; }
+function strongBypass(w = state.wave) { return (w <= STRONG_EVERY ? FIRST_STRONG_BYPASS : STRONG_BYPASS) * (state.starFort ? 0.5 : 1); }   // 별 모양 요새: 능보가 서로 엄호 → 우회 절반
 const RAID_WEATHER = { clear: 1, rain: 0.85, snow: 0.7 };
 function isStrongWave(w = state.wave) { return w % STRONG_EVERY === 0; }
 function raidInfo(w = state.wave) {
@@ -194,7 +196,7 @@ function triggerRaid() {
     state.wallHp = Math.max(0, state.wallHp - atWall);
     let fight = '병사 피해 없음.';
     if (over > 0) {
-      const ap = armyPower();
+      const ap = armyPower(); fireVolley();
       if (ap >= over) { const dead = loseTroops(Math.max(1, Math.round(over / 8))); state.pop = Math.max(MIN_POP, state.pop - dead); fight = `성벽을 넘은 ${over} 격퇴 · 병사 ${dead}명 전사.`; }
       else {
         const dead = loseTroops(Math.max(1, Math.round(over / 8)) + Math.ceil((over - ap) / 2)); state.pop = Math.max(MIN_POP, state.pop - dead);
@@ -203,7 +205,7 @@ function triggerRaid() {
       }
     }
     setRaidResult(over > 0 ? (fight.startsWith('성벽을 넘은') && fight.includes('격퇴') ? 'win' : 'lose') : 'wall', damage);
-    notify(`${ri.strong ? '⚠️ 대습격! ' : ''}도적단(전투력 ${enemyPower})${tag} 습격! 성벽 -${damage} (HP ${state.wallHp}/${WALL_MAX}). ${fight}`, state.wallHp > 0 && !over ? '' : 'warn', state.wallHp <= 300 || over > 0);
+    notify(`${ri.strong ? '⚠️ 대습격! ' : ''}도적단(전투력 ${enemyPower})${tag} 습격! 성벽 -${damage} (HP ${state.wallHp}/${wallMax()}). ${fight}`, state.wallHp > 0 && !over ? '' : 'warn', state.wallHp <= 300 || over > 0);
     if (state.wallHp <= 0) {
       notify('성벽이 파괴되었습니다! 수리 전까지 병사가 직접 피해를 받습니다.', 'warn', true);
       if (state.army <= 0) triggerGameOver();
@@ -211,7 +213,7 @@ function triggerRaid() {
     return;
   }
   const baseCasualties = Math.round(enemyPower / 10);
-  const power = armyPower();
+  const power = armyPower(); fireVolley();
   if (power >= enemyPower) {
     const loot = state.wave * 30 * (ri.strong ? 2 : 1);
     state.gold += loot; state.counters.produced.gold += loot;
@@ -254,11 +256,12 @@ function update(dt) {
     if (state.waveTimer <= 0) endWave();
   }
   if (state.research) {
-    state.research.progress += dt;
+    state.research.progress += dt * researchMult();
     const t = TECH_BY_ID[state.research.id];
     if (!t) state.research = null;
     else if (state.research.progress >= t.time) completeResearch();
   }
+  fiscalTick(dt);
   updateFood(dt);
   updateWeather(dt);
   const staffed = getStaffed();
@@ -299,7 +302,7 @@ function runPolicies() {
     if (state.army < (+p.armyTarget || 0) && unassignedWorkers() >= 1 && canRecruitSoldier()) recruitSoldier(true);
   }
   if (hasTech('masonry') && p.autoRepair) {
-    if (state.wallHp <= WALL_MAX - repairAmount() && state.gold - REPAIR_COST >= (+p.repairGoldReserve || 0) && state.wood >= REPAIR_WOOD) repairWall(true);
+    if (state.wallHp <= wallMax() - repairAmount() && state.gold - REPAIR_COST >= (+p.repairGoldReserve || 0) && state.wood >= REPAIR_WOOD) repairWall(true);
   }
 }
 function takeSample() {
@@ -327,6 +330,7 @@ function rates() {
 function techState(t) {
   if (hasTech(t.id)) return 'done';
   if (t.era && !(t.era === state.era && allEstatesOwned())) return 'hidden';
+  if (t.minEra && eraIndex() < eraIndex(t.minEra)) return 'hidden';
   if (state.research && state.research.id === t.id) return 'active';
   if ((t.req || []).some(r => !hasTech(r))) return 'locked';
   return 'available';
@@ -416,13 +420,22 @@ function sellManual(kind, amount) {
 }
 // 기병: 병사(army)의 일부. 말 1 + 무구 1 + 식량 3으로 징집, 전투력 2배
 const CAVALRY = { horse: 1, gear: 1, food: 3 };
-function armyPower() { return state.army + Math.min(state.cavalry || 0, state.army); }
-function clampCavalry() { state.cavalry = Math.max(0, Math.min(state.cavalry || 0, state.army)); }
+// 초기 근대: 화승총병(musket)은 전투력 2.5 — 단, 창병(보병) 1명이 총병 2명까지만 엄호하고, 쏠 화약이 있어야 함
+function pikeCount() { return Math.max(0, state.army - (state.cavalry || 0) - (state.musket || 0)); }
+function effMusket() { return Math.max(0, Math.min(state.musket || 0, pikeCount() * 2, Math.floor(state.powder || 0))); }
+function armyPower() { return state.army + Math.min(state.cavalry || 0, state.army) + effMusket() * 1.5; }
+function clampCavalry() {
+  state.cavalry = Math.max(0, Math.min(state.cavalry || 0, state.army));
+  state.musket = Math.max(0, Math.min(state.musket || 0, state.army - state.cavalry));
+}
+// 총병이 싸우면 한 사람당 화약 1을 씀
+function fireVolley() { const n = effMusket(); if (n > 0) { state.powder -= n; state.counters.consumed.powder += n; } return n; }
 // 병력 손실 n명을 보병·기병에 비율대로 나눔
 function loseTroops(n) {
   n = Math.min(state.army, Math.max(0, n));
   const cav = state.army ? Math.round(n * (state.cavalry || 0) / state.army) : 0;
-  state.army -= n; state.cavalry = (state.cavalry || 0) - cav; clampCavalry();
+  const mus = state.army ? Math.round(n * (state.musket || 0) / state.army) : 0;
+  state.army -= n; state.cavalry = (state.cavalry || 0) - cav; state.musket = (state.musket || 0) - mus; clampCavalry();
   return n;
 }
 function canRecruitCavalry() { return availableWorkers() >= 1 && state.horse >= CAVALRY.horse && state.gear >= CAVALRY.gear && foodTotal() >= CAVALRY.food; }
@@ -495,13 +508,13 @@ window.addEventListener('blur', stopAutoRecruit);
 function repairAmount() { return hasTech('masonry') ? 100 : 50; }
 function repairWall(silent = false) {
   if (state.gameOver) return;
-  if (state.wallHp >= WALL_MAX) { if (!silent) notify('성벽은 이미 최대 내구도입니다.', 'warn'); return; }
+  if (state.wallHp >= wallMax()) { if (!silent) notify('성벽은 이미 최대 내구도입니다.', 'warn'); return; }
   if (state.gold < REPAIR_COST || state.wood < REPAIR_WOOD) { if (!silent) notify(`성벽 수리에는 금화 ${REPAIR_COST}과 목재 ${REPAIR_WOOD}이 필요합니다.`, 'warn'); return; }
   state.gold -= REPAIR_COST; state.counters.consumed.gold += REPAIR_COST;
   state.wood -= REPAIR_WOOD; state.counters.consumed.wood += REPAIR_WOOD;
-  const restored = Math.min(repairAmount(), WALL_MAX - state.wallHp);
+  const restored = Math.min(repairAmount(), wallMax() - state.wallHp);
   state.wallHp += restored;
-  notify(`성벽 ${silent ? '자동 ' : ''}수리: 💰${REPAIR_COST} ${WOOD_ICON}${REPAIR_WOOD} → HP +${restored} (${state.wallHp}/${WALL_MAX})`, 'good');
+  notify(`성벽 ${silent ? '자동 ' : ''}수리: 💰${REPAIR_COST} ${WOOD_ICON}${REPAIR_WOOD} → HP +${restored} (${state.wallHp}/${wallMax()})`, 'good');
   updateUI(true);
 }
 
@@ -523,7 +536,7 @@ function openWarModal() {
   closeModal();
   const winRate = warWinChance() * 100, bonus = Math.min(WAR.lossBonusMax, (state.warLosses || 0) * WAR.lossBonus);
   document.getElementById('war-title').textContent = '⚔️ 영지전';
-  document.getElementById('war-message').textContent = `현재 병력 ${state.army}명${state.cavalry ? ` (기병 ${state.cavalry})` : ''} · 전투력 ${armyPower()} · 승리 확률 ${winRate.toFixed(2)}%${bonus ? ` (연패 보정 +${Math.round(bonus * 100)}%p 포함)` : ''}\n승리 시 새 영지를 얻고 병사 ${WAR.winLoss * 100}%가 전사합니다.\n패배 시 금화 ${warLoseGold().toLocaleString()}과 병사 ${WAR.loseArmy * 100}%를 잃습니다.\n영지전을 하시겠습니까?`;
+  document.getElementById('war-message').textContent = `현재 병력 ${state.army}명 (${armyMixText()}) · 전투력 ${fmtPow(armyPower())} · 승리 확률 ${winRate.toFixed(2)}%${bonus ? ` (연패 보정 +${Math.round(bonus * 100)}%p 포함)` : ''}\n승리 시 새 영지를 얻고 병사 ${WAR.winLoss * 100}%가 전사합니다.\n패배 시 금화 ${warLoseGold().toLocaleString()}과 병사 ${WAR.loseArmy * 100}%를 잃습니다.\n영지전을 하시겠습니까?`;
   document.getElementById('war-coin').style.display = 'none';
   document.getElementById('war-result').textContent = '';
   document.getElementById('war-actions').innerHTML = '<button onclick="startEstateWar()">예</button><button class="war-cancel" onclick="dismissWarOffer()">아니오</button>';
@@ -536,7 +549,7 @@ function startEstateWar() {
   for (const [k, v] of Object.entries(warSupplies())) { state[k] -= v; state.counters.consumed[k] += v; }
   const winChance = warWinChance();
   document.getElementById('war-title').textContent = '영지전의 승패를 결정합니다';
-  document.getElementById('war-message').textContent = `병력 ${state.army}명 · 전투력 ${armyPower()} · 승리 확률 ${(winChance * 100).toFixed(2)}%\n운명의 동전을 던집니다…`;
+  document.getElementById('war-message').textContent = `병력 ${state.army}명 · 전투력 ${fmtPow(armyPower())} · 승리 확률 ${(winChance * 100).toFixed(2)}%\n운명의 동전을 던집니다…`;
   const coin = document.getElementById('war-coin');
   coin.style.display = 'flex'; coin.classList.remove('flipping'); void coin.offsetWidth; coin.classList.add('flipping');
   document.getElementById('war-actions').innerHTML = '<button disabled>동전 던지는 중…</button>';

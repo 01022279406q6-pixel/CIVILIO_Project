@@ -81,7 +81,7 @@ function renderReport() {
     const net = x ? x.net : null;
     return `<tr><td>${RES[k].icon} ${RES[k].name}</td><td>${Math.floor(state[k]).toLocaleString()}</td><td class="good">${x ? '+' + f(x.prod) : '—'}</td><td class="warn">${x ? '−' + f(x.cons) : '—'}</td><td class="${net > 0 ? 'good' : net < 0 ? 'warn' : ''}">${net == null ? '—' : (net >= 0 ? '+' : '') + f(net)}</td></tr>`;
   }).join('');
-  const types = ['farm', 'bakery', 'coop', 'pigsty', 'mine', 'smithy', 'stable', 'market'];
+  const types = ['farm', 'bakery', 'coop', 'pigsty', 'mine', 'smithy', 'stable', 'market', 'lumber', ...(isEarlyModern() ? ['sawmill', 'powdermill', 'printshop'] : [])];
   const fac = types.map(t => {
     const c = { n: 0, ok: 0, nostaff: 0, paused: 0, wait: 0, noroute: 0 };
     for (const e of buildingsList) if (e.b.type === t) { c.n++; const s = facilityStatus.get(e.b); if (c[s] !== undefined) c[s]++; }
@@ -98,7 +98,7 @@ function renderReport() {
       <tr><td>인구 / 한도</td><td>${state.pop} / ${state.popCap} (최대 ${getMaxPopCap()})</td></tr>
       <tr><td>병사 · 노동 가능</td><td>${state.army} · ${availableWorkers()}</td></tr>
       <tr><td>시대</td><td>${currentEra().icon} ${currentEra().name}</td></tr>
-      <tr><td>기병 · 전투력</td><td>${state.cavalry || 0} · ${armyPower()}</td></tr>
+      <tr><td>병종 · 전투력</td><td>${armyMixText()} · ${fmtPow(armyPower())}</td></tr>
       <tr><td>시설 필요 인력 · 유휴</td><td>${workerDemand()} · ${unassignedWorkers()}</td></tr>
       <tr><td>식량 소비</td><td>15초마다 식량 ${foodNeed().toFixed(1)} (분당 ${(foodNeed() * 4).toFixed(1)}) · 달걀 → 빵 → 고기 순</td></tr>
       <tr><td>보유 식량</td><td>${foodTotal().toFixed(1)} <span class="muted">(🥚×0.5 · 🍞×1.5 · 🍖×2 · 약 ${Math.floor(foodTotal() / foodNeed() * 15)}초분)</span></td></tr>
@@ -131,13 +131,15 @@ function renderTech() {
       <div class="a">⚙ 자동화하는 일: ${t.automates}</div>
       <div class="c">비용 ${costText(t.cost)}${req ? ` · 선행 ${req}` : ''}</div>${btn}</div>`;
   };
-  const cards = TECHS.filter(t => !t.era).map(card).join('');
+  const cards = TECHS.filter(t => !t.era && !t.minEra).map(card).join('');
+  const emList = TECHS.filter(t => t.minEra && techState(t) !== 'hidden');
+  const emHtml = emList.length ? `<h4 style="color:var(--gold);margin:14px 0 6px">⚓ 초기 근대 기술 — 창과 총 · 화약 · 인쇄 · 요새 · 재정</h4><div class="tech-grid">${emList.map(card).join('')}</div>` : '';
   const eraList = TECHS.filter(t => t.era && techState(t) !== 'hidden'), nxt = ERAS[eraIndex() + 1];
   const eraHtml = nxt ? (eraList.length ? `<h4 style="color:var(--gold);margin:14px 0 6px">👑 시대 연구 — 3종을 모두 마치면 ${nxt.icon} ${nxt.name}로 가는 시대 과제가 내려옵니다</h4><div class="tech-grid">${eraList.map(card).join('')}</div>`
     : `<div class="muted" style="margin-top:12px">👑 시대 연구 3종은 ${currentEra().name}의 영지 ${MAX_ESTATES}곳을 모두 차지하면 나타납니다. (현재 ${state.estates}/${MAX_ESTATES})</div>`) : '';
   el.innerHTML = `<h2>🔬 기술 발전도 ${xBtn}</h2>
     <div class="sub">Civilio 원칙 "자동화의 자동화" — 기술은 새 능력과 함께, 플레이어가 반복하던 작업을 자동화합니다. 한 번에 하나씩 연구합니다.</div>
-    <div class="tech-grid">${cards}</div>${eraHtml}`;
+    <div class="tech-grid">${cards}</div>${emHtml}${eraHtml}`;
   techSig = TECHS.map(t => techState(t) + canAfford(t.cost)).join() + !!state.research;
   refreshTechProgress();
 }
@@ -148,7 +150,7 @@ function refreshTechProgress() {
 
 function renderHelp() {
   const K = [
-    ['1 – 8', '시설 선택 (길·농장·빵집·광산·대장간·시장·주택·창고)'], ['Shift + 1 – 4', '양계장 · 돼지 농장 · 마구간 · 벌목장'], ['9 / 0', '자동 도로 / 철거 도구'],
+    ['1 – 8', '시설 선택 (길·농장·빵집·광산·대장간·시장·주택·창고)'], ['Shift + 1 – 7', '양계장 · 돼지 농장 · 마구간 · 벌목장 · (초기 근대) 풍차 제재소 · 화약 공방 · 인쇄소'], ['9 / 0', '자동 도로 / 철거 도구'],
     ['Q', '선택·건설 모드 해제 → 조사 모드'], ['1 (길 선택 중)', '길 등급 전환: 흙길 → 돌길 → 포장도로 (속도 ×1.0 / ×1.4 / ×1.8) · 기존 길 위로 끌면 업그레이드'], ['1 (자동 도로 중)', '자동 도로가 까는 길 등급 전환 (기본 흙길)'], ['Esc', '창 닫기 · 건설 모드 해제'], ['B', '전체 소리 켜기/끄기 (설정에서 배경음·환경음 따로 조절)'],
     ['E', '영지 지도 (상위 지도)'], ['R', '생산 통계'], ['T', '기술 발전도'], ['H / F1', '도움말'],
     ['Z / C', '커서 위치 시설 배정 우선순위 ▲ / ▼ (최저 = 가동 중지)'], ['Shift + Z / C', '가공·축산 시설의 원료(밀·철광석) 받는 우선순위 ▲ / ▼'], ['X', '커서 위치 시설 철거'],
@@ -308,7 +310,7 @@ function advanceEra(force = false) {
   state.era = next.id; state.eraQuest = null;
   applyWorldN(next.worldN); markGridChanged(); recalcPopCap();
   state.kingdomEnded = false;
-  refreshEraUI(); renderEraQuest(true);
+  refreshEraUI(); renderEraQuest(true); initBuildMenu(); renderSellList(); renderPolicies(); renderTech(); emSig = '';
   if (snd.ctx) soundSync();
   notify(`${next.icon} 새 시대 — <b>${next.name}</b>! ${next.desc} · 영지 ${state.estates}/${MAX_ESTATES} · 영지전 조건: ${warCondText()}`, 'good', true);
   toast(`${next.icon} ${next.name}가 열렸습니다! 영지 판이 ${WORLD_N}×${WORLD_N}으로 넓어졌습니다.`, 'good');
@@ -343,7 +345,7 @@ function cheatOn() { return !!settings.cheat; }
 function cheatTick() {
   if (!cheatOn()) return;
   for (const k of CHEAT_KEYS()) { if (state[k] < (cheatFloor[k] || 0)) state[k] = cheatFloor[k]; else cheatFloor[k] = state[k]; }
-  state.wallHp = WALL_MAX; state.starving = false; state.starveTimer = 0;
+  state.wallHp = wallMax(); state.starving = false; state.starveTimer = 0;
 }
 function setCheat(on) {
   settings.cheat = !!on; saveSettings();
@@ -353,7 +355,7 @@ function setCheat(on) {
 }
 function cheatFill() { for (const k of CHEAT_KEYS()) { state[k] = Math.max(state[k] || 0, 99999); cheatFloor[k] = state[k]; } updateUI(true); }
 function cheatAllTech() {
-  for (const t of TECHS) if (!t.era || eraIndex(t.era) <= eraIndex()) state.tech[t.id] = true;
+  for (const t of TECHS) if ((!t.era || eraIndex(t.era) <= eraIndex()) && (!t.minEra || eraIndex(t.minEra) <= eraIndex())) state.tech[t.id] = true;
   state.research = null; renderTech(); initBuildMenu(); renderPolicies(); notify('🧪 치트: 연구 완료 (현재 시대까지)', 'good', true);
 }
 function cheatAllEstates() {
@@ -538,7 +540,7 @@ function openSaveLoad(mode) {
   const fileRow = mode === 'save'
     ? `<div class="slot"><div class="nm"><b>📄 파일로 내보내기</b><small>JSON 파일로 내려받아 다른 기기에서 이어할 수 있습니다.</small></div></div>
        <div style="display:flex;gap:8px"><input type="text" id="save-name" value="kingdom_save_${stamp}"><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="exportFile()">내보내기</button></div>`
-    : `<div class="slot"><div class="nm"><b>📄 파일에서 불러오기</b><small>v2.1 ~ v2.7.1 저장 파일(.json) 모두 지원합니다.</small></div><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="document.getElementById('save-file-input').click()">파일 선택</button></div>`;
+    : `<div class="slot"><div class="nm"><b>📄 파일에서 불러오기</b><small>v2.1 ~ v2.8 저장 파일(.json) 모두 지원합니다.</small></div><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="document.getElementById('save-file-input').click()">파일 선택</button></div>`;
   el.innerHTML = `<h2>${mode === 'save' ? '💾 저장' : '📂 불러오기'} ${xBtn}</h2><div class="sub">브라우저 슬롯은 이 기기·브라우저에만 남습니다.</div>${rows}<div style="margin-top:12px">${fileRow}</div>`;
   openModal('saveload');
 }
@@ -600,7 +602,7 @@ function applyPayload(payload, sourceName) {
   state.counters = { produced: Object.assign(d.counters.produced, s.counters?.produced || {}), consumed: Object.assign(d.counters.consumed, s.counters?.consumed || {}) };
   state.tech = Object.assign({}, s.tech || {});
   state.research = s.research && TECH_BY_ID[s.research.id] ? { id: s.research.id, progress: +s.research.progress || 0 } : null;
-  state.wallHp = Math.max(0, Math.min(WALL_MAX, Number.isFinite(state.wallHp) ? state.wallHp : WALL_MAX));
+  state.wallHp = Math.max(0, Math.min(wallMax(), Number.isFinite(state.wallHp) ? state.wallHp : wallMax()));
   state.cavalry = Number.isFinite(state.cavalry) ? state.cavalry : 0; clampCavalry();
   lastSeasonIdx = -1;
   if (!ERAS.some(e => e.id === state.era)) state.era = ERAS[0].id;
@@ -640,7 +642,7 @@ function applyPayload(payload, sourceName) {
   document.getElementById('kingdom-ending').style.display = state.kingdomEnded ? 'flex' : 'none';
   document.getElementById('game-over').style.display = state.gameOver && !state.kingdomEnded ? 'flex' : 'none';
   setTool(null); selectBuilding(null);
-  initBuildMenu(); renderPolicies();
+  initBuildMenu(); renderPolicies(); renderSellList(); emSig = "";
   lastShortCount = 0;
   if (!gameStarted) beginSession();
   notify(`저장 데이터(${sourceName})를 불러왔습니다. ${payload.version === 1 ? '(v2.1 저장 파일 → 현재 버전으로 변환)' : ''}`, 'good', true);
@@ -805,6 +807,20 @@ function drawTutorialMarks() {
 
 // ── 패치노트 (시작 화면) ─────────────────────────────
 const PATCH_NOTES = [
+  { v: 'v2.8', date: '2026-12-08', title: '초기 근대 — 창과 총, 별 모양 요새', groups: [
+    ['⚓ 초기 근대 기술 6종 (초기 근대에 들어서면 바로 연구)', [
+      '<b>풍차 제재소</b> (⇧5, 3×3) — 목재 2 → <b>판자</b> 3 (4초). 1594년 네덜란드 풍력 제재소, 손톱질보다 약 30배 빠름',
+      '<b>화약 공방</b> (⇧6) — 목재(숯) 2 → <b>화약</b> 1 (6초)',
+      '<b>창과 총 (파이크 앤 샷)</b> — <b>화승총병</b> 징집 (무구 1 · 화약 3 · 식량 4.5). 전투력 2.5, 단 창병 1명이 총병 2명까지만 엄호하고 싸울 때마다 화약 1 소모',
+      '<b>인쇄소</b> (⇧7) — 가동 1곳당 연구 속도 +25% (최대 3곳 +75%)',
+      '<b>능보식 요새</b> — 영주성을 <b>별 모양 요새</b>로 개축 (금화 3,000 · 판자 200 · 철광석 300): 성벽 최대 2,000, 대습격 때 성벽을 넘는 적 절반',
+      '<b>재정 국가</b> — 세금 4단계 (높음은 생산 -10%) · <b>국채</b> 발행 (즉시 금화 3,000 → 15초마다 75씩 총 3,600 상환, 연체 시 이자)']],
+    ['🎨 새 픽셀 아트', [
+      '풍차 제재소 · 화약 공방 · 별 모양 요새(개축한 영주성) · 창병 3종 · 화승총병 3종 — 초기 근대 습격 때 창병과 총병이 성문에서 나옴']],
+    ['🛠️ 개선', [
+      '초기 근대에는 목재 칸 아래에 판자, 무구 칸 아래에 화약을 표시 (마우스를 올리면 순변화)',
+      '영지 탭에 <b>⚓ 초기 근대</b> 패널 — 화승총병 · 요새 개축 · 세금 · 국채',
+      '좁은 화면(1366~1800px)에서도 상단 바가 한 줄에 들어가도록 정리']]]},
   { v: 'v2.7.1', date: '2026-12-08', title: '정리와 다듬기', groups: [
     ['✨ 새 기능', [
       '<b>게임 안에서 패치노트 보기</b> — 설정(⚙️)과 도움말(H)에 📜 패치노트 버튼']],

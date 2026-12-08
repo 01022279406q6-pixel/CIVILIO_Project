@@ -5,7 +5,7 @@ for (const [key, a] of Object.entries(ART)) { const img = new Image(); img.onloa
 // ── 게임 속도 ──────────────────────────────────────────
 let gameSpeed = 1;
 let paused = false;
-function lvlMult(b) { return 1 + 0.15 * (b.lvl || 0); }   // 시대 과제 개량: 단계당 생산 +15%
+function lvlMult(b) { return (1 + 0.15 * (b.lvl || 0)) * (state.policy && state.policy.tax === 3 ? 0.9 : 1); }   // 시대 과제 개량: 단계당 생산 +15% · 높은 세금: 불만으로 -10%
 function setGameSpeed(speed) {
   gameSpeed = [1, 3, 10, 30].includes(speed) ? speed : 1;
   paused = false;
@@ -21,13 +21,14 @@ function refreshSpeedUI() {
 // ── 상태 ───────────────────────────────────────────────
 function defaultState() {
   return {
-    gold: 300, wheat: 20, bread: 10, ore: 20, gear: 10, egg: 0, meat: 0, horse: 0, wood: 60, foodCredit: 0,
-    pop: 15, popCap: 30, army: 5, wallHp: WALL_MAX,
+    gold: 300, wheat: 20, bread: 10, ore: 20, gear: 10, egg: 0, meat: 0, horse: 0, wood: 60, plank: 0, powder: 0, foodCredit: 0,
+    pop: 15, popCap: 30, army: 5, wallHp: WALL_BASE,
     gameOver: false, kingdomEnded: false,
     selectedTool: null, selectedBuilding: null, buildDir: 0,
     wave: 1, waveTimer: WAVE_INTERVAL, foodConsumeTimer: 0,
     estates: 1, warOfferDismissed: false, warLosses: 0,
-    cavalry: 0,
+    cavalry: 0, musket: 0,          // 화승총병 수 (병사 army에 포함) — 초기 근대
+    starFort: false, debt: 0, fiscalT: 0,   // 능보식 요새 개축 · 국채 잔액 · 세금/상환 타이머
     era: 'feudal',   // 현재 시대 (ERAS 참고)   // 기병 수 (병사 army에 포함, 전투력 2배)
     // v2.2 추가 항목
     time: 0, starving: false, starveTimer: 0,
@@ -35,13 +36,14 @@ function defaultState() {
     weather: 'clear', weatherT: 150,   // 날씨: 처음엔 맑음, 남은 시간(초)
     tech: {}, research: null,
     policy: {
-      autoSell: { wheat: false, ore: false, bread: false, gear: false, egg: false, meat: false, horse: false, wood: false },
-      reserve: { wheat: 30, ore: 30, bread: 40, gear: 30, egg: 30, meat: 20, horse: 5, wood: 40 },
+      autoSell: { wheat: false, ore: false, bread: false, gear: false, egg: false, meat: false, horse: false, wood: false, plank: false, powder: false },
+      reserve: { wheat: 30, ore: 30, bread: 40, gear: 30, egg: 30, meat: 20, horse: 5, wood: 40, plank: 40, powder: 30 },
+      tax: 0,   // 세율 0 징수 안 함 · 1 낮음 · 2 보통 · 3 높음 (재정 국가 연구)
       autoRecruit: false, recruitBreadReserve: 30,
       autoConscript: false, armyTarget: 20,
       autoRepair: false, repairGoldReserve: 1000
     },
-    counters: { produced: { wheat: 0, ore: 0, bread: 0, gear: 0, egg: 0, meat: 0, horse: 0, wood: 0, gold: 0 }, consumed: { wheat: 0, ore: 0, bread: 0, gear: 0, egg: 0, meat: 0, horse: 0, wood: 0, gold: 0 } }
+    counters: { produced: { wheat: 0, ore: 0, bread: 0, gear: 0, egg: 0, meat: 0, horse: 0, wood: 0, plank: 0, powder: 0, gold: 0 }, consumed: { wheat: 0, ore: 0, bread: 0, gear: 0, egg: 0, meat: 0, horse: 0, wood: 0, plank: 0, powder: 0, gold: 0 } }
   };
 }
 const state = defaultState();
@@ -58,7 +60,11 @@ const BUILDINGS = {
   pigsty:    { name: '돼지 농장', cost: 70, wood: 8, color: '#8a5a4a', icon: '🐖', key: '⇧2', desc: '영지민 1 · 사료 밀 2 → 고기 1 (7초) → 영주성·창고 (식량 2)' },
   lumber:    { name: '벌목장',   cost: 35, color: '#7a5a34', icon: `<img class="ri" src="${ART.lumber.src}" alt="벌목장">`, key: '⇧4', desc: '영지민 1 · 숲 가장자리(잠긴 땅 2칸 이내)에만 · 4초마다 목재 1 → 영주성·창고' },
   stable:    { name: '마구간',   cost: 70, wood: 10, color: '#6a4a30', icon: '🐴', key: '⇧3', desc: '영지민 1 · 밀 2 → 말 1 (15초) → 영주성·창고 · 기병 징집·교역용' },
-  warehouse: { name: '창고',     cost: 80, wood: 15, color: '#6b5434', icon: '📦', key: '8', desc: '중앙 저장소 · 생산품 수납 · 연결된 공방에 원료 반출', tech: 'storage' }
+  warehouse: { name: '창고',     cost: 80, wood: 15, color: '#6b5434', icon: '📦', key: '8', desc: '중앙 저장소 · 생산품 수납 · 연결된 공방에 원료 반출', tech: 'storage' },
+  // ── 초기 근대 (era: 이 시대부터 건설 메뉴에 나타남) ──
+  sawmill:   { name: '풍차 제재소', cost: 220, wood: 40, color: '#8a6a3a', icon: '🌬️', key: '⇧5', era: 'early_modern', tech: 'windsaw', desc: '영지민 1 · 목재 2 → 판자 3 (4초) · 1594년 네덜란드 풍력 제재소 — 손톱질보다 약 30배 빠름' },
+  powdermill:{ name: '화약 공방',   cost: 260, plank: 25, color: '#5a4a3a', icon: '💥', key: '⇧6', era: 'early_modern', tech: 'powder_works', desc: '영지민 1 · 목재 2(숯) → 화약 1 (6초) · 초석·유황·숯을 섞어 화승총병·대포를 먹여 살림' },
+  printshop: { name: '인쇄소',     cost: 300, plank: 30, color: '#6a5a7a', icon: '📰', key: '⇧7', era: 'early_modern', tech: 'press', desc: '영지민 1 · 연구 속도 +25% (최대 3곳 +75%) · 금속 활자 인쇄 — 지식이 빠르게 퍼짐' }
 };
 // ── 길 등급 ── speed: 등급별 운반 속도 배율 (흙길 1.0 · 돌길 1.4 · 포장도로 1.8)
 const ROAD_TIERS = {
@@ -102,12 +108,12 @@ function upgradeRoad(c, r, tier, quiet) {
   if (!quiet) { addFloatingText(c, r, `${ROAD_TIERS[tier].name} -${diff}💰`, '#ffd166'); renderInspector(); }
   return true;
 }
-const BUILD_ORDER = ['belt', 'farm', 'bakery', 'mine', 'smithy', 'market', 'house', 'warehouse', 'coop', 'pigsty', 'stable', 'lumber'];
-const WORKER_BUILDING_TYPES = new Set(['farm', 'bakery', 'mine', 'smithy', 'market', 'coop', 'pigsty', 'stable', 'lumber']);
+const BUILD_ORDER = ['belt', 'farm', 'bakery', 'mine', 'smithy', 'market', 'house', 'warehouse', 'coop', 'pigsty', 'stable', 'lumber', 'sawmill', 'powdermill', 'printshop'];
+const WORKER_BUILDING_TYPES = new Set(['farm', 'bakery', 'mine', 'smithy', 'market', 'coop', 'pigsty', 'stable', 'lumber', 'sawmill', 'powdermill', 'printshop']);
 const STORAGE_TYPES = new Set(['lordCastle', 'warehouse']);
 // Civilio 회의록 "인력 회수 우선순위": 유휴 → 일반 제작(공방) → 일반 채취 → 식량 생산 순으로 회수
 // = 배정은 그 반대 순서. 값이 작을수록 먼저 배정(나중에 회수).
-const STAFF_RANK = { farm: 0, bakery: 0, coop: 0, pigsty: 0, mine: 1, smithy: 2, stable: 2, lumber: 1, market: 3 };
+const STAFF_RANK = { farm: 0, bakery: 0, coop: 0, pigsty: 0, mine: 1, smithy: 2, stable: 2, lumber: 1, market: 3, sawmill: 2, powdermill: 2, printshop: 3 };
 const PRIO_LABEL = { 2: '높음', 1: '보통', 0: '낮음', '-1': '가동 중지' };
 
 const TECHS = [
@@ -140,7 +146,20 @@ const TECHS = [
   { id: 'manufactory', era: 'early_modern', icon: '🏭', name: '매뉴팩처', cost: { gold: 8000, gear: 250, wood: 600 }, time: 120,
     gives: '시대 전환 준비 ② (다음 시대 구상 중)', automates: '공방 → 분업 공장' },
   { id: 'science', era: 'early_modern', icon: '🔭', name: '과학 혁명', cost: { gold: 8500, bread: 400 }, time: 120,
-    gives: '시대 전환 준비 ③ (다음 시대 구상 중)', automates: '경험 → 관찰과 실험' }
+    gives: '시대 전환 준비 ③ (다음 시대 구상 중)', automates: '경험 → 관찰과 실험' },
+  // ── 초기 근대 기술: 초기 근대에 들어서면 바로 연구할 수 있음 (minEra) ──
+  { id: 'windsaw', minEra: 'early_modern', icon: '🌬️', name: '풍차 제재소', cost: { gold: 1500, wood: 200 }, time: 60,
+    gives: '풍차 제재소 건설 (⇧5) — 목재 2 → 판자 3. 판자는 근대 시설·요새 개축 재료', automates: '손톱질 → 바람이 돌리는 톱 (1594 네덜란드)' },
+  { id: 'powder_works', minEra: 'early_modern', icon: '💥', name: '화약 공방', cost: { gold: 1800, wood: 150, gear: 40 }, time: 60, req: ['windsaw'],
+    gives: '화약 공방 건설 (⇧6) — 목재(숯) 2 → 화약 1', automates: '대장간의 칼과 창 → 화약 보급선' },
+  { id: 'pike_shot', minEra: 'early_modern', icon: '🔫', name: '창과 총 (파이크 앤 샷)', cost: { gold: 2500, gear: 80, powder: 20 }, time: 75, req: ['powder_works'],
+    gives: '화승총병 징집 — 전투력 2.5. 창병 1명이 총병 2명까지 엄호해야 제 힘을 냄 · 싸울 때마다 화약 1 소모', automates: '창병만의 밀집 대형 → 창과 총의 혼성 대형 (1560~1670)' },
+  { id: 'press', minEra: 'early_modern', icon: '📰', name: '인쇄소', cost: { gold: 2000, plank: 80 }, time: 60, req: ['windsaw'],
+    gives: '인쇄소 건설 (⇧7) — 곳마다 연구 속도 +25% (최대 +75%)', automates: '필사본 → 인쇄본 (연구를 빠르게 하는 연구)' },
+  { id: 'bastion', minEra: 'early_modern', icon: '⭐', name: '능보식 요새', cost: { gold: 3500, ore: 250, plank: 120 }, time: 90, req: ['pike_shot'],
+    gives: '영주성을 별 모양 요새로 개축 (성벽 탭) — 성벽 내구도 2배 · 대습격 우회 절반 (능보가 서로 엄호해 사각이 없음)', automates: '높은 성벽 → 낮고 두꺼운 능보 (트라스 이탈리엔)' },
+  { id: 'fiscal', minEra: 'early_modern', icon: '🏛️', name: '재정 국가', cost: { gold: 3000, plank: 60 }, time: 75, req: ['press'],
+    gives: '세금 정책(영지 탭) · 국채 발행 — 금화를 먼저 빌리고 15초마다 갚음 (1693 영국 국채 · 1694 잉글랜드 은행)', automates: '영주의 금고 → 세금과 국채로 굴리는 전쟁 재정' }
 ];
 const TECH_BY_ID = Object.fromEntries(TECHS.map(t => [t.id, t]));
 const hasTech = id => !!state.tech[id];
@@ -168,7 +187,8 @@ const DIRS = [{ dx: 1, dy: 0 }, { dx: 0, dy: 1 }, { dx: -1, dy: 0 }, { dx: 0, dy
 
 function buildingFootprint(type) {
   if (type === 'lordCastle') return { w: 4, h: 4 };
-  if (type === 'farm' || type === 'bakery' || type === 'mine' || type === 'warehouse' || type === 'coop' || type === 'pigsty' || type === 'stable' || type === 'lumber') return { w: 2, h: 2 };
+  if (type === 'farm' || type === 'bakery' || type === 'mine' || type === 'warehouse' || type === 'coop' || type === 'pigsty' || type === 'stable' || type === 'lumber' || type === 'powdermill' || type === 'printshop') return { w: 2, h: 2 };
+  if (type === 'sawmill') return { w: 3, h: 3 };
   if (type === 'smithy' || type === 'market') return { w: 3, h: 3 };
   return { w: 1, h: 1 };
 }
@@ -250,6 +270,7 @@ function buildBlockReason(type) {
   if (WORKER_BUILDING_TYPES.has(type) && unassignedWorkers() < 1) return '유휴 영지민 부족';
   if (state.gold < info.cost) return '금화 부족';
   if (info.wood && state.wood < info.wood) return `목재 부족 (필요 ${info.wood})`;
+  if (info.plank && state.plank < info.plank) return `판자 부족 (필요 ${info.plank})`;
   return '';
 }
 function placeBuilding(c, r, type, dir = 0, free = false, quiet = false) {
@@ -266,6 +287,7 @@ function placeBuilding(c, r, type, dir = 0, free = false, quiet = false) {
     state.gold -= info.cost;
     state.counters.consumed.gold += info.cost;
     if (info.wood) { state.wood -= info.wood; state.counters.consumed.wood += info.wood; }
+    if (info.plank) { state.plank -= info.plank; state.counters.consumed.plank += info.plank; }
   }
   if (!free && typeof playSfx === 'function') playSfx('click', type === 'belt' ? 0.55 : 1);
   grid[r][c] = { type, footprintW: buildingFootprint(type).w, footprintH: buildingFootprint(type).h, dir, progress: 0, buffer: 0, cycle: 0 };
@@ -286,6 +308,7 @@ function removeBuilding(c, r, quiet = false) {
   const refund = b.type === 'belt' ? Math.floor(ROAD_TIERS[roadOf(b)].cost * 0.5) : BUILDINGS[b.type] ? Math.floor(BUILDINGS[b.type].cost * 0.5) : 0;
   state.gold += refund;
   if (BUILDINGS[b.type]?.wood) state.wood += Math.floor(BUILDINGS[b.type].wood * 0.5);
+  if (BUILDINGS[b.type]?.plank) state.plank += Math.floor(BUILDINGS[b.type].plank * 0.5);
   if (typeof playSfx === 'function') playSfx('click', 0.7);
   // 시설에 보관 중이던 스택·원료는 창고 재고로 회수 (손실 방지)
   const back = {};

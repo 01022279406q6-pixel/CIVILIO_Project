@@ -207,6 +207,12 @@ function procBuilding(type, variant = 0) {
     house3d(g, P, { u0: 2.05, v0: 0.45, u1: 2.75, v1: 1.35, zt: 11, wall: 'stone', roof: null, seed: 7, left: [['glow', 0.22, 1, 0.78, 8]] });
     chimney(g, P, 2.4, 0.75, 11, 40, smoke);
     props.push({ key: 'p_anvil', u: 2.35, v: 2.0, h: 9 }, { key: 'p_ore', u: 0.55, v: 2.55, h: 9 }, { key: 'p_logs', u: 2.55, v: 2.75, h: 8 }, { key: 'p_barrel', u: 1.4, v: 2.6, h: 10 });
+  } else if (type === 'printshop') {   // 인쇄소: 2층 목조 공방 + 종이 꾸러미·잉크 통
+    cobbleLot(g, P, 0.05, 0.05, 1.95, 1.95, 13);
+    house3d(g, P, { u0: 0.18, v0: 0.2, u1: 1.8, v1: 1.5, zt: 22, base: 'stone', baseH: 6, wall: 'timbered', roof: 'shingle', rise: 14, ridge: 'u', seed: 11,
+      left: [['door', 0.4, 0, 0.62, 10], ['win', 0.1, 12, 0.3, 17], ['win', 0.72, 12, 0.92, 17]], right: [['win', 0.25, 11, 0.45, 16], ['win', 0.6, 11, 0.8, 16]] });
+    chimney(g, P, 1.5, 0.45, 22, 34, smoke);
+    props.push({ key: 'p_sack', u: 0.35, v: 1.85, h: 9 }, { key: 'p_barrel', u: 1.7, v: 1.8, h: 10 }, { key: 'p_barrel2', u: 1.9, v: 1.55, h: 9 });
   } else if (type === 'lordCastle') {
     cobbleLot(g, P, 0, 0, 4, 4, 31, '#8a8476');
     const T = 0.85, H = 16;
@@ -420,7 +426,7 @@ function drawRoads(list, g = ctx) {
 function drawRoad(c, r) { const b = grid[r]?.[c]; drawRoads([{ c, r, tier: b && b.type === 'belt' ? roadOf(b) : roadTier }]); }
 
 // ── 건물 그리기 ──
-const ART_BUILDINGS = new Set(['farm', 'bakery', 'mine', 'market', 'house', 'smithy', 'warehouse', 'lordCastle', 'coop', 'pigsty', 'stable', 'lumber']);
+const ART_BUILDINGS = new Set(['farm', 'bakery', 'mine', 'market', 'house', 'smithy', 'warehouse', 'lordCastle', 'coop', 'pigsty', 'stable', 'lumber', 'sawmill', 'powdermill']);
 function houseVariant(c, r) { return (c * 7 + r * 5) % 2; }
 // 반환: 화면(투영) 기준 윗변 y — 배지 위치용
 function drawBuildingBody(type, c, r, opts = {}) {
@@ -429,7 +435,8 @@ function drawBuildingBody(type, c, r, opts = {}) {
   if (opts.dim) ctx.filter = 'brightness(.55) saturate(.35)';
   let topY = front.y - 60;
   if (ART_BUILDINGS.has(type) && ART[type]) {
-    const sk = type === 'lordCastle' && !opts.ghost && siegeActive() && sprites.castleSiege ? 'castleSiege' : type;
+    const sk = type === 'lordCastle' && state.starFort && sprites.starFort ? 'starFort'   // 능보식 요새로 개축한 영주성
+      : type === 'lordCastle' && !opts.ghost && siegeActive() && sprites.castleSiege ? 'castleSiege' : type;
     const a = ART[sk], img = sprites[sk];
     const k = (s.w + s.h) * ISO_HW / a.span;
     if (img) {
@@ -792,7 +799,7 @@ function drawMinimap() {
     const o = getEstateOrigin(i);
     dia(o.c, o.r, FIELD_COLS, FIELD_ROWS, i < state.estates ? '#536b2b' : (i === state.estates ? '#34481f' : '#22311a'));
   }
-  const col = { belt: '#c9a978', farm: '#e6c84a', bakery: '#e3874a', mine: '#9fb3c8', smithy: '#d46a6a', market: '#4fd18b', house: '#c08a5c', warehouse: '#a37a4a', lordCastle: '#ffe28a', coop: '#efe3b0', pigsty: '#e9a0a0', stable: '#a8744a', lumber: '#6b8a3a' };
+  const col = { belt: '#c9a978', farm: '#e6c84a', bakery: '#e3874a', mine: '#9fb3c8', smithy: '#d46a6a', market: '#4fd18b', house: '#c08a5c', warehouse: '#a37a4a', lordCastle: '#ffe28a', coop: '#efe3b0', pigsty: '#e9a0a0', stable: '#a8744a', lumber: '#6b8a3a', sawmill: '#d9b27a', powdermill: '#5a5a62', printshop: '#9a86b8' };
   for (const e of buildingsList) {
     const s = buildingFootprint(e.b.type);
     dia(e.c, e.r, s.w, s.h, col[e.b.type] || '#fff');
@@ -963,7 +970,9 @@ function spawnRaidFx() {
   const nd = Math.min(16, Math.ceil(state.army / 3)), nc = Math.min(6, Math.ceil((state.cavalry || 0) / 2));
   for (let i = 0; i < nd + nc; i++) {
     const a = (i / Math.max(1, nd + nc)) * Math.PI * 2;
-    raidFx.defenders.push({ st: gate, tgt: { c: cs.c + 2 + Math.cos(a) * 2.5, r: cs.r + 2 + Math.sin(a) * 2.5 }, ph: Math.random() * 6, cav: i >= nd });
+    // 초기 근대: 보병은 창병, 총병 비율만큼 화승총병으로 그림
+    const foot = isEarlyModern() ? (Math.random() < (state.musket || 0) / Math.max(1, state.army - (state.cavalry || 0)) ? 'musket' : 'pike') : 'soldier';
+    raidFx.defenders.push({ st: gate, tgt: { c: cs.c + 2 + Math.cos(a) * 2.5, r: cs.r + 2 + Math.sin(a) * 2.5 }, ph: Math.random() * 6, cav: i >= nd, foot });
   }
 }
 function setRaidResult(kind, wallDmg) {
@@ -1001,15 +1010,16 @@ function raidUnits() {
     for (const d of raidFx.defenders) {
       const lose = raidFx.result === 'lose' && after > 0.35;
       out.push({ c: lerp(d.st.c, d.tgt.c, lose ? Math.max(0, 1 - (after - 0.35) * 3) : k), r: lerp(d.st.r, d.tgt.r, lose ? Math.max(0, 1 - (after - 0.35) * 3) : k),
-                 kind: d.cav ? 'cavalry' : 'soldier', mode: fight ? 'fight' : 'walk', ph: d.ph, alpha: 1,
+                 kind: d.cav ? 'cavalry' : (d.foot || 'soldier'), mode: fight ? 'fight' : 'walk', ph: d.ph, alpha: 1,
                  dir: (Math.sign(iso(d.tgt.c, d.tgt.r).x - iso(d.st.c, d.st.r).x) || 1) * (lose && after > 0.35 ? -1 : 1) });
     }
   }
   return out;
 }
 // 사용자 제공 픽셀 아트 유닛 (assets/make_units.py) — 종류별 변형은 개체마다 고정
-const UNIT_ART = { bandit: ['u_bandit', 'u_bandit3', 'u_bandit2', 'u_archer'], soldier: ['u_soldier', 'u_soldier2', 'u_soldier3'], cavalry: ['u_knight', 'u_rider'] };
-const UNIT_H = { bandit: 28, soldier: 28, cavalry: 38 };
+const UNIT_ART = { bandit: ['u_bandit', 'u_bandit3', 'u_bandit2', 'u_archer'], soldier: ['u_soldier', 'u_soldier2', 'u_soldier3'], cavalry: ['u_knight', 'u_rider'],
+  pike: ['u_pike', 'u_pike2', 'u_pike3'], musket: ['u_musket', 'u_musket2', 'u_musket3'] };   // 초기 근대: 창병 · 화승총병
+const UNIT_H = { bandit: 28, soldier: 28, cavalry: 38, pike: 28, musket: 28 };
 function drawRaidUnit(u) {
   const p = iso(u.c, u.r), t = performance.now() / 1000, x = p.x, y0 = p.y;
   const list = UNIT_ART[u.kind], key = list[Math.floor(Math.abs(u.ph) * 1000) % list.length], img = sprites[key];

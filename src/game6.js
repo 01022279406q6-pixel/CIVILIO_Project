@@ -22,7 +22,7 @@ window.addEventListener('keydown', e => {
   if (code === 'Space' || code === 'KeyP') { e.preventDefault(); togglePause(); return; }
   if (state.gameOver) return;
   if (code === 'KeyQ') { deselectTool(); toast('🔍 조사 모드'); return; }
-  if (e.shiftKey && /^Digit[1-4]$/.test(code)) { selectTool(['coop', 'pigsty', 'stable', 'lumber'][+code.slice(5) - 1]); return; }   // Shift+1~4: 양계장·돼지 농장·마구간·벌목장
+  if (e.shiftKey && /^Digit[1-7]$/.test(code)) { const t = ['coop', 'pigsty', 'stable', 'lumber', 'sawmill', 'powdermill', 'printshop'][+code.slice(5) - 1]; if (!BUILDINGS[t].era || isEarlyModern()) selectTool(t); return; }   // Shift+1~7: 양계장·돼지 농장·마구간·벌목장·(초기 근대) 제재소·화약 공방·인쇄소
   if (code === 'Digit1' && state.selectedTool === 'belt') { cycleRoadTier(); return; }
   if (code === 'Digit1' && state.selectedTool === 'autoroad') { cycleAutoRoadTier(); return; }
   if (/^Digit[1-8]$/.test(code)) { selectTool(BUILD_ORDER[+code.slice(5) - 1]); return; }
@@ -59,12 +59,13 @@ function initBuildMenu() {
   box.replaceChildren();
   for (const key of BUILD_ORDER) {
     const b = BUILDINGS[key], s = buildingFootprint(key);
+    if (b.era && eraIndex() < eraIndex(b.era)) continue;   // 다음 시대 시설은 그 시대가 되면 나타남
     const btn = document.createElement('button');
     btn.className = 'bbtn'; btn.dataset.tool = key; btn.id = 'tool-' + key;
     const locked = b.tech && !hasTech(b.tech);
     if (locked) btn.classList.add('locked');
     const ic = key === 'belt' ? ART['t_' + roadTier].src : buildIcon(key); const icon = ic ? `<img src="${ic}" alt="">` : `<span>${b.icon}</span>`;
-    btn.innerHTML = `<kbd>${b.key}</kbd><span class="t">${icon}${b.name}</span><span class="cost">${locked ? '🔒 ' + TECH_BY_ID[b.tech].name : '💰 ' + b.cost + (b.wood ? ' · ' + WOOD_ICON + b.wood : '')}</span><span class="d">${b.desc}</span><span class="fp">${s.w}×${s.h}</span>`;
+    btn.innerHTML = `<kbd>${b.key}</kbd><span class="t">${icon}${b.name}</span><span class="cost">${locked ? '🔒 ' + TECH_BY_ID[b.tech].name : '💰 ' + b.cost + (b.wood ? ' · ' + WOOD_ICON + b.wood : '') + (b.plank ? ' · ' + PLANK_ICON + b.plank : '')}</span><span class="d">${b.desc}</span><span class="fp">${s.w}×${s.h}</span>`;
     btn.onclick = () => selectTool(key);
     box.appendChild(btn);
   }
@@ -94,7 +95,7 @@ function renderSellList() {
       <button class="btn2 blue" style="flex:0 0 auto;padding:5px 8px" id="hire-${k}" onclick="hireWith('${k}')" title="${RES[k].name} ${HIRE_COST[k]}개를 내주고 영지민 1명을 데려옵니다 (주택 여유 필요)">👤 교환</button>
     </div>`).join('') + '<div class="muted" style="font-size:11px;margin-top:4px">인력 교환: 축산물을 이웃 마을에 내주고 영지민을 데려옵니다. 주택 여유가 있어야 합니다.</div>';
   const box = document.getElementById('sell-list');
-  box.innerHTML = GOODS.map(k => `
+  box.innerHTML = tradeGoods().map(k => `
     <div class="line-item"><span style="font-size:18px">${RES[k].icon}</span>
       <div class="nm">${RES[k].name} <b id="sell-have-${k}" class="amber"></b><small>단가 💰${SELL_PRICE[k]}</small></div>
       <button class="btn2 gold" style="flex:0 0 auto;padding:5px 8px" id="sell5-${k}" onclick="sellManual('${k}',5)">5개</button>
@@ -105,7 +106,7 @@ function renderPolicies() {
   const p = state.policy;
   const lock = id => `<div class="lock">🔒 ${TECH_BY_ID[id].icon} ${TECH_BY_ID[id].name} 연구 필요</div>`;
   const trade = document.getElementById('policy-trade');
-  trade.innerHTML = hasTech('writing') ? GOODS.map(k => `
+  trade.innerHTML = hasTech('writing') ? tradeGoods().map(k => `
       <label><input type="checkbox" data-pol="autoSell.${k}" ${p.autoSell[k] ? 'checked' : ''}> ${RES[k].icon} ${RES[k].name} 자동 판매 · 보호량
       <input type="number" min="0" step="5" data-pol="reserve.${k}" value="${p.reserve[k]}"></label>`).join('') +
       '<div class="muted" style="font-size:11px">인력이 배정된 시장이 있으면 매초 최대 5개씩 판매합니다.</div>' : lock('writing');
@@ -249,19 +250,24 @@ function updateUI(force) {
   const $ = id => document.getElementById(id);
   const R = rates();
   for (const k of ['gold', ...GOODS]) {
-    if (FOOD_VALUE[k]) continue;   // 빵·달걀·고기는 식량 칸 하나로 묶음
+    if (FOOD_VALUE[k] || !$('res-' + k)) continue;   // 빵·달걀·고기는 식량 칸 하나로 묶음 · 판자·화약은 목재·무구 칸 아래 줄
     $('res-' + k).textContent = Math.floor(state[k]).toLocaleString();
     const el = $('rate-' + k), x = R[k];
     if (!x) { el.textContent = '—'; el.className = 's'; }
     else { const n = Math.round(x.net); el.textContent = `${n >= 0 ? '+' : ''}${n}/분`; el.className = 's ' + (n > 0 ? 'up' : n < 0 ? 'down' : ''); }
   }
+  if (isEarlyModern()) {   // 초기 근대: 목재 칸 아래 판자, 무구 칸 아래 화약
+    $('rate-wood').innerHTML = `${PLANK_ICON}판자 ${Math.floor(state.plank)}`; $('rate-wood').className = 's';
+    $('rate-gear').innerHTML = `${POWDER_ICON}화약 ${Math.floor(state.powder)}`; $('rate-gear').className = 's';
+  }
+  renderEarlyModern();
   $('res-pop').textContent = state.pop;
   $('res-pop-cap').textContent = ` / ${state.popCap}`;
   $('res-workers').textContent = `유휴 ${unassignedWorkers()} · 필요 ${workerDemand()}`;
-  $('res-army').textContent = state.cavalry ? `${state.army}·🐎${state.cavalry}` : state.army;
+  $('res-army').textContent = state.musket ? `${state.army}·🔫${state.musket}` : state.cavalry ? `${state.army}·🐎${state.cavalry}` : state.army;
   $('res-wall-hp').textContent = Math.max(0, state.wallHp);
-  $('wall-bar').style.width = `${state.wallHp / WALL_MAX * 100}%`;
-  const canRepair = state.wallHp < WALL_MAX && state.gold >= REPAIR_COST && state.wood >= REPAIR_WOOD && !state.gameOver;
+  $('wall-bar').style.width = `${state.wallHp / wallMax() * 100}%`;
+  const canRepair = state.wallHp < wallMax() && state.gold >= REPAIR_COST && state.wood >= REPAIR_WOOD && !state.gameOver;
   $('btn-repair-wall').disabled = !canRepair; $('btn-repair-wall').title = `금화 ${REPAIR_COST} · 목재 ${REPAIR_WOOD} → HP +${repairAmount()}`;
   $('btn-repair-wall2').disabled = !canRepair;
   $('wall-sub').innerHTML = `💰 ${REPAIR_COST} ${WOOD_ICON}${REPAIR_WOOD} → HP +${repairAmount()}`;
@@ -275,7 +281,7 @@ function updateUI(force) {
     const ri = raidInfo();
     $('wave-info').textContent = inGrace() ? `🕊️ 유예 Wave ${state.wave}/${GRACE_WAVES} · ${Math.ceil(state.waveTimer)}초` : `${ri.strong ? '⚠️ 대습격' : '⚔️'} Wave ${state.wave} · ${Math.ceil(state.waveTimer)}초`;
     $('wave-pill').classList.toggle('strong', !inGrace() && ri.strong);
-    $('wave-pill').title = inGrace() ? `초반 유예 — Wave ${GRACE_WAVES + 1}부터 습격` : `다음 습격 전투력 약 ${ri.power} (기본 ${ri.base}${ri.notes.length ? ' · ' + ri.notes.join(' · ') : ''})\n우리 전투력 ${armyPower()} · 성벽 ${Math.max(0, state.wallHp)}/${WALL_MAX}\n${STRONG_EVERY}웨이브마다 대습격(×${STRONG_MULT}, ${STRONG_BYPASS * 100}%는 성벽을 넘어옴, 전리품 2배) · 눈 오는 날 ×0.7 · 비 오는 날 ×0.85`;
+    $('wave-pill').title = inGrace() ? `초반 유예 — Wave ${GRACE_WAVES + 1}부터 습격` : `다음 습격 전투력 약 ${ri.power} (기본 ${ri.base}${ri.notes.length ? ' · ' + ri.notes.join(' · ') : ''})\n우리 전투력 ${armyPower()} · 성벽 ${Math.max(0, state.wallHp)}/${wallMax()}\n${STRONG_EVERY}웨이브마다 대습격(×${STRONG_MULT}, ${STRONG_BYPASS * 100}%는 성벽을 넘어옴, 전리품 2배) · 눈 오는 날 ×0.7 · 비 오는 날 ×0.85`;
     $('wave-bar').style.width = `${(1 - state.waveTimer / WAVE_INTERVAL) * 100}%`;
   } else { $('wave-info').textContent = '🕊️ 평화 모드 (습격 없음)'; $('wave-bar').style.width = '0%'; }
   $('starve-pill').style.display = state.starving ? 'flex' : 'none';
@@ -299,8 +305,8 @@ function updateUI(force) {
   }
   // 영지 탭
   $('st-pop').textContent = `${state.pop} / ${state.popCap}`;
-  $('st-army').textContent = state.cavalry ? `${state.army} (기병 ${state.cavalry})` : state.army;
-  if ($('btn-cav')) { const cc = canRecruitCavalry() && unassignedWorkers() >= 1; $('btn-cav').disabled = !cc; $('btn-cav5').disabled = !cc; $('cav-power').textContent = armyPower(); }
+  $('st-army').textContent = state.cavalry || state.musket ? `${state.army} (${armyMixText()})` : state.army;
+  if ($('btn-cav')) { const cc = canRecruitCavalry() && unassignedWorkers() >= 1; $('btn-cav').disabled = !cc; $('btn-cav5').disabled = !cc; $('cav-power').textContent = fmtPow(armyPower()); }
   $('st-staff').textContent = `${Math.min(availableWorkers(), workerDemand())} / ${workerDemand()}`;
   $('st-idle').textContent = unassignedWorkers();
   const cp = canRecruitPeasant(), cs = canRecruitSoldier();

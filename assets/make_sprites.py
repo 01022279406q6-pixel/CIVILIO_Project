@@ -34,6 +34,10 @@ BUILDINGS['lumber'] = dict(file='lumber.webp', left=106, right=1890, front=(1000
 # 습격 중 영주성 (castle_siege.webp, 1932px) — 받침 경계 아래 잘라냄
 BUILDINGS['castleSiege'] = dict(file='castle_siege.webp', left=98, right=1833, front=(966, 1690),
                                 cut=[(0, 1282), (966, 1690), (1932, 1282)], tol=14)
+# 초기 근대 (검은 배경): 화약 공방(2×2, 같은 받침 구도) · 풍차 제재소(섬 모양 받침) · 별 모양 요새(영주성 2단계, 1125px 높이)
+BUILDINGS['powdermill'] = dict(file='powdermill.webp', left=104, right=1896, front=(980, 1776), cut=[(0, 1300), (980, 1776), (2000, 1260)], tol=12)
+BUILDINGS['sawmill'] = dict(file='sawmill.webp', left=100, right=1900, front=(1040, 1790), cut=[(0, 1330), (1040, 1800), (1640, 1585), (1900, 1400), (2000, 1380)], tol=12, pockets=True)
+BUILDINGS['starFort'] = dict(file='starfort.webp', left=80, right=1920, front=(1000, 1040), cut=[(0, 560), (1000, 1046), (2000, 540)], tol=12)
 # village.webp 오른쪽 아래 캐릭터/소품 시트 (배경 60,74,35)
 CHARS = {
     'c_wheat': (1205, 575, 1368, 812),
@@ -149,6 +153,13 @@ for key, cfg in BUILDINGS.items():
         for x0_, y0_, x1_, y1_ in sm['erase_all']: fg[y0_:y1_, x0_:x1_] = False
     if sm and sm['erase']:
         fg = erase_smoke(img, fg, sm['erase'])
+    if cfg.get('pockets'):   # 날개 사이처럼 갇힌 검은 배경 덩어리 제거
+        a4 = np.asarray(img).astype(np.int32)
+        darkbg = (np.abs(a4 - np.median(a4[:6, :6].reshape(-1, 3), axis=0)).max(axis=2) <= 14) & fg
+        lab_, n_ = ndimage.label(darkbg)
+        if n_:
+            sz_ = ndimage.sum(darkbg, lab_, range(1, n_ + 1))
+            fg = fg & ~np.isin(lab_, [i + 1 for i, z in enumerate(sz_) if z >= 2500])
     rgba = to_rgba(img, fg)
     ys, xs = np.where(fg)
     x0, y0, x1, y1 = xs.min(), ys.min(), xs.max() + 1, ys.max() + 1
