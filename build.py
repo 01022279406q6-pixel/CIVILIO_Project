@@ -1,18 +1,51 @@
-"""Builds the single-file game: src/*.html + src/game1..7.js + assets/*.js -> public/index.html"""
-import os, sys
+"""Build the game.
+
+  python3 build.py            -> public/index.html + public/assets/*  (web: images/sounds as separate cached files)
+                                 build/kingdom_single.html             (single self-contained file, for the Claude artifact)
+  python3 build.py --check X  -> also dump the combined JS to X for `node --check`
+"""
+import base64, hashlib, os, re, shutil, sys
 ROOT = os.path.dirname(os.path.abspath(__file__))
 P = lambda *a: os.path.join(ROOT, *a)
 rd = lambda p: open(p, encoding='utf-8').read()
+
 head = rd(P('src', 'head.html'))
 body = rd(P('src', 'body.html'))
-sprites = ''.join(rd(P('assets', f)) for f in ('sprites.js', 'bgm.js', 'sfx.js'))
+assets_js = ''.join(rd(P('assets', f)) for f in ('sprites.js', 'bgm.js', 'sfx.js'))
 js = ''.join(rd(P('src', f'game{i}.js')) for i in range(1, 8))
-mark = "// ── 스프라이트 (사용자 제공 픽셀 아트) ─────────────────\n"
-assert mark in js, 'sprite marker missing'
-js = js.replace(mark, mark + sprites, 1)
-os.makedirs(P('public'), exist_ok=True)
-with open(P('public', 'index.html'), 'w', encoding='utf-8') as f:
-    f.write(head + body + '<script>\n' + js + '\n</script>\n</body>\n</html>\n')
-if len(sys.argv) > 1:  # optional: dump combined JS for `node --check`
-    open(sys.argv[1], 'w', encoding='utf-8').write(js)
-print('built public/index.html', os.path.getsize(P('public', 'index.html')), 'bytes')
+MARK = "// ── 스프라이트 (사용자 제공 픽셀 아트) ─────────────────\n"
+assert MARK in js, 'sprite marker missing'
+
+def page(asset_code):
+    code = js.replace(MARK, MARK + asset_code, 1)
+    return head + body + '<script>\n' + code + '\n</script>\n</body>\n</html>\n', code
+
+# 1) single file (data: URIs inline)
+os.makedirs(P('build'), exist_ok=True)
+single, code_single = page(assets_js)
+open(P('build', 'kingdom_single.html'), 'w', encoding='utf-8').write(single)
+
+# 2) web build: every data: URI becomes a content-hashed file under public/assets/
+EXT = {'image/webp': 'webp', 'image/png': 'png', 'audio/mpeg': 'mp3'}
+out_dir = P('public', 'assets')
+shutil.rmtree(P('public'), ignore_errors=True)
+os.makedirs(out_dir)
+total = 0
+def extract(m):
+    global total
+    mime, data = m.group(1), base64.b64decode(m.group(2))
+    name = hashlib.sha256(data).hexdigest()[:16] + '.' + EXT.get(mime, 'bin')
+    path = os.path.join(out_dir, name)
+    if not os.path.exists(path):
+        open(path, 'wb').write(data); total += len(data)
+    return '"assets/' + name + '"'
+web_assets = re.sub(r'"data:([\w/+.-]+);base64,([A-Za-z0-9+/=]+)"', extract, assets_js)
+assert 'data:' not in web_assets.replace('data:image/svg', ''), 'unconverted data URI left'
+web, code_web = page(web_assets)
+open(P('public', 'index.html'), 'w', encoding='utf-8').write(web)
+
+if len(sys.argv) > 2 and sys.argv[1] == '--check':
+    open(sys.argv[2], 'w', encoding='utf-8').write(code_web)
+n = len(os.listdir(out_dir))
+print(f'web:    public/index.html {os.path.getsize(P("public", "index.html")):,} B + {n} asset files {total:,} B')
+print(f'single: build/kingdom_single.html {os.path.getsize(P("build", "kingdom_single.html")):,} B')

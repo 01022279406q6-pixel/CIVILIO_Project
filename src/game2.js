@@ -26,6 +26,8 @@ function defaultState() {
     selectedTool: null, selectedBuilding: null, buildDir: 0,
     wave: 1, waveTimer: WAVE_INTERVAL, foodConsumeTimer: 0,
     estates: 1, warOfferDismissed: false, warLosses: 0,
+    cavalry: 0,
+    era: 'feudal',   // 현재 시대 (ERAS 참고)   // 기병 수 (병사 army에 포함, 전투력 2배)
     // v2.2 추가 항목
     time: 0, starving: false, starveTimer: 0,
     raidsEnabled: true,
@@ -51,9 +53,9 @@ const BUILDINGS = {
   smithy:    { name: '대장간',   cost: 70, color: '#7a3b3b', icon: '⚔️', key: '5', desc: '영지민 1 · 철광석 2 → 무구 1 (5초) → 영주성·창고' },
   market:    { name: '시장',     cost: 60, color: '#2e6b4e', icon: '💰', key: '6', desc: '영지민 1 · 판매 활성화 (자동 판매 거점)' },
   house:     { name: '영지 주택', cost: 40, color: '#5c4332', icon: '🏠', key: '7', desc: '인구 한도 +10' },
-  coop:      { name: '양계장',   cost: 45, color: '#a88a3a', icon: '🐔', key: '', desc: '영지민 1 · 4초마다 달걀 1 → 영주성·창고 (식량 0.5)' },
-  pigsty:    { name: '돼지 농장', cost: 70, color: '#8a5a4a', icon: '🐖', key: '', desc: '영지민 1 · 7초마다 고기 1 → 영주성·창고 (식량 2)' },
-  stable:    { name: '마구간',   cost: 90, color: '#6a4a30', icon: '🐴', key: '', desc: '영지민 1 · 밀 2 → 말 1 (15초) → 영주성·창고 · 시장 교역용' },
+  coop:      { name: '양계장',   cost: 45, color: '#a88a3a', icon: '🐔', key: '⇧1', desc: '영지민 1 · 4초마다 달걀 1 → 영주성·창고 (식량 0.5)' },
+  pigsty:    { name: '돼지 농장', cost: 70, color: '#8a5a4a', icon: '🐖', key: '⇧2', desc: '영지민 1 · 7초마다 고기 1 → 영주성·창고 (식량 2)' },
+  stable:    { name: '마구간',   cost: 90, color: '#6a4a30', icon: '🐴', key: '⇧3', desc: '영지민 1 · 밀 2 → 말 1 (15초) → 영주성·창고 · 기병 징집·교역용' },
   warehouse: { name: '창고',     cost: 80, color: '#6b5434', icon: '📦', key: '8', desc: '중앙 저장소 · 생산품 수납 · 연결된 공방에 원료 반출', tech: 'storage' }
 };
 // ── 길 등급 ── speed: 등급별 운반 속도 배율 (흙길 1.0 · 돌길 1.4 · 포장도로 1.8)
@@ -117,7 +119,7 @@ const TECHS = [
   { id: 'writing', icon: '📜', name: '문자와 장부', cost: { gold: 350 }, time: 40,
     gives: '자동 판매 정책 — 보호량 초과분을 시장이 자동 판매', automates: '수동 판매 클릭 → 판매 정책' },
   { id: 'labor', icon: '👷', name: '노동 분업', cost: { gold: 500, bread: 20 }, time: 50, req: ['writing'],
-    gives: '자동 모집 정책 — 빵 보호량을 지키며 주택 여유만큼 모집', automates: '모집 버튼 연타 → 조건부 자동 모집' },
+    gives: '자동 모집 정책 — 식량 보호량을 지키며 주택 여유만큼 모집', automates: '모집 버튼 연타 → 조건부 자동 모집' },
   { id: 'masonry', icon: '🧱', name: '석공술', cost: { gold: 600 }, time: 50,
     gives: '성벽 수리량 2배 (HP +100) · 자동 수리 정책', automates: '성벽 수리 → 금화 보호량 기준 자동 수리' },
   { id: 'conscription', icon: '🛡️', name: '상비군 제도', cost: { gold: 800, gear: 20 }, time: 60, req: ['labor'],

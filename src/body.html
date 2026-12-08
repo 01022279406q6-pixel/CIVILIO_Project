@@ -4,7 +4,7 @@
   <div class="start-panel">
     <div class="start-emblem">🏰</div><img class="start-hero" id="start-hero" alt="">
     <h1>왕국건설</h1>
-    <div class="start-subtitle">KINGDOM BUILDER · v2.3 픽셀 영지</div>
+    <div class="start-subtitle">KINGDOM BUILDER · v2.4 픽셀 영지</div>
     <div class="start-divider"></div>
     <p class="start-description">황무지에서 시작해 영지를 발전시키고,<br>생산과 물류를 연결해 강력한 왕국을 건설하세요.</p>
     <div class="start-buttons">
@@ -22,7 +22,7 @@
 </div>
 
 <div id="topbar">
-  <div class="brand"><span class="logo">🏰</span><div><h1>왕국건설</h1><small>v2.3 · 픽셀 영지</small></div></div>
+  <div class="brand"><span class="logo">🏰</span><div><h1>왕국건설</h1><small id="era-label">v2.4 · 🏰 봉건 시대</small></div></div>
   <div id="resources">
     <div class="chip" id="chip-gold" data-tip="gold"><span class="ico">💰</span><div><span class="v" id="res-gold">0</span><span class="s" id="rate-gold">—</span></div></div>
     <div class="chip" id="chip-wheat" data-tip="wheat"><span class="ico">🌾</span><div><span class="v" id="res-wheat">0</span><span class="s" id="rate-wheat">—</span></div></div>
@@ -55,7 +55,7 @@
   <div class="pill" id="wave-pill"><span id="wave-info">다음 습격</span><div class="bar"><i id="wave-bar"></i></div>
     <button class="skip" onclick="skipWave()" title="남은 대기 시간을 건너뛰고 즉시 습격을 맞이합니다 (N)">⏩ 즉시 습격</button></div>
   <div class="pill" id="starve-pill">⚠️ <span id="starve-text">기아</span><div class="bar"><i id="starve-bar"></i></div></div>
-  <div class="pill" id="food-pill" title="15초마다 인구 10명당 빵 1개를 소비합니다">🍽️ <span id="food-text">—</span></div>
+  <div class="pill" id="food-pill" title="15초마다 인구 10명당 식량 1을 먹습니다 (최소 0.5)&#10;식량 가치: 🥚 달걀 0.5 · 🍞 빵 1.5 · 🍖 고기 2 — 달걀부터 소비">🍽️ <span id="food-text">—</span></div>
   <div class="pill" id="weather-pill"><span id="weather-text">맑음</span></div>
   <div class="pill" id="research-pill" onclick="toggleModal('tech')">🔬 <span id="research-text">연구 없음</span><div class="bar"><i id="research-bar"></i></div></div>
   <div class="speed">
@@ -110,18 +110,26 @@
           <div class="stat"><small>유휴 영지민</small><b id="st-idle">0</b></div>
         </div>
       </div>
-      <div class="sec"><h4>👨‍🌾 영지민 모집 <span>🍞 2 · 💰 10 / 명</span></h4>
+      <div class="sec"><h4>👨‍🌾 영지민 모집 <span title="식량 가치 3 = 빵 2 · 달걀 6 · 고기 1.5">🍽️ 식량 3 · 💰 10 / 명</span></h4>
         <div class="btn-row">
           <button class="btn2" id="btn-peasant" onpointerdown="startAutoRecruit('peasant', event)" onpointerleave="stopAutoRecruit()" title="누르고 있으면 반복 모집">+1 (누르고 유지)</button>
           <button class="btn2" id="btn-peasant5" onclick="recruitMany('peasant',5)">+5</button>
           <button class="btn2" id="btn-peasantmax" onclick="recruitMany('peasant',9999)">최대</button>
         </div>
       </div>
-      <div class="sec"><h4>⚔️ 군인 징집 <span>🍞 3 · ⚔️ 2 / 명</span></h4>
+      <div class="sec"><h4>⚔️ 군인 징집 <span title="식량 가치 4.5 = 빵 3">🍽️ 식량 4.5 · ⚔️ 2 / 명</span></h4>
         <div class="btn-row">
           <button class="btn2 blue" id="btn-soldier" onpointerdown="startAutoRecruit('soldier', event)" onpointerleave="stopAutoRecruit()">+1 (누르고 유지)</button>
           <button class="btn2 blue" id="btn-soldier5" onclick="recruitMany('soldier',5)">+5</button>
           <button class="btn2 blue" id="btn-soldiermax" onclick="recruitMany('soldier',9999)" title="유휴 영지민 범위 안에서 최대 징집 (시설 인력은 건드리지 않음)">유휴 전부</button>
+        </div>
+      </div>
+      <div class="sec"><h4>🐎 기병 징집 <span>🐴 1 · ⚔️ 2 · 🍽️ 4.5 / 명</span></h4>
+        <div class="muted" style="font-size:11px;margin-bottom:6px">기병은 병사 1명이지만 전투력은 2배 — 습격 방어와 영지전 승률에 2배로 계산됩니다. 말은 마구간에서 생산하거나 시장에서 삽니다. 현재 전투력 <b id="cav-power">0</b></div>
+        <div class="btn-row">
+          <button class="btn2 blue" id="btn-cav" onclick="recruitCavalry();updateUI(true)">+1</button>
+          <button class="btn2 blue" id="btn-cav5" onclick="recruitCavalryMany(5)">+5</button>
+          <button class="btn2 blue" onclick="recruitCavalryMany(9999)" title="유휴 영지민·말·무구가 허락하는 만큼">최대</button>
         </div>
       </div>
       <div class="sec"><h4>🧱 성벽 <span id="wall-sub">💰 500 → HP +50</span></h4>

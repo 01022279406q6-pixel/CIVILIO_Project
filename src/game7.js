@@ -96,6 +96,8 @@ function renderReport() {
     <table><tr><th>항목</th><th>값</th></tr>
       <tr><td>인구 / 한도</td><td>${state.pop} / ${state.popCap} (최대 ${getMaxPopCap()})</td></tr>
       <tr><td>병사 · 노동 가능</td><td>${state.army} · ${availableWorkers()}</td></tr>
+      <tr><td>시대</td><td>${currentEra().icon} ${currentEra().name}</td></tr>
+      <tr><td>기병 · 전투력</td><td>${state.cavalry || 0} · ${armyPower()}</td></tr>
       <tr><td>시설 필요 인력 · 유휴</td><td>${workerDemand()} · ${unassignedWorkers()}</td></tr>
       <tr><td>식량 소비</td><td>15초마다 식량 ${foodNeed().toFixed(1)} (분당 ${(foodNeed() * 4).toFixed(1)}) · 달걀 → 빵 → 고기 순</td></tr>
       <tr><td>보유 식량</td><td>${foodTotal().toFixed(1)} <span class="muted">(🥚×0.5 · 🍞×1.5 · 🍖×2 · 약 ${Math.floor(foodTotal() / foodNeed() * 15)}초분)</span></td></tr>
@@ -141,7 +143,7 @@ function refreshTechProgress() {
 
 function renderHelp() {
   const K = [
-    ['1 – 8', '시설 선택 (길·농장·빵집·광산·대장간·시장·주택·창고)'], ['9 / 0', '자동 도로 / 철거 도구'],
+    ['1 – 8', '시설 선택 (길·농장·빵집·광산·대장간·시장·주택·창고)'], ['Shift + 1 – 3', '양계장 · 돼지 농장 · 마구간'], ['9 / 0', '자동 도로 / 철거 도구'],
     ['Q', '선택·건설 모드 해제 → 조사 모드'], ['1 (길 선택 중)', '길 등급 전환: 흙길 → 돌길 → 포장도로 (속도 ×1.0 / ×1.4 / ×1.8) · 기존 길 위로 끌면 업그레이드'], ['1 (자동 도로 중)', '자동 도로가 까는 길 등급 전환 (기본 흙길)'], ['Esc', '창 닫기 · 건설 모드 해제'], ['B', '전체 소리 켜기/끄기 (설정에서 배경음·환경음 따로 조절)'],
     ['E', '영지 지도 (상위 지도)'], ['R', '생산 통계'], ['T', '기술 발전도'], ['H / F1', '도움말'],
     ['Z / C', '커서 위치 시설 배정 우선순위 ▲ / ▼ (최저 = 가동 중지)'], ['X', '커서 위치 시설 철거'],
@@ -158,7 +160,8 @@ function renderHelp() {
     • 15초마다 인구 10명당 <b>식량 1</b>을 먹습니다. 식량 가치: 🥚 달걀 0.5 · 🍞 빵 1.5 · 🍖 고기 2 (달걀부터 소비). 부족하면 <b>기아</b> 상태가 되고, 60초 동안 회복되지 않으면 영지민 1명이 떠납니다 (최소 ${MIN_POP}명 보장). 식량이 다시 충분해지면 기아 타이머가 초기화됩니다.<br>
     • <b>시장</b>은 시장을 짓고 영지민 1명이 배정되면 활성화됩니다(길 연결 불필요). 판매 외에 🥚🍖🐴 축산물을 <b>금화로 구매</b>하거나 <b>영지민과 교환</b>할 수 있습니다.<br>
     • 45초마다 도적단이 습격합니다. 단, 시작 후 Wave 1~${GRACE_WAVES}은 <b>초반 유예</b>로 습격이 없습니다. 성벽이 먼저 피해를 받고, 성벽이 무너지면 병사가 싸웁니다. 습격 직전부터 잠시 영주성이 불타는 공성 모습으로 바뀝니다. (설정에서 평화 모드 가능)<br>
-    • <b>날씨</b>: 기본은 ☀️ 맑음, 가끔 🌧️ 비(밀 농장 +20% · 흙길 운반 ×0.8)나 ❄️ 눈(밀 농장 −40% · 운반 ×0.85, 흙길 ×0.7)이 잠시 내립니다. 돌길·포장도로는 궂은 날씨에 강합니다. 설정에서 끌 수 있습니다.<br>
+    • <b>계절</b>: 하루 30초, 계절 5일. 밀 농장은 🌸봄 ×1.0 · 🌞여름 ×1.1 · 🍂가을 ×1.25 · ⛄겨울 ×0.8. <b>날씨</b>: 기본은 ☀️ 맑음, 가끔 🌧️ 비(밀 농장 +20% · 흙길 운반 ×0.8)나 겨울엔 ❄️ 눈(밀 농장 −25% · 운반 ×0.85, 흙길 ×0.7)이 잠시 내립니다. 돌길·포장도로는 궂은 날씨에 강합니다. 설정에서 끌 수 있습니다.<br>
+    • <b>🐎 기병</b>: 말 1 · 무구 2 · 식량 4.5로 징집하는 병사로, 습격 방어와 영지전에서 <b>전투력 2배</b>로 계산됩니다. 모집·징집 비용의 식량은 달걀·빵·고기 아무거나 식량 가치로 냅니다.<br>
     • ${warCondText()}을 모으면 <b>영지전</b>으로 새 영지를 얻습니다. 아홉 영지를 모두 얻으면 왕국이 완성됩니다.</div>`;
 }
 
@@ -167,7 +170,7 @@ function renderSettings() {
     <label class="toggle"><input type="checkbox" ${state.raidsEnabled ? 'checked' : ''} onchange="setRaids(this.checked)"><div>⚔️ 도적단 습격<small>끄면 평화 모드 — Civilio 방향처럼 위협 없이 생산·물류 설계에 집중합니다.</small></div></label>
     <label class="toggle"><input type="checkbox" ${settings.autosave ? 'checked' : ''} onchange="settings.autosave=this.checked;saveSettings()"><div>💾 자동 저장 (30초마다, 브라우저)<small>${storageOK ? '시작 화면의 "이어하기"로 복구할 수 있습니다.' : '<span class="warn">이 환경에서는 브라우저 저장소를 쓸 수 없습니다.</span>'}</small></div></label>
     <label class="toggle"><input type="checkbox" ${settings.toasts ? 'checked' : ''} onchange="settings.toasts=this.checked;saveSettings()"><div>🔔 화면 알림<small>습격·기아·연구 완료 등 중요한 사건을 화면 위쪽에 띄웁니다.</small></div></label>
-    <label class="toggle"><input type="checkbox" ${settings.weatherOn !== false ? 'checked' : ''} onchange="setWeatherOn(this.checked)"><div>🌦️ 날씨 변화<small>맑음이 기본이고 가끔 🌧️ 비(밀 농장 +20%, 흙길 진흙) · ❄️ 눈(밀 농장 −40%, 운반 느려짐)이 내립니다. 끄면 항상 맑음.</small></div></label>
+    <label class="toggle"><input type="checkbox" ${settings.weatherOn !== false ? 'checked' : ''} onchange="setWeatherOn(this.checked)"><div>🌦️ 날씨·계절 변화<small>🌸봄 → 🌞여름 → 🍂가을 → ⛄겨울이 순환하고(하루 30초 · 계절 5일), 맑음이 기본에 가끔 🌧️ 비(밀 +20%, 흙길 진흙) · ❄️ 눈(겨울만, 밀 −25%, 운반 느려짐)이 내립니다. 끄면 항상 맑음·보정 없음.</small></div></label>
     <h4 style="color:var(--gold);margin:14px 0 6px">🎚️ 소리 <span class="muted" style="font-weight:normal;font-size:11px">— <kbd>B</kbd> 전체 켜기/끄기</span></h4>
     ${soundRow('soundOn', 'masterVol', '🔊', '전체 소리', '모든 소리의 최종 음량')}
     ${soundRow('bgmOn', 'bgmVol', '🎵', '배경음', 'CIVILIO — Kingdom Building · 게임이 끝날 때까지 반복 (기본 30%)')}
@@ -181,7 +184,7 @@ function renderSettings() {
 //  환경음: 일하는 대장간(망치질)·밀 농장(낫질)·빵집(오븐)·광산(광차) 소리 — 화면 중앙에 가까울수록, 확대할수록 크게 · 좌우 위치에 따라 패닝
 const AMBIENT = { smithy: 'anvil', farm: 'scythe', bakery: 'oven', mine: 'orecart' };          // 시설 종류 → 환경음
 const AMB_GAIN = { anvil: 0.55, scythe: 1.0, oven: 0.9, orecart: 0.6 };               // 소리별 기본 균형
-const snd = { ctx: null, master: null, bgmBus: null, ambBus: null, bgm: { buf: null, src: null, loading: false, playing: false, failed: false }, amb: {} };
+const snd = { ctx: null, master: null, bgmBus: null, ambBus: null, bgm: { tracks: {}, cur: null, src: null, gain: null, playing: false }, amb: {} };
 function sndCtx() {
   if (snd.ctx) return snd.ctx;
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
@@ -190,12 +193,13 @@ function sndCtx() {
   snd.bgmBus = ctx.createGain(); snd.bgmBus.connect(snd.master);
   snd.ambBus = ctx.createGain(); snd.ambBus.connect(snd.master);
   snd.uiBus = ctx.createGain(); snd.uiBus.connect(snd.master);
-  snd.bgmFade = ctx.createGain(); snd.bgmFade.gain.value = 0; snd.bgmFade.connect(snd.bgmBus);
   applyVolumes(true);
   ui.loading.click = true; decodeData(SFX_SRC.click).then(x => { ui.buf.click = x; }).catch(() => {});   // 클릭음 미리 준비
   return ctx;
 }
+// 소리 데이터: 단일 파일판은 data: URI, 웹 배포판은 assets/*.mp3 파일 (캐시됨)
 function decodeData(uri) {
+  if (!uri.startsWith('data:')) return fetch(uri).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b => snd.ctx.decodeAudioData(b));
   const bin = atob(uri.slice(uri.indexOf(',') + 1)), u8 = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
   return snd.ctx.decodeAudioData(u8.buffer);
@@ -223,26 +227,52 @@ function playSfx(key = 'click', vol = 1) {
 // 버튼·메뉴 클릭음 (캔버스 위 건설/철거는 placeBuilding·removeBuilding 에서)
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('button, .bbtn, .icon-btn, .tierbtn, [onclick]') && !e.target.closest('input[type=range]')) playSfx('click', 0.8); }, true);
 function soundWanted() { return gameStarted && !state.gameOver; }
-// 배경음
-function bgmLoad() {
-  const m = snd.bgm; if (m.buf || m.loading || m.failed) return;
-  m.loading = true;
-  decodeData(BGM_SRC).then(buf => {
+// ── 시대 (Era) · 시대별 배경음 ──────────────────────────
+//  시대가 바뀌면 배경음이 2.5초 동안 교차 전환된다. 새 시대 추가 방법:
+//    1) 곡을 assets/src/bgm_<id>.mp3 로 넣고 python3 assets/make_bgm.py 실행
+//    2) 아래 ERAS 에 { id, name, icon, bgm: '<id>', reached: () => 조건 } 을 순서대로 추가
+//  조건(reached)은 앞 시대부터 차례로 검사하며, 한 번 오른 시대는 내려가지 않는다.
+const ERAS = [
+  { id: 'feudal', name: '봉건 시대', icon: '🏰', bgm: 'kingdom_building', reached: () => true, desc: '영주성과 장원 — 농장·빵집·광산·대장간으로 영지를 일군다' }
+  // 예시) { id: 'kingdom', name: '왕국 시대', icon: '👑', bgm: 'kingdom_age', reached: () => state.estates >= 5, desc: '…' }
+];
+function eraIndex(id = state.era) { return Math.max(0, ERAS.findIndex(e => e.id === id)); }
+function currentEra() { return ERAS[eraIndex()]; }
+function checkEra() {
+  let i = eraIndex();
+  while (i + 1 < ERAS.length && ERAS[i + 1].reached()) i++;
+  if (ERAS[i].id === state.era) return;
+  const from = state.era; state.era = ERAS[i].id;
+  if (from) { notify(`${ERAS[i].icon} 새 시대 — <b>${ERAS[i].name}</b>가 열렸습니다! ${ERAS[i].desc}`, 'good', true); refreshEraUI(); }
+}
+function refreshEraUI() {
+  const el = document.getElementById('era-label'); if (el) el.textContent = `${GAME_VERSION} · ${currentEra().icon} ${currentEra().name}`;
+}
+function eraTrack() { const e = currentEra(); return BGM_TRACKS[e.bgm] ? e.bgm : Object.keys(BGM_TRACKS)[0]; }
+// 배경음 — 곡마다 버퍼를 따로 두고, 바꿀 때는 옛 곡을 줄이며 새 곡을 키운다
+function bgmLoad(id) {
+  const tr = snd.bgm.tracks[id] = snd.bgm.tracks[id] || { buf: null, loading: false, failed: false };
+  if (tr.buf || tr.loading || tr.failed) return;
+  tr.loading = true;
+  decodeData(BGM_TRACKS[id]).then(buf => {
     const d = buf.getChannelData(0), th = 0.0015; let a = 0, b = d.length - 1;   // 디코더가 붙이는 앞뒤 무음 건너뛰기
     while (a < b && Math.abs(d[a]) < th) a++;
     while (b > a && Math.abs(d[b]) < th) b--;
-    m.loopStart = a / buf.sampleRate; m.loopEnd = (b + 1) / buf.sampleRate; m.buf = buf; m.loading = false;
-  }).catch(() => { m.loading = false; m.failed = true; });
+    tr.loopStart = a / buf.sampleRate; tr.loopEnd = (b + 1) / buf.sampleRate; tr.buf = buf; tr.loading = false;
+  }).catch(() => { tr.loading = false; tr.failed = true; });
 }
-function bgmStart() {
-  const m = snd.bgm; if (m.playing || !m.buf) return;
-  const s = snd.ctx.createBufferSource(); s.buffer = m.buf; s.loop = true; s.loopStart = m.loopStart; s.loopEnd = m.loopEnd;
-  s.connect(snd.bgmFade); s.start(0, m.loopStart); m.src = s; m.playing = true;
-  const t = snd.ctx.currentTime, g = snd.bgmFade.gain; g.cancelScheduledValues(t); g.setValueAtTime(0, t); g.linearRampToValueAtTime(1, t + 2.5);
+function bgmStart(id) {
+  const m = snd.bgm, tr = m.tracks[id]; if ((m.playing && m.cur === id) || !tr || !tr.buf) return;
+  if (m.playing) bgmStop(2.5);
+  const s = snd.ctx.createBufferSource(), g = snd.ctx.createGain();
+  s.buffer = tr.buf; s.loop = true; s.loopStart = tr.loopStart; s.loopEnd = tr.loopEnd;
+  s.connect(g); g.connect(snd.bgmBus); s.start(0, tr.loopStart);
+  const t = snd.ctx.currentTime; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 2.5);
+  Object.assign(m, { src: s, gain: g, cur: id, playing: true });
 }
 function bgmStop(fade = 2.5) {
   const m = snd.bgm; if (!m.playing) return;
-  const s = m.src, t = snd.ctx.currentTime, g = snd.bgmFade.gain; m.playing = false; m.src = null;
+  const s = m.src, g = m.gain.gain, t = snd.ctx.currentTime; m.playing = false; m.src = null; m.gain = null; m.cur = null;
   g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + fade);
   try { s.stop(t + fade + 0.05); } catch {}
 }
@@ -303,7 +333,7 @@ function soundSync(dt = 0) {
   if (!soundWanted()) { if (snd.bgm.playing) bgmStop(state.gameOver ? 4 : 0.8); if (snd.ctx) ambUpdate(); return; }
   if (!sndCtx()) return;
   if (snd.ctx.state === 'suspended') snd.ctx.resume().catch(() => {});
-  if (settings.bgmOn) { if (!snd.bgm.buf) bgmLoad(); else bgmStart(); }
+  if (settings.bgmOn) { const id = eraTrack(); bgmLoad(id); bgmStart(id); }   // 시대가 바뀌면 곡도 바뀜
   else if (snd.bgm.playing) bgmStop(0.8);
   ambTimer -= dt;
   if (ambTimer <= 0) { ambTimer = 0.15; ambUpdate(); }
@@ -386,7 +416,7 @@ function openSaveLoad(mode) {
   const fileRow = mode === 'save'
     ? `<div class="slot"><div class="nm"><b>📄 파일로 내보내기</b><small>JSON 파일로 내려받아 다른 기기에서 이어할 수 있습니다.</small></div></div>
        <div style="display:flex;gap:8px"><input type="text" id="save-name" value="kingdom_save_${stamp}"><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="exportFile()">내보내기</button></div>`
-    : `<div class="slot"><div class="nm"><b>📄 파일에서 불러오기</b><small>v2.1 · v2.2 · v2.3 저장 파일(.json) 모두 지원합니다.</small></div><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="document.getElementById('save-file-input').click()">파일 선택</button></div>`;
+    : `<div class="slot"><div class="nm"><b>📄 파일에서 불러오기</b><small>v2.1 ~ v2.4 저장 파일(.json) 모두 지원합니다.</small></div><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="document.getElementById('save-file-input').click()">파일 선택</button></div>`;
   el.innerHTML = `<h2>${mode === 'save' ? '💾 저장' : '📂 불러오기'} ${xBtn}</h2><div class="sub">브라우저 슬롯은 이 기기·브라우저에만 남습니다.</div>${rows}<div style="margin-top:12px">${fileRow}</div>`;
   openModal('saveload');
 }
@@ -445,6 +475,10 @@ function applyPayload(payload, sourceName) {
   state.tech = Object.assign({}, s.tech || {});
   state.research = s.research && TECH_BY_ID[s.research.id] ? { id: s.research.id, progress: +s.research.progress || 0 } : null;
   state.wallHp = Math.max(0, Math.min(WALL_MAX, Number.isFinite(state.wallHp) ? state.wallHp : WALL_MAX));
+  state.cavalry = Number.isFinite(state.cavalry) ? state.cavalry : 0; clampCavalry();
+  lastSeasonIdx = -1;
+  if (!ERAS.some(e => e.id === state.era)) state.era = ERAS[0].id;
+  refreshEraUI();
   state.estates = Math.max(1, Math.min(MAX_ESTATES, Number(state.estates) || 1));
   state.gameOver = Boolean(state.gameOver); state.kingdomEnded = Boolean(state.kingdomEnded);
   state.raidsEnabled = s.raidsEnabled !== false;
@@ -505,9 +539,11 @@ function startNewGame() {
 }
 function continueGame() { const p = readSlot(SAVE_KEY_AUTO); if (p) applyPayload(p, '자동 저장'); }
 function newWorld() {
+  lastSeasonIdx = -1;
   stopAutoRecruit();
   const keepRaids = state.raidsEnabled;
   Object.assign(state, defaultState());
+  refreshEraUI();
   state.raidsEnabled = keepRaids;
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) grid[r][c] = null;
   markGridChanged();
@@ -564,6 +600,7 @@ setAutoRoadTier(ROAD_TIERS[settings.autoRoadTier] ? settings.autoRoadTier : 'dir
 refreshSoundBtn();
 document.getElementById('start-screen').style.backgroundImage = `url(${ART.hero.src})`;
 document.getElementById('start-hero').src = ART.bakery.src;
+refreshEraUI();
 if (document.fonts) document.fonts.load('12px "Galmuri11"').catch(() => {});
 newWorld();
 (() => {

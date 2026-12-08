@@ -791,33 +791,60 @@ function drawMinimap() {
   mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5; mctx.strokeRect(vx, vy, viewW / camera.zoom * sc, viewH / camera.zoom * sc);
 }
 
+// ── 계절 (봄 → 여름 → 가을 → 겨울) ──────────────────────
+//  하루 30초, 한 계절 5일(150초), 1년 10분. 게임 시간(state.time)으로 계산하므로 따로 저장하지 않는다.
+//  계절마다 밀 농장 보정과 비·눈 확률이 다르고, 눈은 겨울에만 내린다.
+const DAY_LEN = 30, SEASON_DAYS = 5, SEASON_LEN = DAY_LEN * SEASON_DAYS;
+const SEASONS = [
+  { id: 'spring', icon: '🌸', name: '봄',   farm: 1.0,  precip: 0.75, desc: '비가 자주 내림', tint: [120, 200, 120, 0.03] },
+  { id: 'summer', icon: '🌞', name: '여름', farm: 1.1,  precip: 0.45, desc: '밀 농장 +10%', tint: [255, 214, 120, 0.05] },
+  { id: 'autumn', icon: '🍂', name: '가을', farm: 1.25, precip: 0.6,  desc: '수확철 — 밀 농장 +25%', tint: [214, 120, 40, 0.11] },
+  { id: 'winter', icon: '⛄', name: '겨울', farm: 0.8,  precip: 0.85, desc: '밀 농장 −20% · 비 대신 눈', tint: [214, 228, 246, 0.16] }
+];
+function calendar(t = state.time || 0) {
+  const day = Math.floor(t / DAY_LEN), si = Math.floor(day / SEASON_DAYS) % 4;
+  return { year: Math.floor(day / (SEASON_DAYS * 4)) + 1, si, season: SEASONS[si], day: day % SEASON_DAYS + 1, prog: (t % SEASON_LEN) / SEASON_LEN };
+}
+function seasonsOn() { return settings.weatherOn !== false; }
+function seasonFarmMult() { return seasonsOn() ? calendar().season.farm : 1; }
+let lastSeasonIdx = -1;
+
 // ── 날씨 (맑음[기본] · 비 · 눈) ─────────────────────────
 //  맑음이 오래 이어지다가 가끔 비나 눈이 잠시 내린다. 효과는 가볍게:
 //   비 — 밀 농장 생산 +20%, 흙길은 진흙탕이라 운반 ×0.8 (돌길·포장도로는 영향 없음)
-//   눈 — 밀 농장 생산 −40%, 모든 운반 ×0.85 (흙길은 ×0.7)
+//   눈 — 밀 농장 생산 −25%, 모든 운반 ×0.85 (흙길은 ×0.7) · 겨울에만
 const WEATHER = {
   clear: { icon: '☀️', name: '맑음', farm: 1, road: { dirt: 1, stone: 1, paved: 1 }, desc: '특별한 효과 없음' },
   rain:  { icon: '🌧️', name: '비', ga: '가',   farm: 1.2, road: { dirt: 0.8, stone: 1, paved: 1 }, desc: '밀 농장 +20% · 흙길 운반 ×0.8 (진흙)' },
-  snow:  { icon: '❄️', name: '눈', ga: '이',   farm: 0.6, road: { dirt: 0.7, stone: 0.85, paved: 0.85 }, desc: '밀 농장 −40% · 운반 ×0.85 (흙길 ×0.7)' }
+  snow:  { icon: '❄️', name: '눈', ga: '이',   farm: 0.75, road: { dirt: 0.7, stone: 0.85, paved: 0.85 }, desc: '밀 농장 −25% · 운반 ×0.85 (흙길 ×0.7)' }
 };
 const rnd = (a, b) => a + Math.random() * (b - a);
 function weatherKind() { return settings.weatherOn !== false && WEATHER[state.weather] ? state.weather : 'clear'; }
-function weatherFarmMult() { return WEATHER[weatherKind()].farm; }
+function weatherFarmMult() { return WEATHER[weatherKind()].farm * seasonFarmMult(); }
 function weatherRoadMult(roadKind) { return WEATHER[weatherKind()].road[roadKind] ?? 1; }
 function updateWeather(dt) {
   if (!WEATHER[state.weather]) state.weather = 'clear';
   if (!Number.isFinite(state.weatherT)) state.weatherT = rnd(120, 200);
   if (settings.weatherOn === false) { state.weather = 'clear'; return; }
+  const cal = calendar(), winter = cal.season.id === 'winter';
+  if (cal.si !== lastSeasonIdx) {
+    if (lastSeasonIdx >= 0) notify(`${cal.season.icon} ${cal.year}년 ${cal.season.name}이 왔습니다 — ${cal.season.desc}`, 'good', true);
+    lastSeasonIdx = cal.si;
+    // 계절이 바뀌면 맞지 않는 날씨는 바뀜 (겨울의 비 → 눈, 봄의 눈 → 비)
+    if (state.weather === 'rain' && winter) state.weather = 'snow';
+    else if (state.weather === 'snow' && !winter) state.weather = 'rain';
+  }
   state.weatherT -= dt;
   if (state.weatherT > 0) return;
   if (state.weather === 'clear') {
-    state.weather = Math.random() < 0.6 ? 'rain' : 'snow';
-    state.weatherT = rnd(45, 80);
+    if (Math.random() >= cal.season.precip) { state.weatherT = rnd(50, 90); return; }   // 이번엔 맑음 유지
+    state.weather = winter ? 'snow' : 'rain';
+    state.weatherT = rnd(40, 75);
     const w = WEATHER[state.weather];
     notify(`${w.icon} ${w.name}${w.ga} 내리기 시작합니다 — ${w.desc}`, 'info', true);
   } else {
     notify(`☀️ ${WEATHER[state.weather].name}${WEATHER[state.weather].ga} 그치고 날이 갰습니다.`, 'info', true);
-    state.weather = 'clear'; state.weatherT = rnd(120, 200);
+    state.weather = 'clear'; state.weatherT = rnd(80, 150);
   }
 }
 function setWeatherOn(v) {
@@ -829,10 +856,13 @@ function updateWeatherUI() {
   const el = document.getElementById('weather-text'); if (!el) return;
   const k = weatherKind(), w = WEATHER[k];
   const t = settings.weatherOn === false ? '고정' : `${Math.max(0, Math.ceil(state.weatherT))}초`;
-  const txt = `${w.icon} ${w.name} · ${t}`;
+  const cal = calendar(), se = cal.season;
+  const txt = settings.weatherOn === false ? `${w.icon} ${w.name} · 고정` : `${se.icon} ${cal.year}년 ${se.name} ${cal.day}일 · ${w.icon} ${w.name}`;
   if (el.textContent !== txt) el.textContent = txt;
   const pill = document.getElementById('weather-pill');
-  pill.title = settings.weatherOn === false ? '날씨 변화 꺼짐 (설정에서 켤 수 있음)' : `${w.name}: ${w.desc}\n${k === 'clear' ? '다음 날씨 변화까지' : '그칠 때까지'} ${t}`;
+  const nextSe = SEASONS[(cal.si + 1) % 4], left = Math.ceil(SEASON_LEN * (1 - cal.prog));
+  pill.title = settings.weatherOn === false ? '날씨·계절 변화 꺼짐 (설정에서 켤 수 있음)'
+    : `${se.icon} ${se.name}: ${se.desc} · 비/눈 확률 ${Math.round(se.precip * 100)}%\n${w.icon} ${w.name}: ${w.desc}\n${k === 'clear' ? '다음 날씨 판정까지' : '그칠 때까지'} ${t}\n${nextSe.icon} ${nextSe.name}까지 ${left}초 (하루 ${DAY_LEN}초 · 계절 ${SEASON_DAYS}일)\n현재 밀 농장 생산 ×${weatherFarmMult().toFixed(2)}`;
   pill.dataset.w = k;
 }
 
@@ -842,6 +872,7 @@ function drawWeather() {
   const now = performance.now() / 1000, dt = Math.min(0.1, wx.last ? now - wx.last : 0); wx.last = now;
   const cur = weatherKind();
   if (cur !== 'clear' && cur !== wx.kind && wx.k < 0.05) { wx.kind = cur; wx.parts.length = 0; }
+  drawSeasonTint();
   const target = cur === wx.kind ? 1 : 0;
   wx.k += (target - wx.k) * Math.min(1, dt / (target ? 2.5 : cur === 'clear' ? 2 : 0.6));   // 다른 날씨로 바뀔 땐 빨리 걷힘
   if (wx.k < 0.01) { wx.k = target ? wx.k : 0; if (!target) return; }
@@ -878,4 +909,14 @@ function drawWeather() {
     if (wx.nextFlash <= 0 && k > 0.8) { wx.flash = 1; wx.nextFlash = rnd(14, 30); }
     if (wx.flash > 0) { ctx.fillStyle = `rgba(230,235,255,${0.22 * wx.flash})`; ctx.fillRect(0, 0, W, H); wx.flash = Math.max(0, wx.flash - dt * 4); }
   }
+}
+
+// 계절 색감 — 계절 끝 20% 동안 다음 계절 색으로 서서히 넘어감
+function drawSeasonTint() {
+  if (!seasonsOn()) return;
+  const cal = calendar(), a = cal.season.tint, b = SEASONS[(cal.si + 1) % 4].tint;
+  const m = Math.max(0, (cal.prog - 0.8) / 0.2), L = (i) => a[i] + (b[i] - a[i]) * m;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = `rgba(${L(0) | 0},${L(1) | 0},${L(2) | 0},${L(3).toFixed(3)})`;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
 }

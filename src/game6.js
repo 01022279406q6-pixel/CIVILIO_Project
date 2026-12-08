@@ -22,6 +22,7 @@ window.addEventListener('keydown', e => {
   if (code === 'Space' || code === 'KeyP') { e.preventDefault(); togglePause(); return; }
   if (state.gameOver) return;
   if (code === 'KeyQ') { deselectTool(); toast('🔍 조사 모드'); return; }
+  if (e.shiftKey && /^Digit[1-3]$/.test(code)) { selectTool(['coop', 'pigsty', 'stable'][+code.slice(5) - 1]); return; }   // Shift+1~3: 양계장·돼지 농장·마구간
   if (code === 'Digit1' && state.selectedTool === 'belt') { cycleRoadTier(); return; }
   if (code === 'Digit1' && state.selectedTool === 'autoroad') { cycleAutoRoadTier(); return; }
   if (/^Digit[1-8]$/.test(code)) { selectTool(BUILD_ORDER[+code.slice(5) - 1]); return; }
@@ -109,7 +110,7 @@ function renderPolicies() {
       '<div class="muted" style="font-size:11px">인력이 배정된 시장이 있으면 매초 최대 5개씩 판매합니다.</div>' : lock('writing');
   const est = document.getElementById('policy-estate');
   est.innerHTML =
-    (hasTech('labor') ? `<label><input type="checkbox" data-pol="autoRecruit" ${p.autoRecruit ? 'checked' : ''}> 👨‍🌾 자동 모집 · 빵 보호량 <input type="number" min="0" step="5" data-pol="recruitBreadReserve" value="${p.recruitBreadReserve}"></label>` : lock('labor')) +
+    (hasTech('labor') ? `<label><input type="checkbox" data-pol="autoRecruit" ${p.autoRecruit ? 'checked' : ''}> 👨‍🌾 자동 모집 · 식량 보호량 <input type="number" min="0" step="5" data-pol="recruitBreadReserve" value="${p.recruitBreadReserve}"></label>` : lock('labor')) +
     (hasTech('conscription') ? `<label><input type="checkbox" data-pol="autoConscript" ${p.autoConscript ? 'checked' : ''}> 🛡️ 자동 징집 · 목표 병력 <input type="number" min="0" step="5" data-pol="armyTarget" value="${p.armyTarget}"></label>` : lock('conscription')) +
     (hasTech('masonry') ? `<label><input type="checkbox" data-pol="autoRepair" ${p.autoRepair ? 'checked' : ''}> 🧱 자동 수리 · 금화 보호량 <input type="number" min="0" step="100" data-pol="repairGoldReserve" value="${p.repairGoldReserve}"></label>` : lock('masonry'));
 }
@@ -241,7 +242,7 @@ function updateUI(force) {
   $('res-pop').textContent = state.pop;
   $('res-pop-cap').textContent = ` / ${state.popCap}`;
   $('res-workers').textContent = `유휴 ${unassignedWorkers()} · 필요 ${workerDemand()}`;
-  $('res-army').textContent = state.army;
+  $('res-army').textContent = state.cavalry ? `${state.army}·🐎${state.cavalry}` : state.army;
   $('res-wall-hp').textContent = Math.max(0, state.wallHp);
   $('wall-bar').style.width = `${state.wallHp / WALL_MAX * 100}%`;
   const canRepair = state.wallHp < WALL_MAX && state.gold >= REPAIR_COST && !state.gameOver;
@@ -277,7 +278,8 @@ function updateUI(force) {
   }
   // 영지 탭
   $('st-pop').textContent = `${state.pop} / ${state.popCap}`;
-  $('st-army').textContent = state.army;
+  $('st-army').textContent = state.cavalry ? `${state.army} (기병 ${state.cavalry})` : state.army;
+  if ($('btn-cav')) { const cc = canRecruitCavalry() && unassignedWorkers() >= 1; $('btn-cav').disabled = !cc; $('btn-cav5').disabled = !cc; $('cav-power').textContent = armyPower(); }
   $('st-staff').textContent = `${Math.min(availableWorkers(), workerDemand())} / ${workerDemand()}`;
   $('st-idle').textContent = unassignedWorkers();
   const cp = canRecruitPeasant(), cs = canRecruitSoldier();

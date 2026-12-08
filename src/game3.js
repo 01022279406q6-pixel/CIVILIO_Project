@@ -122,7 +122,7 @@ function updateFood(dt) {
       state.starveTimer = 0;
       if (state.pop > MIN_POP) {
         state.pop -= 1;
-        if (state.army > state.pop) state.army = state.pop;
+        if (state.army > state.pop) { state.army = state.pop; clampCavalry(); }
         notify(`기아가 ${STARVE_LIMIT}초간 지속되어 영지민 1명이 떠났습니다. (최소 인구 ${MIN_POP}명 보장)`, 'warn', true);
       }
     }
@@ -162,18 +162,19 @@ function triggerRaid() {
     return;
   }
   const baseCasualties = Math.round(enemyPower / 10);
-  if (state.army >= enemyPower) {
+  const power = armyPower();
+  if (power >= enemyPower) {
     const loot = state.wave * 30;
     state.gold += loot; state.counters.produced.gold += loot;
-    const dead = Math.min(state.army, baseCasualties);
-    state.army -= dead; state.pop = Math.max(MIN_POP, state.pop - dead);
+    const dead = loseTroops(baseCasualties);
+    state.pop = Math.max(MIN_POP, state.pop - dead);
     notify(`도적단(전투력 ${enemyPower}) 격퇴! 전리품 💰${loot}${dead ? ` · 병사 ${dead}명 전사` : ' · 피해 없음'}`, 'good', true);
   } else {
     const lossGold = Math.min(state.gold, state.wave * 25);
     state.gold -= lossGold; state.counters.consumed.gold += lossGold;
-    const extraLoss = Math.ceil((enemyPower - state.army) / 2);
-    const totalDead = Math.min(state.army, baseCasualties + extraLoss);
-    state.army -= totalDead; state.pop = Math.max(MIN_POP, state.pop - totalDead);
+    const extraLoss = Math.ceil((enemyPower - power) / 2);
+    const totalDead = loseTroops(baseCasualties + extraLoss);
+    state.pop = Math.max(MIN_POP, state.pop - totalDead);
     notify(`방어 실패! (적 ${enemyPower}) 금화 ${lossGold} 약탈 · 병사 ${totalDead}명 전사`, 'warn', true);
   }
   if (state.wallHp <= 0 && state.army <= 0) triggerGameOver();
@@ -219,7 +220,7 @@ function update(dt) {
   lastShortCount = short;
 
   policyTimer += dt;
-  if (policyTimer >= 1) { policyTimer -= 1; runPolicies(); }
+  if (policyTimer >= 1) { policyTimer -= 1; runPolicies(); checkEra(); }
   sampleTimer += dt;
   if (sampleTimer >= 5) { sampleTimer -= 5; takeSample(); }
 }
@@ -237,12 +238,12 @@ function runPolicies() {
   }
   if (hasTech('labor') && p.autoRecruit) {
     for (let i = 0; i < 2; i++) {
-      if (state.pop >= state.popCap || state.pop >= getMaxPopCap() || state.gold < 10 || state.bread - 2 < (+p.recruitBreadReserve || 0)) break;
+      if (state.pop >= state.popCap || state.pop >= getMaxPopCap() || state.gold < 10 || foodTotal() - PEASANT_FOOD < (+p.recruitBreadReserve || 0)) break;
       recruitPeasant(true);
     }
   }
   if (hasTech('conscription') && p.autoConscript) {
-    if (state.army < (+p.armyTarget || 0) && unassignedWorkers() >= 1 && state.bread >= 3 && state.gear >= 2) recruitSoldier(true);
+    if (state.army < (+p.armyTarget || 0) && unassignedWorkers() >= 1 && canRecruitSoldier()) recruitSoldier(true);
   }
   if (hasTech('masonry') && p.autoRepair) {
     if (state.wallHp <= WALL_MAX - repairAmount() && state.gold - REPAIR_COST >= (+p.repairGoldReserve || 0)) repairWall(true);
@@ -359,22 +360,53 @@ function sellManual(kind, amount) {
   doSell(kind, amount);
   updateUI(true);
 }
-function canRecruitPeasant() { return state.pop < getMaxPopCap() && state.pop < state.popCap && state.bread >= 2 && state.gold >= 10; }
-function canRecruitSoldier() { return availableWorkers() >= 1 && state.bread >= 3 && state.gear >= 2; }
+// 기병: 병사(army)의 일부. 말 1 + 무구 2 + 식량 4.5로 징집, 전투력 2배
+const CAVALRY = { horse: 1, gear: 2, food: 4.5 };
+function armyPower() { return state.army + Math.min(state.cavalry || 0, state.army); }
+function clampCavalry() { state.cavalry = Math.max(0, Math.min(state.cavalry || 0, state.army)); }
+// 병력 손실 n명을 보병·기병에 비율대로 나눔
+function loseTroops(n) {
+  n = Math.min(state.army, Math.max(0, n));
+  const cav = state.army ? Math.round(n * (state.cavalry || 0) / state.army) : 0;
+  state.army -= n; state.cavalry = (state.cavalry || 0) - cav; clampCavalry();
+  return n;
+}
+function canRecruitCavalry() { return availableWorkers() >= 1 && state.horse >= CAVALRY.horse && state.gear >= CAVALRY.gear && foodTotal() >= CAVALRY.food; }
+function recruitCavalry(silent = false) {
+  if (availableWorkers() < 1) { if (!silent) notify('징집할 영지민이 없습니다.', 'warn'); return false; }
+  if (!canRecruitCavalry()) { if (!silent) notify(`기병 징집에는 말 ${CAVALRY.horse} · 무구 ${CAVALRY.gear} · 식량 ${CAVALRY.food}가 필요합니다.`, 'warn'); return false; }
+  spendFood(CAVALRY.food); state.horse -= CAVALRY.horse; state.gear -= CAVALRY.gear;
+  state.counters.consumed.horse += CAVALRY.horse; state.counters.consumed.gear += CAVALRY.gear;
+  state.army += 1; state.cavalry = (state.cavalry || 0) + 1;
+  if (!silent) notify(`🐎 기병 1명 징집! (병력 ${state.army} · 기병 ${state.cavalry} · 전투력 ${armyPower()})`, 'good');
+  return true;
+}
+function recruitCavalryMany(n) {
+  let done = 0;
+  for (let i = 0; i < n; i++) { if (unassignedWorkers() < 1 || !recruitCavalry(true)) break; done++; }
+  if (done) notify(`🐎 기병 ${done}명 징집 (기병 ${state.cavalry} · 전투력 ${armyPower()})`, 'good');
+  else notify(`기병 징집 조건이 맞지 않습니다. (유휴 영지민 · 말 ${CAVALRY.horse} · 무구 ${CAVALRY.gear} · 식량 ${CAVALRY.food})`, 'warn');
+  updateUI(true);
+}
+// 모집·징집 비용은 '식량 가치'로 낸다 (달걀 → 빵 → 고기 순 소비, 남는 값은 다음 식사로 이월)
+const PEASANT_FOOD = 3, SOLDIER_FOOD = 4.5;
+function spendFood(v) { if (foodTotal() < v) return false; eatFood(v); return true; }
+function canRecruitPeasant() { return state.pop < getMaxPopCap() && state.pop < state.popCap && foodTotal() >= PEASANT_FOOD && state.gold >= 10; }
+function canRecruitSoldier() { return availableWorkers() >= 1 && foodTotal() >= SOLDIER_FOOD && state.gear >= 2; }
 function recruitPeasant(silent = false) {
   if (state.pop >= getMaxPopCap() || state.pop >= state.popCap) { if (!silent) notify(`인구 한도(${state.popCap}/${getMaxPopCap()})에 도달했습니다! 주택을 더 지으세요.`, 'warn'); return false; }
-  if (state.bread < 2 || state.gold < 10) { if (!silent) notify('영지민 모집에는 빵 2개와 금화 10이 필요합니다.', 'warn'); return false; }
-  state.bread -= 2; state.gold -= 10;
-  state.counters.consumed.bread += 2; state.counters.consumed.gold += 10;
+  if (foodTotal() < PEASANT_FOOD || state.gold < 10) { if (!silent) notify(`영지민 모집에는 식량 ${PEASANT_FOOD}과 금화 10이 필요합니다.`, 'warn'); return false; }
+  spendFood(PEASANT_FOOD); state.gold -= 10;
+  state.counters.consumed.gold += 10;
   state.pop = Math.min(getMaxPopCap(), state.pop + 1);
   if (!silent) notify(`영지민 1명 합류! (인구 ${state.pop}/${state.popCap})`, 'good');
   return true;
 }
 function recruitSoldier(silent = false) {
   if (availableWorkers() < 1) { if (!silent) notify('징집할 영지민이 없습니다.', 'warn'); return false; }
-  if (state.bread < 3 || state.gear < 2) { if (!silent) notify('군인 징집에는 빵 3개와 무구 2개가 필요합니다.', 'warn'); return false; }
-  state.bread -= 3; state.gear -= 2; state.army += 1;
-  state.counters.consumed.bread += 3; state.counters.consumed.gear += 2;
+  if (foodTotal() < SOLDIER_FOOD || state.gear < 2) { if (!silent) notify(`군인 징집에는 식량 ${SOLDIER_FOOD}와 무구 2개가 필요합니다.`, 'warn'); return false; }
+  spendFood(SOLDIER_FOOD); state.gear -= 2; state.army += 1;
+  state.counters.consumed.gear += 2;
   if (!silent) notify(`군인 1명 징집! (병력 ${state.army} · 생산 영지민 ${availableWorkers()})`, 'good');
   return true;
 }
@@ -386,7 +418,7 @@ function recruitMany(kind, n) {
     done++;
   }
   if (done) notify(kind === 'peasant' ? `영지민 ${done}명 모집 (인구 ${state.pop}/${state.popCap})` : `군인 ${done}명 징집 (병력 ${state.army})`, 'good');
-  else notify(kind === 'peasant' ? '모집 조건이 맞지 않습니다. (빵 2·금화 10, 주택 여유 필요)' : '징집 조건이 맞지 않습니다. (유휴 영지민·빵 3·무구 2 필요)', 'warn');
+  else notify(kind === 'peasant' ? `모집 조건이 맞지 않습니다. (식량 ${PEASANT_FOOD}·금화 10, 주택 여유 필요)` : `징집 조건이 맞지 않습니다. (유휴 영지민·식량 ${SOLDIER_FOOD}·무구 2 필요)`, 'warn');
   updateUI(true);
 }
 let autoRecruitTimer = null;
@@ -424,14 +456,14 @@ function repairWall(silent = false) {
 //  승리 시 병사 25→20% 전사 / 패배 시 금화 5,000→4,000 · 병사 50→40% 전사
 const WAR = { pop: 270, gold: 8000, base: 0.55, perSoldier: 0.00012, max: 0.95, lossBonus: 0.05, lossBonusMax: 0.15, winLoss: 0.20, loseGold: 4000, loseArmy: 0.40 };
 function warEligible() { return state.estates < MAX_ESTATES && state.pop >= WAR.pop && state.gold >= WAR.gold; }
-function warWinChance() { return Math.min(WAR.max, WAR.base + state.army * WAR.perSoldier + Math.min(WAR.lossBonusMax, (state.warLosses || 0) * WAR.lossBonus)); }
+function warWinChance() { return Math.min(WAR.max, WAR.base + armyPower() * WAR.perSoldier + Math.min(WAR.lossBonusMax, (state.warLosses || 0) * WAR.lossBonus)); }
 function warCondText() { return `인구 ${WAR.pop} · 금화 ${WAR.gold.toLocaleString()}`; }
 function openWarModal() {
   if (!warEligible()) { toast(`영지전 조건: ${warCondText()}`, 'warn'); return; }
   closeModal();
   const winRate = warWinChance() * 100, bonus = Math.min(WAR.lossBonusMax, (state.warLosses || 0) * WAR.lossBonus);
   document.getElementById('war-title').textContent = '⚔️ 영지전';
-  document.getElementById('war-message').textContent = `현재 병력 ${state.army}명 · 승리 확률 ${winRate.toFixed(2)}%${bonus ? ` (연패 보정 +${Math.round(bonus * 100)}%p 포함)` : ''}\n승리 시 새 영지를 얻고 병사 ${WAR.winLoss * 100}%가 전사합니다.\n패배 시 금화 ${WAR.loseGold.toLocaleString()}과 병사 ${WAR.loseArmy * 100}%를 잃습니다.\n영지전을 하시겠습니까?`;
+  document.getElementById('war-message').textContent = `현재 병력 ${state.army}명${state.cavalry ? ` (기병 ${state.cavalry})` : ''} · 전투력 ${armyPower()} · 승리 확률 ${winRate.toFixed(2)}%${bonus ? ` (연패 보정 +${Math.round(bonus * 100)}%p 포함)` : ''}\n승리 시 새 영지를 얻고 병사 ${WAR.winLoss * 100}%가 전사합니다.\n패배 시 금화 ${WAR.loseGold.toLocaleString()}과 병사 ${WAR.loseArmy * 100}%를 잃습니다.\n영지전을 하시겠습니까?`;
   document.getElementById('war-coin').style.display = 'none';
   document.getElementById('war-result').textContent = '';
   document.getElementById('war-actions').innerHTML = '<button onclick="startEstateWar()">예</button><button class="war-cancel" onclick="dismissWarOffer()">아니오</button>';
@@ -443,7 +475,7 @@ function startEstateWar() {
   state.warOfferDismissed = true;
   const winChance = warWinChance();
   document.getElementById('war-title').textContent = '영지전의 승패를 결정합니다';
-  document.getElementById('war-message').textContent = `병력 ${state.army}명 · 승리 확률 ${(winChance * 100).toFixed(2)}%\n운명의 동전을 던집니다…`;
+  document.getElementById('war-message').textContent = `병력 ${state.army}명 · 전투력 ${armyPower()} · 승리 확률 ${(winChance * 100).toFixed(2)}%\n운명의 동전을 던집니다…`;
   const coin = document.getElementById('war-coin');
   coin.style.display = 'flex'; coin.classList.remove('flipping'); void coin.offsetWidth; coin.classList.add('flipping');
   document.getElementById('war-actions').innerHTML = '<button disabled>동전 던지는 중…</button>';
@@ -455,9 +487,8 @@ function resolveEstateWar(winChance) {
   coin.textContent = victory ? '앞면' : '뒷면'; coin.classList.remove('flipping');
   if (victory) {
     const idx = state.estates;
-    const fallen = Math.floor(state.army * WAR.winLoss);
+    const fallen = loseTroops(Math.floor(state.army * WAR.winLoss));
     state.warLosses = 0;
-    state.army = Math.max(0, state.army - fallen);
     state.pop = Math.max(0, state.pop - fallen);
     state.estates = Math.min(MAX_ESTATES, state.estates + 1);
     setupInitialFactory(idx);
@@ -472,9 +503,7 @@ function resolveEstateWar(winChance) {
     }
   } else {
     state.gold = Math.max(0, state.gold - WAR.loseGold);
-    const prev = state.army;
-    state.army = prev - Math.floor(prev * WAR.loseArmy);
-    const fallen = prev - state.army;
+    const fallen = loseTroops(Math.floor(state.army * WAR.loseArmy));
     state.pop = Math.max(0, state.pop - fallen);
     state.warLosses = (state.warLosses || 0) + 1;
     const nb = Math.min(WAR.lossBonusMax, state.warLosses * WAR.lossBonus);
