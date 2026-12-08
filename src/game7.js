@@ -539,8 +539,14 @@ function startNewGame() {
   notify('새로운 영지 운영을 시작합니다. 💡 왼쪽 위 안내와 오른쪽 "다음에 할 일"을 참고하세요.', 'good');
   toast('🏰 영지 운영 시작! H 키로 조작법을 볼 수 있습니다.', 'good');
   if (!settings.tutorialDone) startTutorial();
+  mobileNotice();
 }
-function continueGame() { const p = readSlot(SAVE_KEY_AUTO); if (p) applyPayload(p, '자동 저장'); }
+function continueGame() { const p = readSlot(SAVE_KEY_AUTO); if (p) { applyPayload(p, '자동 저장'); mobileNotice(); } }
+function mobileNotice() {
+  if (isCompact()) requestAnimationFrame(() => { resizeCanvas(); resetCamera(); });
+  if (!isTouchUI()) return;
+  notify('📱 터치 조작: 한 손가락으로 끌어 이동 · 두 손가락으로 확대/축소 · 탭으로 선택 · 시설은 같은 자리 두 번 탭으로 건설 · ☰ 메뉴에서 건설/영지 탭을 엽니다.', 'good');
+}
 function newWorld() {
   lastSeasonIdx = -1;
   stopAutoRecruit();

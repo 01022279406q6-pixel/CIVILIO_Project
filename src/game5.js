@@ -67,12 +67,17 @@ function setTool(key) {
   autoRoadSource = null;
   document.querySelectorAll('.bbtn').forEach(b => b.classList.toggle('active', b.dataset.tool === state.selectedTool));
   refreshModeHud();
+  touch.ghost = null;
+  if (key && isCompact()) setDrawer(false);
+  const tc = document.getElementById('touch-cancel');
+  if (tc) { tc.style.display = key && isTouchUI() ? 'block' : 'none'; tc.textContent = key ? `✖ ${key === 'belt' ? '길' : BUILDINGS[key]?.name || '도구'} 해제` : ''; }
 }
 function selectTool(key) { setTool(state.selectedTool === key ? null : key); }
 function deselectTool() { setTool(null); selectBuilding(null); }
 function selectBuilding(pos) {
   state.selectedBuilding = pos ? { c: pos.c, r: pos.r } : null;
   renderInspector();
+  if (pos && isCompact() && !state.selectedTool) setDrawer(true);
 }
 function roadTierButtons(auto) {
   const cur = auto ? autoRoadTier : roadTier, fn = auto ? 'setAutoRoadTier' : 'setRoadTier';
@@ -188,6 +193,79 @@ function minimapJump(e) {
   centerOnProj(mx / sc - PROJ_W / 2, (my - 4) / sc);
 }
 minimap.addEventListener('mousedown', e => { miniDrag = true; minimapJump(e); });
+// ── 터치 조작 (모바일·태블릿) ─────────────────────────
+// 한 손가락: 끌어서 이동 · 탭으로 선택/건설 (시설은 탭 두 번: 위치 확인 → 확정)
+// 길·철거 도구: 한 손가락으로 끌면 연속 설치 · 두 손가락: 확대/축소 + 이동
+const touch = { mode: null, sx: 0, sy: 0, camX: 0, camY: 0, d0: 0, z0: 1, mx: 0, my: 0, tile: null, ghost: null, hinted: false };
+function isTouchUI() { return matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window; }
+function isCompact() { return window.innerWidth <= 900; }
+function setDrawer(open) { document.body.classList.toggle('drawer-open', open === undefined ? !document.body.classList.contains('drawer-open') : !!open); }
+function touchMid(ts) { const rect = canvas.getBoundingClientRect(); return { x: (ts[0].clientX + ts[1].clientX) / 2 - rect.left, y: (ts[0].clientY + ts[1].clientY) / 2 - rect.top, d: Math.hypot(ts[0].clientX - ts[1].clientX, ts[0].clientY - ts[1].clientY) }; }
+canvas.addEventListener('touchstart', e => {
+  if (!gameStarted || state.gameOver) return;
+  e.preventDefault(); hideTip();
+  if (e.touches.length >= 2) {
+    if (touch.mode === 'paint') { mouse.paint = null; updateUI(true); }
+    const m = touchMid(e.touches); touch.mode = 'pinch'; touch.d0 = m.d || 1; touch.z0 = camera.zoom; touch.mx = m.x; touch.my = m.y;
+    return;
+  }
+  const t = e.touches[0]; touch.sx = t.clientX; touch.sy = t.clientY; touch.camX = camera.x; touch.camY = camera.y;
+  touch.tile = tileFromEvent(t);
+  touch.mode = (state.selectedTool === 'belt' || state.selectedTool === 'demolish') ? 'paint-wait' : 'wait';
+  mouse.warnedGold = false;
+}, { passive: false });
+canvas.addEventListener('touchmove', e => {
+  if (!touch.mode) return;
+  e.preventDefault();
+  if (touch.mode === 'pinch') {
+    if (e.touches.length < 2) return;
+    const m = touchMid(e.touches);
+    camera.x += m.x - touch.mx; camera.y += m.y - touch.my; touch.mx = m.x; touch.my = m.y;
+    zoomAtPoint(m.x, m.y, touch.z0 * m.d / touch.d0);
+    return;
+  }
+  const t = e.touches[0], dx = t.clientX - touch.sx, dy = t.clientY - touch.sy, far = Math.hypot(dx, dy) >= 8;
+  if (touch.mode === 'wait' && far) touch.mode = 'pan';
+  if (touch.mode === 'paint-wait' && far) {
+    touch.mode = 'paint'; mouse.paint = state.selectedTool; mouse.lastTile = touch.tile;
+    if (mouse.paint === 'belt') paintAt(touch.tile.c, touch.tile.r);
+  }
+  if (touch.mode === 'pan') { camera.x = touch.camX + dx; camera.y = touch.camY + dy; }
+  else if (touch.mode === 'paint') {
+    const tl = tileFromEvent(t); hoverTile.c = tl.c; hoverTile.r = tl.r;
+    if (tl.c !== mouse.lastTile.c || tl.r !== mouse.lastTile.r) { paintLine(mouse.lastTile, tl); mouse.lastTile = tl; updateUI(true); }
+  }
+}, { passive: false });
+function touchEnd(e) {
+  if (!touch.mode) return;
+  e.preventDefault();
+  const mode = touch.mode;
+  if (mode === 'pinch') { if (e.touches.length === 0) touch.mode = null; return; }
+  touch.mode = null;
+  if (mode === 'paint') { mouse.paint = null; updateUI(true); return; }
+  if (mode === 'pan' || e.type === 'touchcancel') return;
+  const { c, r } = touch.tile; hoverTile.c = c; hoverTile.r = r;
+  const tool = state.selectedTool;
+  if (mode === 'paint-wait') {
+    if (tool === 'belt') { mouse.paint = 'belt'; paintAt(c, r); mouse.paint = null; } else removeBuilding(c, r);
+    updateUI(true); return;
+  }
+  // 시설 건설: 첫 탭은 위치 미리보기, 같은 칸을 다시 탭하면 확정
+  if (tool && BUILDINGS[tool] && !getBuildingAt(c, r)) {
+    if (!touch.ghost || touch.ghost.c !== c || touch.ghost.r !== r) {
+      touch.ghost = { c, r };
+      if (!touch.hinted) { touch.hinted = true; toast('👆 같은 자리를 한 번 더 탭하면 건설합니다.', 'good'); }
+      return;
+    }
+  }
+  touch.ghost = null;
+  handleClick(c, r); updateUI(true);
+}
+canvas.addEventListener('touchend', touchEnd, { passive: false });
+canvas.addEventListener('touchcancel', touchEnd, { passive: false });
+minimap.addEventListener('touchstart', e => { e.preventDefault(); minimapJump(e.touches[0]); }, { passive: false });
+minimap.addEventListener('touchmove', e => { e.preventDefault(); minimapJump(e.touches[0]); }, { passive: false });
+
 window.addEventListener('mousemove', e => { if (miniDrag) minimapJump(e); });
 window.addEventListener('mouseup', () => { miniDrag = false; });
 
