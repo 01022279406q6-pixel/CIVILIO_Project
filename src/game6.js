@@ -28,6 +28,7 @@ window.addEventListener('keydown', e => {
   if (/^Digit[1-8]$/.test(code)) { selectTool(BUILD_ORDER[+code.slice(5) - 1]); return; }
   if (code === 'Digit9') { selectTool('autoroad'); return; }
   if (code === 'Digit0') { selectTool('demolish'); return; }
+  if (e.shiftKey && (code === 'KeyZ' || code === 'KeyC')) { const h = hoverOrSelected(); if (h && setFeedPrio(h.c, h.r, feedPrioOf(h.building) + (code === 'KeyZ' ? 1 : -1))) renderInspector(); return; }
   if (code === 'KeyZ' || code === 'KeyC') { const h = hoverOrSelected(); if (changePriority(h, code === 'KeyZ' ? 1 : -1)) { renderInspector(); updateUI(true); } return; }
   if (code === 'KeyX') { const h = getBuildingAt(hoverTile.c, hoverTile.r); if (h && mouse.inCanvas) { removeBuilding(h.c, h.r); updateUI(true); } return; }
   if (code === 'KeyM') { if (state.selectedBuilding) startMove(); return; }
@@ -166,7 +167,8 @@ function refreshInspector() {
     const { input: inp, output: out, t: pt, need, n } = PROCESSORS[b.type];
     const sr = storageRoute(b, sel.c, sel.r);
     kv.push(['공정', `${RES[inp].icon}${need} → ${RES[out].icon}${n} (${pt}초)${FOOD_VALUE[out] ? ` · 식량 가치 ${FOOD_VALUE[out]}/개` : ''}`], [inp === 'wheat' && b.type !== 'bakery' ? '사료(밀)' : '원료', `${RES[inp].icon} ${Math.floor(b.buffer || 0)} / ${need}`], ['보관 스택', `${RES[out].icon} ${Math.floor(+b[out + 'Stack'] || 0)}개`],
-      ['누적 생산', `${b.cycle || 0}개`], ['저장소 연결', routeTxt(sr, '저장소')]);
+      ['누적 생산', `${b.cycle || 0}개`], ['저장소 연결', routeTxt(sr, '저장소')],
+      ['원료 우선순위', [1, 0, -1].map(v => `<button class="btn2${feedPrioOf(b) === v ? ' gold' : ''}" style="padding:2px 7px;margin:1px 2px" onclick="setFeedPrio(${sel.c},${sel.r},${v});renderInspector()">${FEED_LABEL[v]}</button>`).join('') + '<br><span class="muted">여러 시설이 같은 농장·광산과 이어져 있을 때 원료를 먼저 받는 순서 · <kbd>Shift</kbd>+<kbd>Z</kbd>/<kbd>C</kbd></span>']);
     if (hasTech('storage')) kv.push(['원료 반출', sr ? '<span class="good">창고 재고 사용 가능</span>' : '<span class="muted">저장소 연결 시 가능</span>']);
   } else if (b.type === 'market') {
     const m = marketConditions(), ck = v => v ? '<span class="good">✔</span>' : '<span class="warn">✖</span>';
@@ -256,13 +258,13 @@ function updateUI(force) {
     const ri = raidInfo();
     $('wave-info').textContent = inGrace() ? `🕊️ 유예 Wave ${state.wave}/${GRACE_WAVES} · ${Math.ceil(state.waveTimer)}초` : `${ri.strong ? '⚠️ 대습격' : '⚔️'} Wave ${state.wave} · ${Math.ceil(state.waveTimer)}초`;
     $('wave-pill').classList.toggle('strong', !inGrace() && ri.strong);
-    $('wave-pill').title = inGrace() ? `초반 유예 — Wave ${GRACE_WAVES + 1}부터 습격` : `다음 습격 전투력 약 ${ri.power} (기본 ${ri.base}${ri.notes.length ? ' · ' + ri.notes.join(' · ') : ''})\n우리 전투력 ${armyPower()} · 성벽 ${Math.max(0, state.wallHp)}/${WALL_MAX}\n${STRONG_EVERY}웨이브마다 대습격(×${STRONG_MULT}, 전리품 2배) · 눈 오는 날 ×0.7 · 비 오는 날 ×0.85`;
+    $('wave-pill').title = inGrace() ? `초반 유예 — Wave ${GRACE_WAVES + 1}부터 습격` : `다음 습격 전투력 약 ${ri.power} (기본 ${ri.base}${ri.notes.length ? ' · ' + ri.notes.join(' · ') : ''})\n우리 전투력 ${armyPower()} · 성벽 ${Math.max(0, state.wallHp)}/${WALL_MAX}\n${STRONG_EVERY}웨이브마다 대습격(×${STRONG_MULT}, ${STRONG_BYPASS * 100}%는 성벽을 넘어옴, 전리품 2배) · 눈 오는 날 ×0.7 · 비 오는 날 ×0.85`;
     $('wave-bar').style.width = `${(1 - state.waveTimer / WAVE_INTERVAL) * 100}%`;
   } else { $('wave-info').textContent = '🕊️ 평화 모드 (습격 없음)'; $('wave-bar').style.width = '0%'; }
   $('starve-pill').style.display = state.starving ? 'flex' : 'none';
   if (state.starving) { $('starve-text').textContent = `기아 ${Math.floor(state.starveTimer)}/${STARVE_LIMIT}초`; $('starve-bar').style.width = `${state.starveTimer / STARVE_LIMIT * 100}%`; }
   updateWeatherUI();
-  $('food-text').textContent = `식량 ${foodNeed()}/15초 · 다음 소비 ${Math.ceil(FOOD_INTERVAL - state.foodConsumeTimer)}초`;
+  $('food-text').textContent = `식량 ${foodNeed().toFixed(1)}${seasonsOn() && calendar().season.id === 'winter' ? '⛄' : ''}/15초 · 다음 소비 ${Math.ceil(FOOD_INTERVAL - state.foodConsumeTimer)}초`;
   if (state.research) {
     const t = TECH_BY_ID[state.research.id];
     $('research-text').textContent = `${t.icon} ${t.name} ${Math.ceil(t.time - state.research.progress)}초`;

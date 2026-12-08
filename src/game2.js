@@ -54,7 +54,7 @@ const BUILDINGS = {
   market:    { name: '시장',     cost: 60, color: '#2e6b4e', icon: '💰', key: '6', desc: '영지민 1 · 판매 활성화 (자동 판매 거점)' },
   house:     { name: '영지 주택', cost: 40, color: '#5c4332', icon: '🏠', key: '7', desc: '인구 한도 +10' },
   coop:      { name: '양계장',   cost: 45, color: '#a88a3a', icon: '🐔', key: '⇧1', desc: '영지민 1 · 사료 밀 1 → 달걀 2 (8초) → 영주성·창고 (식량 0.5)' },
-  pigsty:    { name: '돼지 농장', cost: 70, color: '#8a5a4a', icon: '🐖', key: '⇧2', desc: '영지민 1 · 사료 밀 1 → 고기 1 (7초) → 영주성·창고 (식량 2)' },
+  pigsty:    { name: '돼지 농장', cost: 70, color: '#8a5a4a', icon: '🐖', key: '⇧2', desc: '영지민 1 · 사료 밀 2 → 고기 1 (7초) → 영주성·창고 (식량 2)' },
   stable:    { name: '마구간',   cost: 70, color: '#6a4a30', icon: '🐴', key: '⇧3', desc: '영지민 1 · 밀 2 → 말 1 (15초) → 영주성·창고 · 기병 징집·교역용' },
   warehouse: { name: '창고',     cost: 80, color: '#6b5434', icon: '📦', key: '8', desc: '중앙 저장소 · 생산품 수납 · 연결된 공방에 원료 반출', tech: 'storage' }
 };
@@ -114,6 +114,8 @@ const TECHS = [
     automates: '시설별 스택 관리 → 중앙 저장 체계' },
   { id: 'cart', icon: '🛒', name: '수레', cost: { gold: 300, gear: 5 }, time: 40,
     gives: '운송 속도 +60% · 스택 반출 속도 향상', automates: '도보 운반 → 수레 운반' },
+  { id: 'horsecart', icon: '🐎', name: '말 수레', cost: { gold: 450, horse: 6 }, time: 45, req: ['cart'],
+    gives: '돌길·포장도로에서 말이 수레를 끌어 운반 속도 +35% (흙길 +10%)', automates: '사람이 끄는 수레 → 말이 끄는 수레' },
   { id: 'roads', icon: '🛣️', name: '도로망', cost: { gold: 400 }, time: 45, req: ['cart'],
     gives: '자동 도로 연결 도구 (9) — 두 시설을 클릭하면 최단 도로 자동 부설', automates: '길을 한 칸씩 까는 작업 → 경로 자동 설정' },
   { id: 'writing', icon: '📜', name: '문자와 장부', cost: { gold: 350 }, time: 40,
@@ -423,7 +425,17 @@ function findRoute(c, r, source, targetTypes) {
 }
 const SET_BAKERY = new Set(['bakery', 'stable', 'coop', 'pigsty']);   // 밀 → 빵집·마구간·양계장·돼지 농장(사료)
 const SET_SMITHY = new Set(['smithy']);
-const FEED_CAP = 6;   // 원료가 이만큼 쌓인 시설은 건너뛰고 다음으로 가까운 시설에 보냄
+const FEED_CAP = 6;
+const FEED_LABEL = { 1: '▲ 높음', 0: '보통', '-1': '▼ 낮음' };
+function feedPrioOf(b) { return b.feedPrio === 1 || b.feedPrio === -1 ? b.feedPrio : 0; }
+function setFeedPrio(c, r, v) {
+  const h = getBuildingAt(c, r); if (!h || !PROCESSORS[h.building.type]) return false;
+  const b = h.building, nv = Math.max(-1, Math.min(1, v));
+  if (feedPrioOf(b) === nv) return false;
+  b.feedPrio = nv;
+  addFloatingText(h.c, h.r, `원료 우선순위: ${FEED_LABEL[nv]}`, nv > 0 ? '#ffd98a' : nv < 0 ? '#c9b8a0' : '#9fe0ff');
+  return true;
+}   // 원료가 이만큼 쌓인 시설은 건너뛰고 다음으로 가까운 시설에 보냄
 // 길로 닿는 모든 대상 시설과 그 경로 (가까운 순). 캐시는 길·건물이 바뀔 때 비워짐
 function findAllRoutes(c, r, source, targetTypes) {
   const cacheKey = `${c},${r}>>${[...targetTypes].join('/')}`;
@@ -460,7 +472,9 @@ function findAllRoutes(c, r, source, targetTypes) {
 }
 function rawRoute(b, c, r) {
   const all = findAllRoutes(c, r, b, b.type === 'farm' ? SET_BAKERY : SET_SMITHY);
-  const want = all.find(t => (+t.b.buffer || 0) < FEED_CAP && prioOf(t.b) >= 0);
+  // 원료 우선순위(높음 1 · 보통 0 ·낮음 −1)가 높은 곳 먼저, 같으면 가까운 곳 먼저. 가득 찬(6개) 곳은 건너뜀
+  const order = all.filter(t => prioOf(t.b) >= 0).sort((a, z) => feedPrioOf(z.b) - feedPrioOf(a.b));
+  const want = order.find(t => (+t.b.buffer || 0) < FEED_CAP);
   if (want) return { route: want.path, toStorage: false };
   if (all.length && !hasTech('storage')) return { route: all[0].path, toStorage: false };
   const primary = all.length ? all[0].path : null;
@@ -472,6 +486,8 @@ function rawRoute(b, c, r) {
 }
 function storageRoute(b, c, r) { return findRoute(c, r, b, STORAGE_TYPES); }
 function itemSpeed() { return hasTech('cart') ? 88 : 55; }
+const HORSECART = { dirt: 1.1, stone: 1.35, paved: 1.35 };
+function horseCartMult(roadKind) { return hasTech('horsecart') ? (HORSECART[roadKind] || 1) : 1; }
 function spawnRoutedItem(route, kind) {
   if (!route || !route.length) return false;
   const first = route[0];

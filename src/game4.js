@@ -565,6 +565,15 @@ function drawCarrier(it) {
   it._lx = p.x;
   const key = CARRIER[it.kind], img = sprites[key], a = ART[key];
   ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(p.x, p.y, 7, 3, 0, 0, Math.PI * 2); ctx.fill();
+  // 말 수레: 돌길·포장도로 위에서는 말이 앞에서 끈다
+  if (hasTech('horsecart') && it.kind !== 'horse' && sprites.c_horse) {
+    const tc = Math.floor(it.x / TILE_SIZE), tr = Math.floor(it.y / TILE_SIZE), here = occ[tr]?.[tc]?.building;
+    if (here && here.type === 'belt' && roadOf(here) !== 'dirt') {
+      const ha = ART.c_horse, hk = 22 / ha.ay, f = it._face === 1 ? 1 : -1;
+      ctx.save(); ctx.translate(p.x + f * 10, p.y - 1); if (f === 1) ctx.scale(-1, 1);
+      ctx.imageSmoothingEnabled = true; ctx.drawImage(sprites.c_horse, -ha.ax * hk, -ha.ay * hk, sprites.c_horse.width * hk, sprites.c_horse.height * hk); ctx.restore();
+    }
+  }
   if (!img) { ctx.fillStyle = ITEM_COLORS[it.kind]; ctx.fillRect(p.x - 3, p.y - 12, 6, 12); return; }
   const H = it.kind === 'horse' ? 28 : 24, k = H / a.ay, bob = paused ? 0 : Math.abs(Math.sin(performance.now() / 110 + it.x * 0.05)) * 1.5;
   ctx.save(); ctx.translate(p.x, p.y - bob);
@@ -799,7 +808,7 @@ const SEASONS = [
   { id: 'spring', icon: '🌸', name: '봄',   farm: 1.0,  precip: 0.75, desc: '비가 자주 내림', tint: [120, 200, 120, 0.03] },
   { id: 'summer', icon: '🌞', name: '여름', farm: 1.1,  precip: 0.45, desc: '밀 농장 +10%', tint: [255, 214, 120, 0.05] },
   { id: 'autumn', icon: '🍂', name: '가을', farm: 1.25, precip: 0.6,  desc: '수확철 — 밀 농장 +25%', tint: [214, 120, 40, 0.11] },
-  { id: 'winter', icon: '⛄', name: '겨울', farm: 0.8,  precip: 0.85, desc: '밀 농장 −20% · 비 대신 눈', tint: [214, 228, 246, 0.16] }
+  { id: 'winter', icon: '⛄', name: '겨울', farm: 0.8,  precip: 0.85, desc: '밀 농장 −20% · 식량 소비 +20% · 비 대신 눈', tint: [214, 228, 246, 0.16] }
 ];
 function calendar(t = state.time || 0) {
   const day = Math.floor(t / DAY_LEN), si = Math.floor(day / SEASON_DAYS) % 4;
@@ -833,6 +842,12 @@ function updateWeather(dt) {
     // 계절이 바뀌면 맞지 않는 날씨는 바뀜 (겨울의 비 → 눈, 봄의 눈 → 비)
     if (state.weather === 'rain' && winter) state.weather = 'snow';
     else if (state.weather === 'snow' && !winter) state.weather = 'rain';
+  }
+  // 가을 마지막 날: 겨울 대비 예고
+  const wk = `${cal.year}`;
+  if (cal.season.id === 'autumn' && cal.day === SEASON_DAYS && state.winterWarned !== wk) {
+    state.winterWarned = wk;
+    notify(`⛄ 곧 겨울입니다 — 식량 소비 +20%, 밀 농장 −20%. 가을 수확(+25%) 동안 식량을 비축하세요.`, 'warn', true);
   }
   state.weatherT -= dt;
   if (state.weatherT > 0) return;

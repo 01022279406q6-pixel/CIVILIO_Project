@@ -21,7 +21,7 @@ const PROCESSORS = {
   smithy: { input: 'ore',   need: 2, output: 'gear',  n: 1, t: 5 },
   stable: { input: 'wheat', need: 2, output: 'horse', n: 1, t: 15 },
   coop:   { input: 'wheat', need: 1, output: 'egg',   n: 2, t: 8 },
-  pigsty: { input: 'wheat', need: 1, output: 'meat',  n: 1, t: 7 }
+  pigsty: { input: 'wheat', need: 2, output: 'meat',  n: 1, t: 7 }
 };
 function productionTick(b, c, r, dt, staffed) {
   if (!WORKER_BUILDING_TYPES.has(b.type)) return;
@@ -69,7 +69,7 @@ function moveItems(dt) {
     if (it.route && it.routeIndex < it.route.length) {
       const wp = it.route[it.routeIndex];
       const tx = wp.c * TILE_SIZE + TILE_SIZE / 2, ty = wp.r * TILE_SIZE + TILE_SIZE / 2;
-      const here = occ[r]?.[c]?.building, mult = here && here.type === 'belt' ? ROAD_TIERS[roadOf(here)].speed * weatherRoadMult(roadOf(here)) : weatherRoadMult('dirt');
+      const here = occ[r]?.[c]?.building, mult = here && here.type === 'belt' ? ROAD_TIERS[roadOf(here)].speed * weatherRoadMult(roadOf(here)) * horseCartMult(roadOf(here)) : weatherRoadMult('dirt');
       const dx = tx - it.x, dy = ty - it.y, dist = Math.hypot(dx, dy), step = speed * mult * dt;
       if (dist <= step + 0.5) { it.x = tx; it.y = ty; it.routeIndex++; if (it.routeIndex >= it.route.length) delete it.route; }
       else { it.x += dx / dist * step; it.y += dy / dist * step; }
@@ -91,7 +91,8 @@ function moveItems(dt) {
   }
 }
 // 식량: 15초마다 인구 10명당 식량 1 (소수 허용) · 달걀 0.5 / 빵 1.5 / 고기 2 — 남는 몫은 다음 끼니로 이월
-function foodNeed() { return Math.max(0.5, state.pop / 10); }
+const WINTER_FOOD = 1.2;   // 겨울엔 식량 소비 +20%
+function foodNeed() { const w = seasonsOn() && calendar().season.id === 'winter' ? WINTER_FOOD : 1; return Math.round(Math.max(0.5, state.pop / 10) * w * 100) / 100; }
 function foodTotal() { return FOOD_ORDER.reduce((s, k) => s + Math.floor(state[k]) * FOOD_VALUE[k], 0) + (+state.foodCredit || 0); }
 function eatFood(need) {
   let credit = +state.foodCredit || 0;
@@ -150,7 +151,7 @@ function siegeActive() {
   return state.waveTimer <= SIEGE_LEAD || (state.time >= lastRaidAt && state.time - lastRaidAt < SIEGE_AFTER);
 }
 // 습격 세기: 10웨이브마다 대습격(×2), 날씨 보정 — 눈 오는 날 ×0.7(눈길), 비 오는 날 ×0.85(진흙)
-const STRONG_EVERY = 10, STRONG_MULT = 2;
+const STRONG_EVERY = 10, STRONG_MULT = 2, STRONG_BYPASS = 0.4;   // 대습격은 40%가 성벽을 넘어온다
 const RAID_WEATHER = { clear: 1, rain: 0.85, snow: 0.7 };
 function isStrongWave(w = state.wave) { return w % STRONG_EVERY === 0; }
 function raidInfo(w = state.wave) {
@@ -176,9 +177,21 @@ function triggerRaid() {
   lastRaidAt = state.time;
   const ri = raidInfo(), enemyPower = ri.power, tag = ri.notes.length ? ` [${ri.notes.join(' · ')}]` : '';
   if (state.wallHp > 0) {
-    const damage = Math.min(state.wallHp, enemyPower);
-    state.wallHp = Math.max(0, state.wallHp - enemyPower);
-    notify(`${ri.strong ? '⚠️ 대습격! ' : ''}도적단(전투력 ${enemyPower})${tag} 습격! 성벽 -${damage} (HP ${state.wallHp}/${WALL_MAX}). 병사 피해 없음.`, state.wallHp > 0 ? '' : 'warn', state.wallHp <= 300);
+    // 대습격은 일부(40%)가 성벽을 넘어 병사와 직접 싸운다
+    const over = ri.strong ? Math.round(enemyPower * STRONG_BYPASS) : 0, atWall = enemyPower - over;
+    const damage = Math.min(state.wallHp, atWall);
+    state.wallHp = Math.max(0, state.wallHp - atWall);
+    let fight = '병사 피해 없음.';
+    if (over > 0) {
+      const ap = armyPower();
+      if (ap >= over) { const dead = loseTroops(Math.max(1, Math.round(over / 8))); state.pop = Math.max(MIN_POP, state.pop - dead); fight = `성벽을 넘은 ${over} 격퇴 · 병사 ${dead}명 전사.`; }
+      else {
+        const dead = loseTroops(Math.max(1, Math.round(over / 8)) + Math.ceil((over - ap) / 2)); state.pop = Math.max(MIN_POP, state.pop - dead);
+        const lossGold = Math.min(state.gold, state.wave * 25); state.gold -= lossGold; state.counters.consumed.gold += lossGold;
+        fight = `성벽을 넘은 ${over}을 막지 못함 · 병사 ${dead}명 전사 · 금화 ${lossGold} 약탈.`;
+      }
+    }
+    notify(`${ri.strong ? '⚠️ 대습격! ' : ''}도적단(전투력 ${enemyPower})${tag} 습격! 성벽 -${damage} (HP ${state.wallHp}/${WALL_MAX}). ${fight}`, state.wallHp > 0 && !over ? '' : 'warn', state.wallHp <= 300 || over > 0);
     if (state.wallHp <= 0) {
       notify('성벽이 파괴되었습니다! 수리 전까지 병사가 직접 피해를 받습니다.', 'warn', true);
       if (state.army <= 0) triggerGameOver();
