@@ -131,7 +131,6 @@ function topSketch(g, type, W, H, smoke, v = 0) {
       tCrate(g, 8, H - 12); tCrate(g, 17, H - 12); tBarrel(g, W - 10, H - 8); tSack(g, W - 22, H - 7); break;
     case 'coop':
       tLot(g, 0, 0, W, H, 'yard', 11); tHouse(g, 6, 8, W * 0.45, H * 0.42, { roof: 'thatch', wall: '#b08a50', timber: false });
-      for (let i = 0; i < 7; i++) tAnimal(g, W * 0.3 + (i * 23 % 40), H * 0.62 + (i * 13 % 24), i % 3 ? '#f4f0e0' : '#c86a3a', 2.3);
       tFence(g, 0, 0, W, H); break;
     case 'pigsty':
       tLot(g, 0, 0, W, H, 'mud', 12); tHouse(g, W * 0.5, 6, W * 0.45, H * 0.38, { roof: 'shingle', wall: '#9a7448', timber: false });
@@ -139,7 +138,6 @@ function topSketch(g, type, W, H, smoke, v = 0) {
       tFence(g, 0, 0, W, H); break;
     case 'stable':
       tLot(g, 0, 0, W, H, 'dirt', 13); tHouse(g, 5, 8, W - 10, H * 0.42, { roof: 'shingle', wall: '#8a6440' });
-      for (let i = 0; i < 3; i++) tAnimal(g, 16 + i * 26, H * 0.75, ['#7a4a28', '#4a3020', '#a8744a'][i], 5);
       tFence(g, 0, H * 0.55, W, H * 0.45); break;
     case 'lumber':
       tLot(g, 0, 0, W, H, 'dirt', 14); tHouse(g, 6, 8, W * 0.45, H * 0.42, { roof: 'thatch', wall: '#8a6440', timber: false }); tChimney(g, W * 0.38, 6, smoke);
@@ -151,9 +149,6 @@ function topSketch(g, type, W, H, smoke, v = 0) {
       // 풍차: 둥근 몸체 + 날개 4개
       const cx = W * 0.25, cy = H * 0.42;
       tRect(g, cx - 12, cy - 6, 24, 26, '#d8ccb0', '#2a1c10'); g.fillStyle = '#c9a24e'; g.beginPath(); g.ellipse(cx, cy - 6, 14, 10, 0, 0, Math.PI * 2); g.fill(); g.strokeStyle = '#2a1c10'; g.stroke();
-      g.save(); g.translate(cx, cy - 4); g.rotate(0.5);
-      for (let k = 0; k < 4; k++) { g.rotate(Math.PI / 2); tRect(g, -2, -40, 4, 36, '#6a4424'); tRect(g, 2, -38, 8, 30, '#efe6cf', '#6a4424'); }
-      g.restore();
       tLogs(g, W * 0.5, H * 0.82, 2); for (let i = 0; i < 3; i++) tRect(g, W * 0.78, H * 0.8 + i * 4, 18, 3, '#e0b878', '#5a3c1c');
       break; }
     case 'powdermill': {
@@ -168,13 +163,17 @@ function topSketch(g, type, W, H, smoke, v = 0) {
       for (let i = 0; i < 3; i++) tRect(g, 10 + i * 9, H - 12, 7, 7, '#f4f0e0', '#6a6050'); tBarrel(g, W - 12, H - 9); break; }
     case 'sheepfarm':
       tLot(g, 0, 0, W, H, 'grass', 18); tHouse(g, 6, 8, W * 0.42, H * 0.36, { roof: 'thatch', wall: '#b08a50', timber: false });
-      for (let i = 0; i < 6; i++) tAnimal(g, 18 + (i * 29 % (W - 30)), H * 0.55 + (i * 19 % 30), '#f2efe6', 4.2);
       tFence(g, 0, 0, W, H); break;
     case 'weaver': {
       tLot(g, 0, 0, W, H, 'grass', 19);
       tHouse(g, 6, 12, W - 12, H * 0.55, { roof: 'thatch' });
       for (let i = 0; i < 3; i++) tRect(g, 10 + i * 12, H - 14, 10, 8, ['#b84a3a', '#3a6aa8', '#c8a24a'][i], '#2a1a0c');   // 직물 두루마리
       tSack(g, W - 12, H - 9, '#f2efe6'); break; }
+    case 'townhouse': {
+      tLot(g, 0, 0, W, H, 'cobble', 23 + v);
+      tHouse(g, 4, 12, W - 8, H - 15, { roof: 'slate', stoneBase: true, wall: '#e8d8b8' }); tChimney(g, W - 13, 5, smoke);
+      g.fillStyle = '#b84a3a'; g.fillRect(9, H - 9, 3, 4); g.fillRect(W - 12, H - 9, 3, 4);   // 창 커튼
+      break; }
     case 'lordCastle': {
       if (state.starFort && v === 1) {   // 별 모양 요새
         tLot(g, 0, 0, W, H, 'grass', 20);
@@ -216,14 +215,22 @@ function topBuilding(type, variant = 0) {
 // 그리기: 바닥 아래쪽 가운데(p)에 맞춤. 반환: 맨 윗변 y
 function drawTopBuilding(type, c, r, opts = {}) {
   const s = buildingFootprint(type), p = iso(c + s.w / 2, r + s.h);
-  const ak = topArtKey(type);
+  const active = !opts.ghost && !opts.dim, seed = c * 7 + r * 3;
+  if (!opts.ghost) {   // 그림자: 해가 왼쪽 위에서 비춤 → 오른쪽·아래로 살짝
+    const W = s.w * TILE_P, H = s.h * TILE_P, lx = p.x - W / 2, ly = p.y - H, d = 3 + s.w;
+    ctx.fillStyle = 'rgba(10,14,4,.28)'; ctx.fillRect(lx + W, ly + d, d, H); ctx.fillRect(lx + d, ly + H, W - d, d * 0.8);
+  }
+  let ak = topArtKey(type);
+  if (type === 'lordCastle' && !state.starFort && !opts.ghost && siegeActive() && ART.top_castleSiege) ak = 'top_castleSiege';
   if (ak && sprites[ak]) {
-    const a = ART[ak], img = sprites[ak], k = s.w * TILE_P / a.span;
+    const a = ART[ak], img = sprites[ak], k = s.w * TILE_P / a.span, w = img.width * k, h = img.height * k, x0 = p.x - a.ax * k, y0 = p.y - a.ay * k;
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(img, p.x - a.ax * k, p.y - a.ay * k, img.width * k, img.height * k);
+    const flip = type === 'house' && (c * 7 + r * 5) % 2 === 1;   // 주택은 좌우 반전으로 변화
+    if (flip) { ctx.save(); ctx.translate(p.x, 0); ctx.scale(-1, 1); ctx.drawImage(img, -a.ax * k, y0, w, h); ctx.restore(); }
+    else ctx.drawImage(img, x0, y0, w, h);
     ctx.imageSmoothingEnabled = false;
-    if (a.sm && !opts.ghost) a.sm.forEach(([sx, sy], i) => drawSmokeAt(p.x + sx * k, p.y + sy * k, 0.8 + s.w * 0.2, c * 7 + r * 3 + i * 11));
-    return p.y - a.ay * k;
+    if (!opts.ghost) drawTopFx(ak, x0, y0, w, h, active, seed, flip);
+    return y0;
   }
   const variant = type === 'house' ? (c * 7 + r * 5) % 3 : type === 'lordCastle' && state.starFort ? 1 : 0;
   const tb = topBuilding(type, variant);
@@ -231,10 +238,87 @@ function drawTopBuilding(type, c, r, opts = {}) {
   ctx.drawImage(tb.cv, p.x - tb.ax, p.y - tb.ay, tb.cv.width / TOP_RES, tb.cv.height / TOP_RES);
   ctx.imageSmoothingEnabled = false;
   if (!opts.ghost) tb.smoke.forEach(([sx, sy], i) => drawSmokeAt(p.x + sx, p.y + sy, 0.7, c * 7 + r * 3 + i * 11));
-  if (type === 'lordCastle' && !opts.ghost && siegeActive()) [[-0.3, -0.75], [0.25, -0.6], [0.05, -0.35]].forEach(([fx, fy], i) => drawFlameAt(p.x + fx * s.w * TILE_P, p.y + fy * s.h * TILE_P, 12, i * 1.7 + c));
+  if (!opts.ghost) drawSketchAnim(type, p.x - s.w * TILE_P / 2, p.y - s.h * TILE_P, s.w * TILE_P, s.h * TILE_P, active, seed);
+  if (type === 'lordCastle' && !opts.ghost && siegeActive() && (state.starFort || !ART.top_castleSiege)) [[-0.3, -0.75], [0.25, -0.6], [0.05, -0.35]].forEach(([fx, fy], i) => drawFlameAt(p.x + fx * s.w * TILE_P, p.y + fy * s.h * TILE_P, 12, i * 1.7 + c));
   return p.y - tb.ay;
 }
 function topIcon(type) {
   const ak = topArtKey(type); if (ak) return ART[ak].src;
   try { return topBuilding(type, type === 'house' ? 1 : 0).cv.toDataURL(); } catch (e) { return null; }
+}
+
+// ── 탑 뷰 애니메이션 ──
+// 사용자 그림 위 효과 위치: 그림 크기 대비 비율 (u: 가로, v: 세로)
+const TOP_FX = {
+  top_bakery:  [{ k: 'smoke', u: 0.46, v: 0.08 }, { k: 'smoke', u: 0.76, v: 0.17, dark: true }, { k: 'glow', u: 0.76, v: 0.46, r: 0.07 }],
+  top_smithy:  [{ k: 'smoke', u: 0.48, v: 0.1, dark: true }, { k: 'sparks', u: 0.85, v: 0.49 }],
+  top_house:   [{ k: 'smoke', u: 0.64, v: 0.22 }],
+  top_pigsty:  [{ k: 'smoke', u: 0.22, v: 0.06 }],
+  top_farm:    [{ k: 'smoke', u: 0.54, v: 0.32 }],
+  top_mine:    [{ k: 'cart', u: 0.53, v0: 0.5, v1: 0.95 }],
+  top_lordCastle: [{ k: 'flag', u: 0.47, v: 0.02 }],
+  top_castleSiege: [{ k: 'fire', u: 0.2, v: 0.17 }, { k: 'fire', u: 0.81, v: 0.17 }, { k: 'fire', u: 0.2, v: 0.54 }, { k: 'fire', u: 0.86, v: 0.52, big: true },
+    { k: 'smoke', u: 0.72, v: 0.1, dark: true }, { k: 'smoke', u: 0.33, v: 0.3, dark: true }, { k: 'flag', u: 0.47, v: 0.02 }]
+};
+function drawTopFx(key, x0, y0, w, h, active, seed, flip) {
+  const fx = TOP_FX[key]; if (!fx) return;
+  const t = performance.now() / 1000, sz = w / 140;
+  fx.forEach((f, i) => {
+    const x = x0 + (flip ? 1 - f.u : f.u) * w, y = y0 + (f.v ?? 0) * h;
+    if (f.k === 'smoke') { if (active || f.dark) drawSmokeAt(x, y, sz * 0.9, seed + i * 11, !!f.dark); }
+    else if (f.k === 'glow' && active) {
+      const fl = 0.6 + 0.4 * Math.sin(t * 9 + seed) * Math.sin(t * 5.3 + i), rr = f.r * w;
+      const gr = ctx.createRadialGradient(x, y, 0, x, y, rr * 2);
+      gr.addColorStop(0, `rgba(255,170,60,${0.55 * fl})`); gr.addColorStop(1, 'rgba(255,120,30,0)');
+      ctx.fillStyle = gr; ctx.fillRect(x - rr * 2, y - rr * 2, rr * 4, rr * 4);
+    } else if (f.k === 'sparks' && active) {
+      const ph = (t * 1.4 + seed * 0.1) % 1;   // 망치질 한 번마다 불똥이 튐
+      if (ph < 0.45) for (let j = 0; j < 7; j++) {
+        const a = -Math.PI / 2 + (j - 3) * 0.38, d = ph * 30 * sz * (0.6 + (j % 3) * 0.25);
+        ctx.globalAlpha = 1 - ph / 0.45; ctx.fillStyle = j % 2 ? '#ffd36a' : '#ff8a2a';
+        ctx.fillRect(x + Math.cos(a) * d, y + Math.sin(a) * d + ph * ph * 40 * sz, 1.6 * sz, 1.6 * sz);
+      }
+      ctx.globalAlpha = 1;
+    } else if (f.k === 'cart' && active) {   // 광차가 갱도에서 나왔다 들어감
+      const q = 0.5 - 0.5 * Math.cos(t * 0.8 + seed), cy = y0 + (f.v0 + (f.v1 - f.v0) * q) * h, cw = w * 0.07;
+      ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(x - cw / 2 + 1, cy + 2, cw, cw * 0.6);
+      ctx.fillStyle = '#5a3c22'; ctx.fillRect(x - cw / 2, cy - cw * 0.6, cw, cw);
+      ctx.fillStyle = '#2e2e34'; ctx.fillRect(x - cw / 2 + 1, cy - cw * 0.6, cw - 2, cw * 0.4);
+      ctx.strokeStyle = '#1a1008'; ctx.lineWidth = 1; ctx.strokeRect(x - cw / 2, cy - cw * 0.6, cw, cw);
+    } else if (f.k === 'fire') drawFlameAt(x, y, (f.big ? 16 : 9) * sz, seed + i * 1.7);
+    else if (f.k === 'flag') {   // 깃발이 바람에 펄럭임 (기존 깃발 위에 겹쳐 그림)
+      const L = w * 0.075, hh = w * 0.03;
+      ctx.fillStyle = '#9c2f24'; ctx.beginPath(); ctx.moveTo(x, y);
+      for (let k = 0; k <= 6; k++) ctx.lineTo(x + L * k / 6, y + Math.sin(t * 6 - k * 0.9 + seed) * hh * 0.25 * k / 6);
+      for (let k = 6; k >= 0; k--) ctx.lineTo(x + L * k / 6, y + hh + Math.sin(t * 6 - k * 0.9 + seed) * hh * 0.25 * k / 6);
+      ctx.closePath(); ctx.fill(); ctx.fillStyle = '#e0b040'; ctx.fillRect(x + L * 0.3, y + hh * 0.3, L * 0.2, hh * 0.4);
+    }
+  });
+}
+// 밑그림 시설: 풍차 날개 · 가축이 돌아다님
+const SKETCH_ANIMALS = {
+  coop: { n: 7, cols: ['#f4f0e0', '#f4f0e0', '#c86a3a'], s: 2.3, box: [0.25, 0.55, 0.92, 0.92], speed: 0.9 },
+  sheepfarm: { n: 6, cols: ['#f2efe6'], s: 4.2, box: [0.1, 0.5, 0.92, 0.92], speed: 0.35 },
+  stable: { n: 3, cols: ['#7a4a28', '#4a3020', '#a8744a'], s: 5, box: [0.12, 0.65, 0.9, 0.9], speed: 0.4 }
+};
+function drawSketchAnim(type, lx, ly, W, H, active, seed) {
+  const t = performance.now() / 1000;
+  if (type === 'sawmill') {
+    const cx = lx + W * 0.25, cy = ly + H * 0.42 - 4, rot = 0.5 + (active ? t * 1.6 : 0);
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(rot);
+    for (let k = 0; k < 4; k++) { ctx.rotate(Math.PI / 2); ctx.fillStyle = '#6a4424'; ctx.fillRect(-2, -40, 4, 36); ctx.fillStyle = '#efe6cf'; ctx.fillRect(2, -38, 8, 30); ctx.strokeStyle = '#6a4424'; ctx.lineWidth = 1; ctx.strokeRect(2.5, -37.5, 7, 29); }
+    ctx.fillStyle = '#3a2a1a'; ctx.beginPath(); ctx.arc(0, 0, 3, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    return;
+  }
+  const A = SKETCH_ANIMALS[type]; if (!A) return;
+  const [u0, v0, u1, v1] = A.box;
+  for (let i = 0; i < A.n; i++) {
+    const ph = seed * 0.37 + i * 2.1, sp = active ? A.speed : 0.05;
+    const u = u0 + (u1 - u0) * (0.5 + 0.45 * Math.sin(t * sp * 0.5 + ph)), v = v0 + (v1 - v0) * (0.5 + 0.45 * Math.sin(t * sp * 0.37 + ph * 1.7));
+    const x = lx + u * W, y = ly + v * H, s = A.s, face = Math.cos(t * sp * 0.5 + ph) >= 0 ? 1 : -1;
+    const bob = active ? Math.abs(Math.sin(t * 6 + i)) * 0.8 : 0;
+    ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(x - s, y + s - 1, s * 2, 2);
+    ctx.fillStyle = A.cols[i % A.cols.length]; ctx.beginPath(); ctx.ellipse(x, y - bob, s * 1.3, s, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#2a1a10'; ctx.fillRect(x + face * s, y - 1 - bob, 1, 1);
+  }
 }

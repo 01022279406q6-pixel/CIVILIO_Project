@@ -22,6 +22,7 @@ window.addEventListener('keydown', e => {
   if (code === 'Space' || code === 'KeyP') { e.preventDefault(); togglePause(); return; }
   if (state.gameOver) return;
   if (code === 'KeyQ') { deselectTool(); toast('🔍 조사 모드'); return; }
+  if (e.shiftKey && code === 'Digit0') { if (isEarlyModern()) selectTool('weaver'); return; }
   if (e.shiftKey && /^Digit[1-9]$/.test(code)) { const t = ['coop', 'pigsty', 'stable', 'lumber', 'sawmill', 'powdermill', 'printshop', 'potatofarm', 'sheepfarm'][+code.slice(5) - 1]; if (!BUILDINGS[t].era || isEarlyModern()) selectTool(t); return; }   // Shift+1~7: 양계장·돼지 농장·마구간·벌목장·(초기 근대) 제재소·화약 공방·인쇄소
   if (code === 'Digit1' && state.selectedTool === 'belt') { cycleRoadTier(); return; }
   if (code === 'Digit1' && state.selectedTool === 'autoroad') { cycleAutoRoadTier(); return; }
@@ -65,7 +66,7 @@ function initBuildMenu() {
     const locked = b.tech && !hasTech(b.tech);
     if (locked) btn.classList.add('locked');
     const ic = key === 'belt' ? ART['t_' + roadTier].src : buildIcon(key); const icon = ic ? `<img src="${ic}" alt="">` : `<span>${b.icon}</span>`;
-    btn.innerHTML = `<kbd>${b.key}</kbd><span class="t">${icon}${b.name}</span><span class="cost">${locked ? '🔒 ' + TECH_BY_ID[b.tech].name : '💰 ' + b.cost + (b.wood ? ' · ' + WOOD_ICON + b.wood : '') + (b.plank ? ' · ' + PLANK_ICON + b.plank : '')}</span><span class="d">${b.desc}</span><span class="fp">${s.w}×${s.h}</span>`;
+    btn.innerHTML = `<kbd>${b.key}</kbd><span class="t">${icon}${b.name}</span><span class="cost">${locked ? '🔒 ' + TECH_BY_ID[b.tech].name : '💰 ' + b.cost + (b.wood ? ' · ' + WOOD_ICON + b.wood : '') + (b.plank ? ' · ' + PLANK_ICON + b.plank : '') + (b.cloth ? ' · 🧶' + b.cloth : '')}</span><span class="d">${b.desc}</span><span class="fp">${s.w}×${s.h}</span>`;
     btn.onclick = () => selectTool(key);
     box.appendChild(btn);
   }
@@ -97,7 +98,7 @@ function renderSellList() {
   const box = document.getElementById('sell-list');
   box.innerHTML = tradeGoods().map(k => `
     <div class="line-item"><span style="font-size:18px">${RES[k].icon}</span>
-      <div class="nm">${RES[k].name} <b id="sell-have-${k}" class="amber"></b><small>단가 💰${SELL_PRICE[k]}</small></div>
+      <div class="nm">${RES[k].name} <b id="sell-have-${k}" class="amber"></b><small>단가 💰<span class="sp-${k}">${sellPrice(k)}</span></small></div>
       <button class="btn2 gold" style="flex:0 0 auto;padding:5px 8px" id="sell5-${k}" onclick="sellManual('${k}',5)">5개</button>
       <button class="btn2 gold" style="flex:0 0 auto;padding:5px 8px" id="sellS-${k}" onclick="sellManual('${k}','surplus')" title="보호량(자동 판매 정책의 값)을 남기고 판매">초과분</button>
     </div>`).join('');

@@ -26,7 +26,8 @@ const PROCESSORS = {
   coop:   { input: 'wheat', need: 1, output: 'egg',   n: 2, t: 8 },
   pigsty: { input: 'wheat', need: 2, output: 'meat',  n: 1, t: 7 },
   sawmill:    { input: 'wood', need: 2, output: 'plank',  n: 3, t: 4 },   // 풍차 제재소 (초기 근대)
-  powdermill: { input: 'wood', need: 2, output: 'powder', n: 1, t: 6 }    // 화약 공방: 목재를 숯으로
+  powdermill: { input: 'wood', need: 2, output: 'powder', n: 1, t: 6 },   // 화약 공방: 목재를 숯으로
+  weaver:     { input: 'wool', need: 2, output: 'cloth',  n: 2, t: 5 }    // 직조 공방 (선대제)
 };
 function productionTick(b, c, r, dt, staffed) {
   if (!WORKER_BUILDING_TYPES.has(b.type)) return;
@@ -183,7 +184,7 @@ function strongRaidWarnings() {
   if (state.waveTimer <= 15 && strongWarnedAt !== state.wave) {
     strongWarnedAt = state.wave;
     const ri = raidInfo();
-    const over = Math.round(ri.power * strongBypass()), ap = armyPower();
+    const over = Math.round(ri.power * strongBypass()), ap = fmtPow(armyPower() + pikeVsCav(over));
     notify(`⚠️ 대습격 15초 전! ${ri.name} 전투력 약 ${ri.power} (${ri.notes.join(' · ')}) — 성벽을 넘어올 적 약 ${over}, 우리 군 전투력 ${ap}${ap >= over ? ' ✅' : ' ❌ 병력을 더 모으세요'}.`, 'warn', true);
   }
 }
@@ -201,7 +202,7 @@ function triggerRaid() {
     state.wallHp = Math.max(0, state.wallHp - hit);
     let fight = '병사 피해 없음.';
     if (over > 0) {
-      const ap = armyPower(); fireVolley();
+      const ap = armyPower() + pikeVsCav(over); fireVolley();
       if (ap >= over) { const dead = loseTroops(Math.max(1, Math.round(over / 8))); state.pop = Math.max(MIN_POP, state.pop - dead); fight = `성벽을 넘은 ${over} 격퇴 · 병사 ${dead}명 전사.`; }
       else {
         const dead = loseTroops(Math.max(1, Math.round(over / 8)) + Math.ceil((over - ap) / 2)); state.pop = Math.max(MIN_POP, state.pop - dead);
@@ -218,7 +219,7 @@ function triggerRaid() {
     return;
   }
   const baseCasualties = Math.round(enemyPower / 10);
-  const power = armyPower(); fireVolley();
+  const power = armyPower() + pikeVsCav(enemyPower); fireVolley();
   if (power >= enemyPower) {
     const loot = state.wave * 30 * (ri.strong ? 2 : 1);
     state.gold += loot; state.counters.produced.gold += loot;
@@ -267,6 +268,7 @@ function update(dt) {
     else if (state.research.progress >= t.time) completeResearch();
   }
   fiscalTick(dt);
+  wallMasonTick(dt);
   earlyModern2Tick(dt);
   updateFood(dt);
   updateWeather(dt);
@@ -374,7 +376,7 @@ function completeResearch() {
 function doSell(kind, amount, silent = false) {
   const n = Math.min(amount, Math.floor(state[kind]));
   if (n <= 0) return 0;
-  const gain = n * SELL_PRICE[kind];
+  const gain = n * sellPrice(kind);
   state[kind] -= n; state.gold += gain;
   state.counters.consumed[kind] += n; state.counters.produced.gold += gain;
   if (!silent) notify(`시장 교역: ${RES[kind].name} ${n}개 판매 (+💰${gain})`, 'good');

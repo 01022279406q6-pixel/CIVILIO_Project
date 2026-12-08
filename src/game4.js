@@ -408,6 +408,18 @@ function drawRoads(list, g = ctx) {
     roadPath(g, o.c, o.r, o.rects, 0);
     g.fillStyle = roadPattern(g, o.tier) || o.st.fill; g.fill();
   }
+  // 바퀴 자국: 이어진 방향으로 두 줄 (흙길·돌길) — 길의 방향이 보이도록
+  for (const o of prepared) {
+    if (o.tier === 'paved') continue;
+    const mask = o.mask ?? roadMask(o.c, o.r), ctr = iso(o.c + 0.5, o.r + 0.5), q = TILE_P / 2, off = TILE_P * 0.14;
+    g.fillStyle = o.tier === 'stone' ? 'rgba(40,34,26,.28)' : 'rgba(70,46,22,.32)';
+    const dirs = [[1, 0, 1], [0, 1, 2], [-1, 0, 4], [0, -1, 8]].filter(([, , bit]) => mask & bit);
+    if (!dirs.length) continue;
+    for (const [dx, dy] of dirs) {
+      if (dx) { const x0 = Math.min(ctr.x, ctr.x + dx * q); g.fillRect(x0, ctr.y - off - 1, q, 2); g.fillRect(x0, ctr.y + off - 1, q, 2); }
+      else { const y0 = Math.min(ctr.y, ctr.y + dy * q); g.fillRect(ctr.x - off - 1, y0, 2, q); g.fillRect(ctr.x + off - 1, y0, 2, q); }
+    }
+  }
   // 흙길 가장자리 풀 · 돌길 경계 돌
   for (const o of prepared) {
     if (o.tier === 'paved') continue;
@@ -524,9 +536,9 @@ function routesOf(e) {
   return out;
 }
 
-const STACK_BADGE = { farm: ['wheatStack', '🌾'], mine: ['oreStack', '⛏️'], bakery: ['breadStack', '🍞'], smithy: ['gearStack', '⚔️'], coop: ['eggStack', '🥚'], pigsty: ['meatStack', '🍖'], stable: ['horseStack', '🐴'], lumber: ['woodStack', '목재'], potatofarm: ['potatoStack', '🥔'], sheepfarm: ['woolStack', '🐑'] };
+const STACK_BADGE = { farm: ['wheatStack', '🌾'], mine: ['oreStack', '⛏️'], bakery: ['breadStack', '🍞'], smithy: ['gearStack', '⚔️'], coop: ['eggStack', '🥚'], pigsty: ['meatStack', '🍖'], stable: ['horseStack', '🐴'], lumber: ['woodStack', '목재'], potatofarm: ['potatoStack', '🥔'], sheepfarm: ['woolStack', '🐑'], weaver: ['clothStack', '🧶'] };
 // 운반하는 영지민
-const CARRIER = { wheat: 'c_wheat', ore: 'c_ore', bread: 'c_bread', gear: 'c_gear', egg: 'c_egg', meat: 'c_meat', horse: 'c_horse', wood: 'c_logs', potato: 'c_ore', wool: 'c_wheat', cloth: 'c_bread' };
+const CARRIER = { wheat: 'c_wheat', ore: 'c_ore', bread: 'c_bread', gear: 'c_gear', egg: 'c_egg', meat: 'c_meat', horse: 'c_horse', wood: 'c_logs', potato: 'c_potato', wool: 'c_wool', cloth: 'c_cloth' };
 function drawCarrier(it) {
   const p = isoW(it.x, it.y);
   if (it._lx !== undefined && Math.abs(p.x - it._lx) > 0.05) it._face = p.x > it._lx ? 1 : -1;
@@ -749,7 +761,7 @@ function drawPreview() {
 }
 function outlineFootprint(c, r, s, ok) { outlineDiamond(c, r, s, ok ? 'rgba(120,255,120,.16)' : 'rgba(255,77,77,.2)', ok ? '#8dff8d' : '#ff4d4d', 2.5); }
 
-// ── 미니맵 (아이소메트릭) ──
+// ── 미니맵 (탑 뷰) ──
 const MINI_SC = () => Math.min(minimap.width / PROJ_W, (minimap.height - 8) / PROJ_H);
 const MINI_OX = () => (minimap.width - PROJ_W * MINI_SC()) / 2;
 function miniP(u, v) { const sc = MINI_SC(), p = iso(u, v); return [(p.x + PROJ_W / 2) * sc + MINI_OX(), p.y * sc + 4]; }
@@ -761,7 +773,7 @@ function drawMinimap() {
     const o = getEstateOrigin(i);
     dia(o.c, o.r, FIELD_COLS, FIELD_ROWS, i < state.estates ? '#536b2b' : (i === state.estates ? '#34481f' : '#22311a'));
   }
-  const col = { belt: '#c9a978', farm: '#e6c84a', bakery: '#e3874a', mine: '#9fb3c8', smithy: '#d46a6a', market: '#4fd18b', house: '#c08a5c', warehouse: '#a37a4a', lordCastle: '#ffe28a', coop: '#efe3b0', pigsty: '#e9a0a0', stable: '#a8744a', lumber: '#6b8a3a', sawmill: '#d9b27a', powdermill: '#5a5a62', printshop: '#9a86b8', potatofarm: '#7a9a3a', sheepfarm: '#efece2' };
+  const col = { belt: '#c9a978', farm: '#e6c84a', bakery: '#e3874a', mine: '#9fb3c8', smithy: '#d46a6a', market: '#4fd18b', house: '#c08a5c', warehouse: '#a37a4a', lordCastle: '#ffe28a', coop: '#efe3b0', pigsty: '#e9a0a0', stable: '#a8744a', lumber: '#6b8a3a', sawmill: '#d9b27a', powdermill: '#5a5a62', printshop: '#9a86b8', potatofarm: '#7a9a3a', sheepfarm: '#efece2', weaver: '#b84a3a', townhouse: '#d8a060' };
   for (const e of buildingsList) {
     const s = buildingFootprint(e.b.type);
     dia(e.c, e.r, s.w, s.h, col[e.b.type] || '#fff');

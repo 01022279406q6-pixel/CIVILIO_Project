@@ -68,7 +68,9 @@ const BUILDINGS = {
   powdermill:{ name: '화약 공방',   cost: 260, plank: 25, color: '#5a4a3a', icon: '💥', key: '⇧6', era: 'early_modern', tech: 'powder_works', desc: '영지민 1 · 목재 2(숯) → 화약 1 (6초) · 초석·유황·숯을 섞어 화승총병·대포를 먹여 살림' },
   printshop: { name: '인쇄소',     cost: 300, plank: 30, color: '#6a5a7a', icon: '📰', key: '⇧7', era: 'early_modern', tech: 'press', desc: '영지민 1 · 연구 속도 +25% (최대 3곳 +75%) · 금속 활자 인쇄 — 지식이 빠르게 퍼짐' },
   potatofarm:{ name: '감자 농장',   cost: 120, wood: 20, color: '#6a7a3a', icon: '🥔', key: '⇧8', era: 'early_modern', tech: 'potato', desc: '영지민 1 · 4초마다 감자 1 → 영주성·창고 (가공 없이 식량 1.2) · 겨울에도 생산이 덜 줄어듦' },
-  sheepfarm: { name: '양 목장',     cost: 140, plank: 15, color: '#cfcab8', icon: '🐑', key: '⇧9', era: 'early_modern', tech: 'putting_out', desc: '영지민 1 · 6초마다 양모 1 → 영주성·창고 · 선대제로 유휴 영지민이 직물로 짬' }
+  sheepfarm: { name: '양 목장',     cost: 140, plank: 15, color: '#cfcab8', icon: '🐑', key: '⇧9', era: 'early_modern', tech: 'putting_out', desc: '영지민 1 · 6초마다 양모 1 → 영주성·창고 · 선대제로 유휴 영지민이 직물로 짬' },
+  weaver:    { name: '직조 공방',   cost: 180, plank: 20, color: '#8a3a2a', icon: '🧶', key: '⇧0', era: 'early_modern', tech: 'putting_out', desc: '영지민 1 · 양모 2 → 직물 2 (5초) · 선대제보다 빠르지만 일손이 붙어 있어야 함' },
+  townhouse: { name: '고급 주택',   cost: 250, plank: 15, cloth: 10, color: '#a87040', icon: '🏘️', key: '·', era: 'early_modern', tech: 'putting_out', desc: '인구 한도 +25 (영지 주택 10) · 판자 15 · 직물 10 — 커튼·침구를 갖춘 상인 집' }
 };
 // ── 길 등급 ── speed: 등급별 운반 속도 배율 (흙길 1.0 · 돌길 1.4 · 포장도로 1.8)
 const ROAD_TIERS = {
@@ -112,12 +114,12 @@ function upgradeRoad(c, r, tier, quiet) {
   if (!quiet) { addFloatingText(c, r, `${ROAD_TIERS[tier].name} -${diff}💰`, '#ffd166'); renderInspector(); }
   return true;
 }
-const BUILD_ORDER = ['belt', 'farm', 'bakery', 'mine', 'smithy', 'market', 'house', 'warehouse', 'coop', 'pigsty', 'stable', 'lumber', 'sawmill', 'powdermill', 'printshop', 'potatofarm', 'sheepfarm'];
-const WORKER_BUILDING_TYPES = new Set(['farm', 'bakery', 'mine', 'smithy', 'market', 'coop', 'pigsty', 'stable', 'lumber', 'sawmill', 'powdermill', 'printshop', 'potatofarm', 'sheepfarm']);
+const BUILD_ORDER = ['belt', 'farm', 'bakery', 'mine', 'smithy', 'market', 'house', 'warehouse', 'coop', 'pigsty', 'stable', 'lumber', 'sawmill', 'powdermill', 'printshop', 'potatofarm', 'sheepfarm', 'weaver', 'townhouse'];
+const WORKER_BUILDING_TYPES = new Set(['farm', 'bakery', 'mine', 'smithy', 'market', 'coop', 'pigsty', 'stable', 'lumber', 'sawmill', 'powdermill', 'printshop', 'potatofarm', 'sheepfarm', 'weaver']);
 const STORAGE_TYPES = new Set(['lordCastle', 'warehouse']);
 // Civilio 회의록 "인력 회수 우선순위": 유휴 → 일반 제작(공방) → 일반 채취 → 식량 생산 순으로 회수
 // = 배정은 그 반대 순서. 값이 작을수록 먼저 배정(나중에 회수).
-const STAFF_RANK = { farm: 0, bakery: 0, coop: 0, pigsty: 0, mine: 1, smithy: 2, stable: 2, lumber: 1, market: 3, sawmill: 2, powdermill: 2, printshop: 3, potatofarm: 0, sheepfarm: 1 };
+const STAFF_RANK = { farm: 0, bakery: 0, coop: 0, pigsty: 0, mine: 1, smithy: 2, stable: 2, lumber: 1, market: 3, sawmill: 2, powdermill: 2, printshop: 3, potatofarm: 0, sheepfarm: 1, weaver: 2 };
 const PRIO_LABEL = { 2: '높음', 1: '보통', 0: '낮음', '-1': '가동 중지' };
 
 const TECHS = [
@@ -199,7 +201,7 @@ const DIRS = [{ dx: 1, dy: 0 }, { dx: 0, dy: 1 }, { dx: -1, dy: 0 }, { dx: 0, dy
 
 function buildingFootprint(type) {
   if (type === 'lordCastle') return { w: 4, h: 4 };
-  if (type === 'farm' || type === 'bakery' || type === 'mine' || type === 'warehouse' || type === 'coop' || type === 'pigsty' || type === 'stable' || type === 'lumber' || type === 'powdermill' || type === 'printshop' || type === 'potatofarm' || type === 'sheepfarm') return { w: 2, h: 2 };
+  if (type === 'farm' || type === 'bakery' || type === 'mine' || type === 'warehouse' || type === 'coop' || type === 'pigsty' || type === 'stable' || type === 'lumber' || type === 'powdermill' || type === 'printshop' || type === 'potatofarm' || type === 'sheepfarm' || type === 'weaver') return { w: 2, h: 2 };
   if (type === 'sawmill') return { w: 3, h: 3 };
   if (type === 'smithy' || type === 'market') return { w: 3, h: 3 };
   return { w: 1, h: 1 };
@@ -278,11 +280,12 @@ function buildBlockReason(type) {
   const info = BUILDINGS[type];
   if (!info) return '';
   if (info.tech && !hasTech(info.tech)) return `🔒 ${TECH_BY_ID[info.tech].name} 연구 필요`;
-  if (type === 'house' && state.popCap >= getMaxPopCap()) return '인구 한도 최대치';
+  if ((type === 'house' || type === 'townhouse') && state.popCap >= getMaxPopCap()) return '인구 한도 최대치';
   if (WORKER_BUILDING_TYPES.has(type) && unassignedWorkers() < 1) return '유휴 영지민 부족';
   if (state.gold < info.cost) return '금화 부족';
   if (info.wood && state.wood < info.wood) return `목재 부족 (필요 ${info.wood})`;
   if (info.plank && state.plank < info.plank) return `판자 부족 (필요 ${info.plank})`;
+  if (info.cloth && state.cloth < info.cloth) return `직물 부족 (필요 ${info.cloth})`;
   return '';
 }
 function placeBuilding(c, r, type, dir = 0, free = false, quiet = false) {
@@ -300,12 +303,13 @@ function placeBuilding(c, r, type, dir = 0, free = false, quiet = false) {
     state.counters.consumed.gold += info.cost;
     if (info.wood) { state.wood -= info.wood; state.counters.consumed.wood += info.wood; }
     if (info.plank) { state.plank -= info.plank; state.counters.consumed.plank += info.plank; }
+    if (info.cloth) { state.cloth -= info.cloth; state.counters.consumed.cloth += info.cloth; }
   }
   if (!free && typeof playSfx === 'function') playSfx('click', type === 'belt' ? 0.55 : 1);
   grid[r][c] = { type, footprintW: buildingFootprint(type).w, footprintH: buildingFootprint(type).h, dir, progress: 0, buffer: 0, cycle: 0 };
   if (type === 'belt') grid[r][c].road = free ? 'dirt' : roadTier;
   markGridChanged();
-  if (type === 'house') {
+  if (type === 'house' || type === 'townhouse') {
     recalcPopCap();
     if (!free && !quiet) notify(`주택 건설 완료! (인구 한도 ${state.popCap}/${getMaxPopCap()})`, 'good');
   }
@@ -331,7 +335,7 @@ function removeBuilding(c, r, quiet = false) {
   grid[found.r][found.c] = null;
   markGridChanged();
   if (state.selectedBuilding && state.selectedBuilding.c === found.c && state.selectedBuilding.r === found.r) selectBuilding(null);
-  if (b.type === 'house') recalcPopCap();
+  if (b.type === 'house' || b.type === 'townhouse') recalcPopCap();
   if (!quiet) {
     addFloatingText(found.c, found.r, `+${refund}💰`, '#ffd166');
     notify(`${BUILDINGS[b.type]?.name || b.type} 철거 (환급 💰${refund}${recovered ? `, 보관품 ${recovered}개 회수` : ''})`);
@@ -353,8 +357,8 @@ function moveSelectedBuilding(c, r) {
 }
 function recalcPopCap() {
   let houses = 0;
-  for (const e of buildingsList) if (e.b.type === 'house') houses++;
-  const housingCap = Math.min(MAX_POP_CAP, 10 + houses * 10);
+  for (const e of buildingsList) if (e.b.type === 'house') houses++; else if (e.b.type === 'townhouse') houses += 2.5;   // 고급 주택 = 주택 2.5채
+  const housingCap = Math.min(MAX_POP_CAP, 10 + Math.round(houses * 10));
   state.popCap = Math.min(getMaxPopCap(), housingCap + (Math.max(1, state.estates) - 1) * MAX_POP_CAP);
 }
 

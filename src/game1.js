@@ -6,7 +6,7 @@
 //  · Civilio 방향(창고 중심 저장, 기아 규칙, 인력 회수 우선순위,
 //    단축키 체계, 상위 지도·통계·기술 발전도, 자동화의 자동화)을 접목
 // =====================================================================
-const GAME_VERSION = 'v3.0';
+const GAME_VERSION = 'v3.1';
 const SAVE_KEY_AUTO = 'kingdomBuilder.autosave';
 const SAVE_KEY_SLOT = n => 'kingdomBuilder.slot' + n;
 
@@ -49,7 +49,7 @@ const WALL_BASE = 1000;
 // 능보식 요새(별 모양 성채)로 개축하면 성벽 내구도 2배
 function wallMax() { return WALL_BASE * (state.starFort ? 2 : 1); }
 const REPAIR_COST = 350, REPAIR_WOOD = 25;   // 성벽 수리: 금화 + 목재
-const SELL_PRICE = { wheat: 6, ore: 10, bread: 12, gear: 25, egg: 4, meat: 16, horse: 60, wood: 5, plank: 8, powder: 30, potato: 7, wool: 6, cloth: 30 };
+const SELL_PRICE = { wheat: 6, ore: 10, bread: 14, gear: 30, egg: 5, meat: 18, horse: 70, wood: 5, plank: 8, powder: 30, potato: 7, wool: 6, cloth: 30 };
 // ── 축산물 (v2.4) · 시장 교역 ──
 const LIVESTOCK = ['egg', 'meat', 'horse'];                       // 양계장 · 돼지 농장 · 마구간 생산품
 const GOODS = ['wheat', 'ore', 'bread', 'gear', 'egg', 'meat', 'horse', 'wood', 'plank', 'powder', 'potato', 'wool', 'cloth'];   // 판자·화약·감자·양모·직물: 초기 근대
@@ -103,7 +103,7 @@ function isUnlockedTile(c, r) {
   return i >= 0 && i < state.estates;
 }
 
-// ── 탑 뷰 투영 · 카메라 (v3.0) ──────────────────────────
+// ── 탑 뷰 투영 · 카메라 (v3.1) ──────────────────────────
 // 시뮬레이션은 격자 좌표(px = 칸 × TILE_SIZE)를 그대로 쓰고, 그리기만 위에서 내려다본 정사각 격자로 투영
 // (함수 이름 iso 는 예전 아이소메트릭 시절 이름을 그대로 둠 — 모든 그리기가 이 함수를 거침)
 //  x 는 지도 가운데가 0, y 는 맨 위가 0

@@ -319,9 +319,9 @@ function resourceTipHTML(k) {
     else s += '<br><span class="muted">통계 수집 중…</span>';
     if (FOOD_VALUE[k]) s += `<br>식량 가치 ${FOOD_VALUE[k]} · 보유 식량 합계 ${foodTotal().toFixed(1)}<br><span class="muted">15초마다 식량 ${foodNeed().toFixed(1)} 소비 (달걀 → 빵 → 고기 순)</span>`;
     if (BUY_PRICE[k]) s += `<br><span class="muted">시장 구매 💰${BUY_PRICE[k]} · ${HIRE_COST[k]}개 → 영지민 1명</span>`;
-    if (SELL_PRICE[k]) s += `<br><span class="muted">시장 단가 💰${SELL_PRICE[k]}</span>`;
+    if (SELL_PRICE[k]) s += `<br><span class="muted">시장 단가 💰${sellPrice(k)}</span>`;
     const sub = isEarlyModern() && { wood: 'plank', gear: 'powder' }[k];
-    if (sub) { const y = rates()[sub]; s += `<hr style="border-color:#4a3a28;margin:5px 0">${RES[sub].icon} <b>${RES[sub].name}</b> ${Math.floor(state[sub])}${y ? ` · 순변화 ${y.net >= 0 ? '+' : ''}${y.net.toFixed(1)}/분` : ''}<br><span class="muted">${sub === 'plank' ? '풍차 제재소: 목재 2 → 판자 3 · 근대 시설·요새 재료' : '화약 공방: 목재 2 → 화약 1 · 화승총병 징집 3 · 싸울 때 1인당 1'} · 단가 💰${SELL_PRICE[sub]}</span>`; }
+    if (sub) { const y = rates()[sub]; s += `<hr style="border-color:#4a3a28;margin:5px 0">${RES[sub].icon} <b>${RES[sub].name}</b> ${Math.floor(state[sub])}${y ? ` · 순변화 ${y.net >= 0 ? '+' : ''}${y.net.toFixed(1)}/분` : ''}<br><span class="muted">${sub === 'plank' ? '풍차 제재소: 목재 2 → 판자 3 · 근대 시설·요새 재료' : '화약 공방: 목재 2 → 화약 1 · 화승총병 징집 3 · 싸울 때 1인당 1'} · 단가 💰${sellPrice(sub)}</span>`; }
     return s;
   }
   if (k === 'food') {

@@ -134,3 +134,17 @@ function renderEM2() {
   m += `</div>`;
   if (mp.innerHTML !== m) mp.innerHTML = m;
 }
+
+// ── 개선 (v3.1) ──
+// 금화: 일하는 시장이 많을수록 단가가 오름 (시장 1곳 기준, 추가 1곳당 +5%, 최대 +15%)
+function sellPrice(k) { const m = typeof staffedCount === 'function' ? Math.min(4, staffedCount('market')) : 1; return Math.round(SELL_PRICE[k] * (1 + 0.05 * Math.max(0, m - 1))); }
+// 창병 방진: 적의 약 25%는 기병 — 창병 1명당 적 기병 전투력 0.5를 막음 (초기 근대)
+const ENEMY_CAV_SHARE = 0.25;
+function pikeVsCav(enemy) { return isEarlyModern() ? Math.min(pikeCount() * 0.5, Math.max(0, enemy) * ENEMY_CAV_SHARE) : 0; }
+// 성벽 석공: 성벽이 서 있는 동안 저절로 조금씩 보수 (초당 0.4, 웨이브당 약 18) — 누적 피해로 갑자기 무너지는 구간 완화
+const MASON_RATE = 0.4;
+function wallMasonTick(dt) {
+  if (state.gameOver || !(state.wallHp > 0) || state.wallHp >= wallMax()) return;
+  state.masonAcc = (state.masonAcc || 0) + MASON_RATE * dt * (state.starFort ? 1.5 : 1);
+  if (state.masonAcc >= 1) { const n = Math.floor(state.masonAcc); state.masonAcc -= n; state.wallHp = Math.min(wallMax(), state.wallHp + n); }
+}
