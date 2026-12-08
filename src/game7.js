@@ -178,7 +178,7 @@ function renderSettings() {
     ${soundRow('bgmOn', 'bgmVol', '🎵', '배경음', 'CIVILIO — Kingdom Building · 게임이 끝날 때까지 반복 (기본 30%)')}
     ${soundRow('ambOn', 'ambVol', '🌾', '환경음', '일하는 대장간 망치질 · 밀 농장 낫질 · 빵집 오븐 · 광산 광차 — 화면 가운데·확대할수록 크게 · 빗소리·눈바람')}
     ${soundRow('uiOn', 'uiVol', '🔔', '효과음', '버튼 클릭 · 시설 건설/철거 등 조작음')}
-    <div class="row-btns" style="margin-top:14px"><button class="btn2 red" onclick="confirmRestartGame()">🔄 처음부터 다시하기</button></div>`;
+    <div class="row-btns" style="margin-top:14px"><button class="btn2" onclick="closeModal();startTutorial()">📘 튜토리얼 다시 보기</button><button class="btn2 red" onclick="confirmRestartGame()">🔄 처음부터 다시하기</button></div>`;
 }
 // ── 사운드 (전체 · 배경음 · 환경음 · 효과음 믹서) ─────────────
 //  배경음: 사용자 제공 BGM, 게임이 끝날 때까지 무한 반복 (다른 탭에서도 계속 재생 — 추후 시대 변경 시 곡 교체 예정)
@@ -538,6 +538,7 @@ function startNewGame() {
   beginSession();
   notify('새로운 영지 운영을 시작합니다. 💡 왼쪽 위 안내와 오른쪽 "다음에 할 일"을 참고하세요.', 'good');
   toast('🏰 영지 운영 시작! H 키로 조작법을 볼 수 있습니다.', 'good');
+  if (!settings.tutorialDone) startTutorial();
 }
 function continueGame() { const p = readSlot(SAVE_KEY_AUTO); if (p) applyPayload(p, '자동 저장'); }
 function newWorld() {
@@ -582,7 +583,7 @@ function loop(now) {
       while (total > 0) { const step = Math.min(0.1, total); update(step); total -= step; }
     }
     uiTimer += realDt; miniTimer += realDt; saveTimer += realDt;
-    if (uiTimer >= 0.2) { uiTimer = 0; updateUI(); if (mouse.inCanvas && mouse.down === null) updateTip(); }
+    if (uiTimer >= 0.2) { uiTimer = 0; updateUI(); tutorialTick(); if (mouse.inCanvas && mouse.down === null) updateTip(); }
     if (miniTimer >= 0.25) { miniTimer = 0; drawMinimap(); }
     if (saveTimer >= 30) { saveTimer = 0; autosave(); }
   }
@@ -615,3 +616,56 @@ newWorld();
 })();
 refreshSpeedUI();
 requestAnimationFrame(loop);
+
+// ── 첫 플레이 튜토리얼 (4단계, 조건을 채우면 자동으로 다음 단계) ──────────
+const TUT_STEPS = [
+  { title: '길 도구 고르기', text: '물자는 <b>길</b>을 따라 옮겨집니다. 오른쪽 <b>흙길</b> 버튼을 누르거나 <kbd>1</kbd> 키를 누르세요.',
+    el: () => document.getElementById('tool-belt'), done: () => state.selectedTool === 'belt' || anyBakeryLinked() },
+  { title: '빵집 → 영주성 잇기', text: '빛나는 <b>빵집</b>에서 <b>영주성</b>까지 마우스로 끌어 길을 까세요. 빵이 영주성 창고로 모이면 영지민이 먹을 수 있습니다.',
+    world: () => ['bakery', 'lordCastle'], done: () => anyBakeryLinked() },
+  { title: '영지민 모집', text: '<b>👑 영지</b> 탭에서 <b>영지민 모집</b>을 누르세요. 영지민은 시설에서 일하고, 식량 3과 금화 10이 듭니다.',
+    el: () => document.querySelector('.tabs button[data-tab="estate"]').classList.contains('active') ? document.getElementById('btn-peasant') : document.querySelector('.tabs button[data-tab="estate"]'),
+    done: () => state.pop > tut.pop0 },
+  { title: '기술 연구', text: '위쪽 <b>🔬 연구</b> 칸(또는 <kbd>T</kbd>)에서 기술을 하나 연구하세요. 기술은 창고·수레·자동화를 열어 줍니다.',
+    el: () => document.getElementById('research-pill'), done: () => !!state.research || Object.keys(state.tech).length > 0 }
+];
+const tut = { step: -1, pop0: 0, glow: null };
+function anyBakeryLinked() { return buildingsList.some(e => e.b.type === 'bakery' && storageRoute(e.b, e.c, e.r)); }
+function startTutorial() {
+  tut.step = 0; tut.pop0 = state.pop;
+  let box = document.getElementById('tutorial');
+  if (!box) { box = document.createElement('div'); box.id = 'tutorial'; document.body.appendChild(box); }
+  renderTutorial();
+}
+function endTutorial(done) {
+  tut.step = -1; settings.tutorialDone = true; saveSettings();
+  if (tut.glow) { tut.glow.classList.remove('tut-glow'); tut.glow = null; }
+  const box = document.getElementById('tutorial'); if (box) box.remove();
+  if (done) toast('📘 튜토리얼 완료! 이제 "다음에 할 일"을 따라 영지를 키워 보세요.', 'good');
+}
+function renderTutorial() {
+  const box = document.getElementById('tutorial'), s = TUT_STEPS[tut.step]; if (!box || !s) return;
+  box.innerHTML = `<div class="tut-h">📘 튜토리얼 <b>${tut.step + 1}/${TUT_STEPS.length}</b> · ${s.title}</div><div class="tut-t">${s.text}</div>
+    <div class="tut-b"><span class="tut-dots">${TUT_STEPS.map((_, i) => `<i class="${i < tut.step ? 'ok' : i === tut.step ? 'on' : ''}"></i>`).join('')}</span><button class="btn2" onclick="endTutorial(false)">건너뛰기</button></div>`;
+}
+function tutorialTick() {
+  if (tut.step < 0 || !gameStarted) return;
+  const s = TUT_STEPS[tut.step];
+  if (s.done()) {
+    tut.step++;
+    if (tut.step >= TUT_STEPS.length) { endTutorial(true); return; }
+    if (TUT_STEPS[tut.step].title === '영지민 모집') tut.pop0 = state.pop;
+    renderTutorial(); playSfx('click', 0.6);
+    return tutorialTick();
+  }
+  const el = s.el ? s.el() : null;
+  if (el !== tut.glow) { if (tut.glow) tut.glow.classList.remove('tut-glow'); tut.glow = el; if (el) el.classList.add('tut-glow'); }
+}
+// 캔버스 위 강조 (빵집·영주성)
+function drawTutorialMarks() {
+  if (tut.step < 0) return;
+  const s = TUT_STEPS[tut.step]; if (!s.world) return;
+  const types = s.world(), pulse = 2 + Math.sin(performance.now() / 180) * 1.2;
+  for (const e of buildingsList) if (types.includes(e.b.type) && estateIndexAt(e.c, e.r) === 0)
+    outlineDiamond(e.c, e.r, buildingFootprint(e.b.type), null, '#ffe27a', pulse);
+}

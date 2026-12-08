@@ -702,6 +702,7 @@ function draw() {
     }
   });
   drawPreview();
+  drawTutorialMarks();
   drawWeather();
 
   // 비네트 (분위기)
