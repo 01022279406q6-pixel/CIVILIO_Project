@@ -160,16 +160,12 @@ function refreshInspector() {
     const kind = b.type === 'farm' ? 'wheat' : 'ore';
     const rr = rawRoute(b, sel.c, sel.r);
     kv.push(['생산', `${RES[kind].icon} 3초당 1개`], ['보관 스택', `${Math.floor(+b[kind + 'Stack'] || 0)}개`],
-      ['운송', rr.route ? routeTxt(rr.route, rr.toStorage ? '저장소' : (b.type === 'farm' ? '빵집' : '대장간')) : routeTxt(null)]);
+      ['운송', rr.route ? routeTxt(rr.route, rr.toStorage ? '저장소' : (b.type === 'farm' ? '빵집·사료 시설' : '대장간')) : routeTxt(null)]);
     if (!rr.route) kv.push(['도움말', `<span class="muted">${b.type === 'farm' ? '빵집' : '대장간'}까지 길을 이으세요</span>`]);
-  } else if (RAW_LIVESTOCK[b.type]) {
-    const { kind, t } = RAW_LIVESTOCK[b.type], sr = storageRoute(b, sel.c, sel.r);
-    kv.push(['생산', `${RES[kind].icon} ${t}초당 1개`], ['식량 가치', `${FOOD_VALUE[kind]} / 개`], ['보관 스택', `${Math.floor(+b[kind + 'Stack'] || 0)}개`], ['운송', routeTxt(sr, '저장소')]);
-    if (!sr) kv.push(['도움말', '<span class="muted">영주성·창고까지 길을 이으세요</span>']);
   } else if (PROCESSORS[b.type]) {
-    const { input: inp, output: out, t: pt } = PROCESSORS[b.type];
+    const { input: inp, output: out, t: pt, need, n } = PROCESSORS[b.type];
     const sr = storageRoute(b, sel.c, sel.r);
-    kv.push(['공정', `${RES[inp].icon}2 → ${RES[out].icon}1 (${pt}초)`], ['원료', `${RES[inp].icon} ${Math.floor(b.buffer || 0)} / 2`], ['보관 스택', `${RES[out].icon} ${Math.floor(+b[out + 'Stack'] || 0)}개`],
+    kv.push(['공정', `${RES[inp].icon}${need} → ${RES[out].icon}${n} (${pt}초)${FOOD_VALUE[out] ? ` · 식량 가치 ${FOOD_VALUE[out]}/개` : ''}`], [inp === 'wheat' && b.type !== 'bakery' ? '사료(밀)' : '원료', `${RES[inp].icon} ${Math.floor(b.buffer || 0)} / ${need}`], ['보관 스택', `${RES[out].icon} ${Math.floor(+b[out + 'Stack'] || 0)}개`],
       ['누적 생산', `${b.cycle || 0}개`], ['저장소 연결', routeTxt(sr, '저장소')]);
     if (hasTech('storage')) kv.push(['원료 반출', sr ? '<span class="good">창고 재고 사용 가능</span>' : '<span class="muted">저장소 연결 시 가능</span>']);
   } else if (b.type === 'market') {
@@ -207,13 +203,16 @@ function startMove() {
 function computeAdvice() {
   const out = [];
   if (state.starving) out.push(`<span class="warn">⚠️ 기아 진행 중 — ${Math.ceil(STARVE_LIMIT - state.starveTimer)}초 후 인구 감소. 식량(달걀·빵·고기)을 확보하세요.</span>`);
-  let bakeryNoRoute = false, smithyNoRoute = false, rawNoRoute = false, nostaff = 0, paused = 0;
+  let bakeryNoRoute = false, smithyNoRoute = false, rawNoRoute = false, animalNoRoute = false, feedWait = false, nostaff = 0, paused = 0;
   for (const e of buildingsList) {
     const st = facilityStatus.get(e.b);
     if (st === 'nostaff') nostaff++;
     if (st === 'paused') paused++;
-    if (st === 'noroute') { if (e.b.type === 'bakery') bakeryNoRoute = true; else if (e.b.type === 'smithy') smithyNoRoute = true; else rawNoRoute = true; }
+    if (st === 'noroute') { if (e.b.type === 'bakery') bakeryNoRoute = true; else if (e.b.type === 'smithy') smithyNoRoute = true; else if (PROCESSORS[e.b.type]) animalNoRoute = true; else rawNoRoute = true; }
+    if (st === 'wait' && (e.b.type === 'coop' || e.b.type === 'pigsty' || e.b.type === 'stable')) feedWait = true;
   }
+  if (feedWait) out.push('🌾 양계장·돼지 농장·마구간에 <b>사료(밀)</b>가 없습니다. 밀 농장과 길로 잇거나, 저장시설 기술로 창고의 밀을 쓰세요.');
+  if (animalNoRoute) out.push('🐔 축산 시설 → 영주성(또는 창고)까지 길을 이으면 달걀·고기·말이 모입니다.');
   if (bakeryNoRoute) out.push('🍞 빵집 → 영주성(또는 창고)까지 <b>길</b>을 이으세요. 빵이 빵집에 쌓이고 있습니다.');
   if (smithyNoRoute) out.push('⚔️ 대장간 → 영주성까지 길을 이으면 무구가 창고로 모입니다.');
   if (rawNoRoute) out.push('🌾 농장·광산이 가공 시설과 연결되지 않았습니다.');
@@ -254,7 +253,10 @@ function updateUI(force) {
 
   // 상태 줄
   if (state.raidsEnabled) {
-    $('wave-info').textContent = inGrace() ? `🕊️ 유예 Wave ${state.wave}/${GRACE_WAVES} · ${Math.ceil(state.waveTimer)}초` : `⚔️ Wave ${state.wave} · ${Math.ceil(state.waveTimer)}초`;
+    const ri = raidInfo();
+    $('wave-info').textContent = inGrace() ? `🕊️ 유예 Wave ${state.wave}/${GRACE_WAVES} · ${Math.ceil(state.waveTimer)}초` : `${ri.strong ? '⚠️ 대습격' : '⚔️'} Wave ${state.wave} · ${Math.ceil(state.waveTimer)}초`;
+    $('wave-pill').classList.toggle('strong', !inGrace() && ri.strong);
+    $('wave-pill').title = inGrace() ? `초반 유예 — Wave ${GRACE_WAVES + 1}부터 습격` : `다음 습격 전투력 약 ${ri.power} (기본 ${ri.base}${ri.notes.length ? ' · ' + ri.notes.join(' · ') : ''})\n우리 전투력 ${armyPower()} · 성벽 ${Math.max(0, state.wallHp)}/${WALL_MAX}\n${STRONG_EVERY}웨이브마다 대습격(×${STRONG_MULT}, 전리품 2배) · 눈 오는 날 ×0.7 · 비 오는 날 ×0.85`;
     $('wave-bar').style.width = `${(1 - state.waveTimer / WAVE_INTERVAL) * 100}%`;
   } else { $('wave-info').textContent = '🕊️ 평화 모드 (습격 없음)'; $('wave-bar').style.width = '0%'; }
   $('starve-pill').style.display = state.starving ? 'flex' : 'none';

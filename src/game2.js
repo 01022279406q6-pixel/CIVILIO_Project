@@ -53,9 +53,9 @@ const BUILDINGS = {
   smithy:    { name: '대장간',   cost: 70, color: '#7a3b3b', icon: '⚔️', key: '5', desc: '영지민 1 · 철광석 2 → 무구 1 (5초) → 영주성·창고' },
   market:    { name: '시장',     cost: 60, color: '#2e6b4e', icon: '💰', key: '6', desc: '영지민 1 · 판매 활성화 (자동 판매 거점)' },
   house:     { name: '영지 주택', cost: 40, color: '#5c4332', icon: '🏠', key: '7', desc: '인구 한도 +10' },
-  coop:      { name: '양계장',   cost: 45, color: '#a88a3a', icon: '🐔', key: '⇧1', desc: '영지민 1 · 4초마다 달걀 1 → 영주성·창고 (식량 0.5)' },
-  pigsty:    { name: '돼지 농장', cost: 70, color: '#8a5a4a', icon: '🐖', key: '⇧2', desc: '영지민 1 · 7초마다 고기 1 → 영주성·창고 (식량 2)' },
-  stable:    { name: '마구간',   cost: 90, color: '#6a4a30', icon: '🐴', key: '⇧3', desc: '영지민 1 · 밀 2 → 말 1 (15초) → 영주성·창고 · 기병 징집·교역용' },
+  coop:      { name: '양계장',   cost: 45, color: '#a88a3a', icon: '🐔', key: '⇧1', desc: '영지민 1 · 사료 밀 1 → 달걀 2 (8초) → 영주성·창고 (식량 0.5)' },
+  pigsty:    { name: '돼지 농장', cost: 70, color: '#8a5a4a', icon: '🐖', key: '⇧2', desc: '영지민 1 · 사료 밀 1 → 고기 1 (7초) → 영주성·창고 (식량 2)' },
+  stable:    { name: '마구간',   cost: 70, color: '#6a4a30', icon: '🐴', key: '⇧3', desc: '영지민 1 · 밀 2 → 말 1 (15초) → 영주성·창고 · 기병 징집·교역용' },
   warehouse: { name: '창고',     cost: 80, color: '#6b5434', icon: '📦', key: '8', desc: '중앙 저장소 · 생산품 수납 · 연결된 공방에 원료 반출', tech: 'storage' }
 };
 // ── 길 등급 ── speed: 등급별 운반 속도 배율 (흙길 1.0 · 돌길 1.4 · 포장도로 1.8)
@@ -251,7 +251,7 @@ function removeBuilding(c, r, quiet = false) {
   // 시설에 보관 중이던 스택·원료는 창고 재고로 회수 (손실 방지)
   const back = {};
   for (const k of GOODS) back[k] = +b[k + 'Stack'] || 0;
-  if (b.type === 'bakery' || b.type === 'stable') back.wheat += (+b.buffer || 0);
+  if (PROCESSORS[b.type]) back[PROCESSORS[b.type].input] += (+b.buffer || 0);
   if (b.type === 'smithy') back.ore += (+b.buffer || 0);
   let recovered = 0;
   for (const k in back) { if (back[k] > 0) { state[k] += back[k]; recovered += back[k]; } }
@@ -421,16 +421,54 @@ function findRoute(c, r, source, targetTypes) {
   routeCache.set(cacheKey, result);
   return result;
 }
-const SET_BAKERY = new Set(['bakery', 'stable']);   // 밀 → 빵집 또는 마구간(사료)
+const SET_BAKERY = new Set(['bakery', 'stable', 'coop', 'pigsty']);   // 밀 → 빵집·마구간·양계장·돼지 농장(사료)
 const SET_SMITHY = new Set(['smithy']);
+const FEED_CAP = 6;   // 원료가 이만큼 쌓인 시설은 건너뛰고 다음으로 가까운 시설에 보냄
+// 길로 닿는 모든 대상 시설과 그 경로 (가까운 순). 캐시는 길·건물이 바뀔 때 비워짐
+function findAllRoutes(c, r, source, targetTypes) {
+  const cacheKey = `${c},${r}>>${[...targetTypes].join('/')}`;
+  if (routeCache.has(cacheKey)) return routeCache.get(cacheKey);
+  const size = buildingFootprint(source.type), queue = [], previous = new Map(), keyOf = (x, y) => y * COLS + x;
+  for (let y = r - 1; y <= r + size.h; y++) for (let x = c - 1; x <= c + size.w; x++) {
+    const edge = ((x === c - 1 || x === c + size.w) && y >= r && y < r + size.h) || ((y === r - 1 || y === r + size.h) && x >= c && x < c + size.w);
+    if (!edge || x < 0 || y < 0 || x >= COLS || y >= ROWS) continue;
+    if (grid[y][x]?.type === 'belt') { const k = keyOf(x, y); if (!previous.has(k)) { previous.set(k, -1); queue.push({ x, y }); } }
+  }
+  const out = [], seen = new Set();
+  for (let qi = 0; qi < queue.length; qi++) {
+    const cur = queue[qi];
+    for (const d of DIRS) {
+      const x = cur.x + d.dx, y = cur.y + d.dy;
+      if (x < 0 || y < 0 || x >= COLS || y >= ROWS) continue;
+      const o = occ[y][x];
+      if (o && o.building !== source && targetTypes.has(o.building.type) && !seen.has(o.building)) {
+        seen.add(o.building);
+        const path = [{ c: x, r: y }];
+        let k = keyOf(cur.x, cur.y);
+        while (k !== -1) { path.unshift({ c: k % COLS, r: Math.floor(k / COLS) }); k = previous.get(k); }
+        out.push({ b: o.building, path });
+      }
+      if (grid[y][x]?.type !== 'belt') continue;
+      const k = keyOf(x, y);
+      if (previous.has(k)) continue;
+      previous.set(k, keyOf(cur.x, cur.y));
+      queue.push({ x, y });
+    }
+  }
+  routeCache.set(cacheKey, out);
+  return out;
+}
 function rawRoute(b, c, r) {
-  const primary = findRoute(c, r, b, b.type === 'farm' ? SET_BAKERY : SET_SMITHY);
-  if (primary) return { route: primary, toStorage: false };
+  const all = findAllRoutes(c, r, b, b.type === 'farm' ? SET_BAKERY : SET_SMITHY);
+  const want = all.find(t => (+t.b.buffer || 0) < FEED_CAP && prioOf(t.b) >= 0);
+  if (want) return { route: want.path, toStorage: false };
+  if (all.length && !hasTech('storage')) return { route: all[0].path, toStorage: false };
+  const primary = all.length ? all[0].path : null;
   if (hasTech('storage')) {
     const s = findRoute(c, r, b, STORAGE_TYPES);
     if (s) return { route: s, toStorage: true };
   }
-  return { route: null, toStorage: false };
+  return { route: primary, toStorage: false };
 }
 function storageRoute(b, c, r) { return findRoute(c, r, b, STORAGE_TYPES); }
 function itemSpeed() { return hasTech('cart') ? 88 : 55; }

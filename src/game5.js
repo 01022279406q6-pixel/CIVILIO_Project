@@ -244,7 +244,7 @@ function resourceTipHTML(k) {
     return s;
   }
   if (k === 'pop') return `<b>👥 인구</b> ${state.pop} / ${state.popCap} (최대 ${getMaxPopCap()})<br>병사 ${state.army} · 노동 가능 ${availableWorkers()}<br>시설 필요 인력 ${workerDemand()} · 유휴 ${unassignedWorkers()}<br><span class="muted">인력이 모자라면 식량 → 채취 → 공방 → 시장 순으로 배정</span>`;
-  if (k === 'army') return `<b>🛡️ 병사</b> ${state.army} (보병 ${state.army - (state.cavalry || 0)} · 🐎 기병 ${state.cavalry || 0})<br>전투력 <b>${armyPower()}</b> — 기병은 2배<br>성벽이 무너진 뒤 습격을 막습니다.<br><span class="muted">${inGrace() ? `초반 유예 중 — Wave ${GRACE_WAVES + 1}부터 습격` : `다음 적 전투력 ≈ ${state.wave * 3 + Math.floor(state.pop / 15)}`}</span>`;
+  if (k === 'army') return `<b>🛡️ 병사</b> ${state.army} (보병 ${state.army - (state.cavalry || 0)} · 🐎 기병 ${state.cavalry || 0})<br>전투력 <b>${armyPower()}</b> — 기병은 2배<br>성벽이 무너진 뒤 습격을 막습니다.<br><span class="muted">${inGrace() ? `초반 유예 중 — Wave ${GRACE_WAVES + 1}부터 습격` : `다음 적 전투력 ≈ ${raidInfo().power}${raidInfo().notes.length ? ' (' + raidInfo().notes.join(' · ') + ')' : ''}`}</span>`;
   if (k === 'wall') return `<b>🧱 성벽</b> ${state.wallHp}/${WALL_MAX}<br>성벽이 있으면 습격 피해를 성벽이 받습니다.<br>수리: 💰${REPAIR_COST} → HP +${repairAmount()}`;
   return '';
 }

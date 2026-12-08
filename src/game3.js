@@ -15,8 +15,14 @@ function drainStack(b, stackKey, kind, route, dt) {
   }
 }
 // 가공 시설: 원료 2 → 생산품 1
-const PROCESSORS = { bakery: { input: 'wheat', output: 'bread', t: 5 }, smithy: { input: 'ore', output: 'gear', t: 5 }, stable: { input: 'wheat', output: 'horse', t: 15 } };
-const RAW_LIVESTOCK = { coop: { kind: 'egg', t: 4 }, pigsty: { kind: 'meat', t: 7 } };
+// 가공 시설: 원료 need개 → 생산품 n개 (t초). 양계장·돼지 농장은 밀을 사료로 쓴다
+const PROCESSORS = {
+  bakery: { input: 'wheat', need: 2, output: 'bread', n: 1, t: 5 },
+  smithy: { input: 'ore',   need: 2, output: 'gear',  n: 1, t: 5 },
+  stable: { input: 'wheat', need: 2, output: 'horse', n: 1, t: 15 },
+  coop:   { input: 'wheat', need: 1, output: 'egg',   n: 2, t: 8 },
+  pigsty: { input: 'wheat', need: 1, output: 'meat',  n: 1, t: 7 }
+};
 function productionTick(b, c, r, dt, staffed) {
   if (!WORKER_BUILDING_TYPES.has(b.type)) return;
   if (prioOf(b) < 0) { setStatus(b, 'paused'); return; }
@@ -30,32 +36,25 @@ function productionTick(b, c, r, dt, staffed) {
     const rr = rawRoute(b, c, r);
     drainStack(b, stackKey, kind, rr.route, dt);
     setStatus(b, rr.route ? 'ok' : 'noroute');
-  } else if (RAW_LIVESTOCK[b.type]) {   // 양계장·돼지 농장: 원료 없이 생산 → 저장소(영주성·창고)
-    const { kind, t } = RAW_LIVESTOCK[b.type], stackKey = kind + 'Stack';
-    b.progress += dt / t;
-    if (b.progress >= 1) { b.progress -= 1; P[kind]++; b[stackKey] = (+b[stackKey] || 0) + 1; }
-    const route = storageRoute(b, c, r);
-    drainStack(b, stackKey, kind, route, dt);
-    setStatus(b, route ? 'ok' : 'noroute');
   } else if (PROCESSORS[b.type]) {
-    const { input, output, t: ptime } = PROCESSORS[b.type];
+    const { input, output, t: ptime, need, n } = PROCESSORS[b.type];
     const stackKey = output + 'Stack';
     const outRoute = storageRoute(b, c, r);
     // 저장시설 기술: 저장소(영주성·창고)와 도로로 연결되어 있으면 중앙 재고의 원료를 꺼내 씀
-    if (hasTech('storage') && (b.buffer || 0) < 2 && state[input] > 0 && outRoute) {
+    if (hasTech('storage') && (b.buffer || 0) < Math.max(2, need) && state[input] >= 1 && outRoute) {
       b.pullT = (b.pullT || 0) + dt;
       if (b.pullT >= 0.5) { b.pullT = 0; state[input] -= 1; b.buffer = (b.buffer || 0) + 1; }
     }
-    if ((b.buffer || 0) >= 2) {
-      b.progress += dt / ptime; // 빵·무구 5초 (원본) · 말 15초
+    if ((b.buffer || 0) >= need) {
+      b.progress += dt / ptime; // 빵·무구 5초 (원본) · 말 15초 · 달걀 8초 · 고기 7초
       if (b.progress >= 1) {
-        b.buffer -= 2; b.progress = 0; b.cycle = (b.cycle || 0) + 1;
-        C[input] += 2; P[output]++;
-        b[stackKey] = (+b[stackKey] || 0) + 1;
+        b.buffer -= need; b.progress = 0; b.cycle = (b.cycle || 0) + 1;
+        C[input] += need; P[output] += n;
+        b[stackKey] = (+b[stackKey] || 0) + n;
       }
     }
     drainStack(b, stackKey, output, outRoute, dt);
-    if ((b.buffer || 0) < 2 && !(b.progress > 0)) setStatus(b, 'wait');
+    if ((b.buffer || 0) < need && !(b.progress > 0)) setStatus(b, 'wait');
     else setStatus(b, outRoute ? 'ok' : 'noroute');
   } else if (b.type === 'market') {
     setStatus(b, 'ok');
@@ -86,8 +85,7 @@ function moveItems(dt) {
       it.x += d.dx * speed * dt; it.y += d.dy * speed * dt;
       continue;
     }
-    if (b && (b.type === 'bakery' || b.type === 'stable') && it.kind === 'wheat') b.buffer = (b.buffer || 0) + 1;
-    else if (b && b.type === 'smithy' && it.kind === 'ore') b.buffer = (b.buffer || 0) + 1;
+    if (b && PROCESSORS[b.type] && PROCESSORS[b.type].input === it.kind) b.buffer = (b.buffer || 0) + 1;
     else if (RES[it.kind]) state[it.kind] += 1; // 영주성·창고·기타 → 중앙 재고
     items.splice(i, 1);
   }
@@ -140,6 +138,10 @@ function endWave() {
     notify(left > 0 ? `🕊️ 초반 유예 — Wave ${state.wave} 습격 없음 (유예 ${left}웨이브 남음)` : `🕊️ 초반 유예가 끝났습니다. 다음 웨이브부터 도적단이 습격합니다! 성벽과 병사를 준비하세요.`, left > 0 ? '' : 'warn', left === 0);
   } else triggerRaid();
   state.wave += 1; state.waveTimer = WAVE_INTERVAL;
+  if (state.raidsEnabled && !inGrace() && !state.gameOver) {
+    if (isStrongWave()) notify(`⚠️ 대습격 예고 — 이번 Wave ${state.wave}에는 도적단이 ${STRONG_MULT}배로 몰려옵니다! (${WAVE_INTERVAL}초 후)`, 'warn', true);
+    else if (isStrongWave(state.wave + 1)) notify(`📯 척후병 보고: 다음 Wave ${state.wave + 1}에 대습격이 올 것입니다.`, 'warn', true);
+  }
 }
 let lastRaidAt = -999;
 function siegeActive() {
@@ -147,14 +149,36 @@ function siegeActive() {
   if (inGrace()) return false;
   return state.waveTimer <= SIEGE_LEAD || (state.time >= lastRaidAt && state.time - lastRaidAt < SIEGE_AFTER);
 }
+// 습격 세기: 10웨이브마다 대습격(×2), 날씨 보정 — 눈 오는 날 ×0.7(눈길), 비 오는 날 ×0.85(진흙)
+const STRONG_EVERY = 10, STRONG_MULT = 2;
+const RAID_WEATHER = { clear: 1, rain: 0.85, snow: 0.7 };
+function isStrongWave(w = state.wave) { return w % STRONG_EVERY === 0; }
+function raidInfo(w = state.wave) {
+  const base = w * 3 + Math.floor(state.pop / 15), strong = isStrongWave(w), wk = weatherKind();
+  const power = Math.max(1, Math.round(base * (strong ? STRONG_MULT : 1) * RAID_WEATHER[wk]));
+  const notes = [];
+  if (strong) notes.push(`⚠️ 대습격 ×${STRONG_MULT}`);
+  if (wk !== 'clear') notes.push(`${WEATHER[wk].icon} ${WEATHER[wk].name} ×${RAID_WEATHER[wk]}`);
+  return { power, base, strong, notes };
+}
+// 대습격 예고: 대습격 웨이브가 시작될 때와 15초 남았을 때
+let strongWarnedAt = -1;
+function strongRaidWarnings() {
+  if (!state.raidsEnabled || inGrace() || !isStrongWave()) return;
+  if (state.waveTimer <= 15 && strongWarnedAt !== state.wave) {
+    strongWarnedAt = state.wave;
+    const ri = raidInfo();
+    notify(`⚠️ 대습격 15초 전! 도적단 전투력 약 ${ri.power} (${ri.notes.join(' · ')}) — 성벽을 수리하고 병력을 모으세요.`, 'warn', true);
+  }
+}
 function triggerRaid() {
   if (state.gameOver) return;
   lastRaidAt = state.time;
-  const enemyPower = state.wave * 3 + Math.floor(state.pop / 15);
+  const ri = raidInfo(), enemyPower = ri.power, tag = ri.notes.length ? ` [${ri.notes.join(' · ')}]` : '';
   if (state.wallHp > 0) {
     const damage = Math.min(state.wallHp, enemyPower);
     state.wallHp = Math.max(0, state.wallHp - enemyPower);
-    notify(`도적단(전투력 ${enemyPower}) 습격! 성벽 -${damage} (HP ${state.wallHp}/${WALL_MAX}). 병사 피해 없음.`, state.wallHp > 0 ? '' : 'warn', state.wallHp <= 300);
+    notify(`${ri.strong ? '⚠️ 대습격! ' : ''}도적단(전투력 ${enemyPower})${tag} 습격! 성벽 -${damage} (HP ${state.wallHp}/${WALL_MAX}). 병사 피해 없음.`, state.wallHp > 0 ? '' : 'warn', state.wallHp <= 300);
     if (state.wallHp <= 0) {
       notify('성벽이 파괴되었습니다! 수리 전까지 병사가 직접 피해를 받습니다.', 'warn', true);
       if (state.army <= 0) triggerGameOver();
@@ -164,18 +188,18 @@ function triggerRaid() {
   const baseCasualties = Math.round(enemyPower / 10);
   const power = armyPower();
   if (power >= enemyPower) {
-    const loot = state.wave * 30;
+    const loot = state.wave * 30 * (ri.strong ? 2 : 1);
     state.gold += loot; state.counters.produced.gold += loot;
     const dead = loseTroops(baseCasualties);
     state.pop = Math.max(MIN_POP, state.pop - dead);
-    notify(`도적단(전투력 ${enemyPower}) 격퇴! 전리품 💰${loot}${dead ? ` · 병사 ${dead}명 전사` : ' · 피해 없음'}`, 'good', true);
+    notify(`${ri.strong ? '⚠️ 대습격 ' : ''}도적단(전투력 ${enemyPower})${tag} 격퇴! 전리품 💰${loot}${dead ? ` · 병사 ${dead}명 전사` : ' · 피해 없음'}`, 'good', true);
   } else {
     const lossGold = Math.min(state.gold, state.wave * 25);
     state.gold -= lossGold; state.counters.consumed.gold += lossGold;
     const extraLoss = Math.ceil((enemyPower - power) / 2);
     const totalDead = loseTroops(baseCasualties + extraLoss);
     state.pop = Math.max(MIN_POP, state.pop - totalDead);
-    notify(`방어 실패! (적 ${enemyPower}) 금화 ${lossGold} 약탈 · 병사 ${totalDead}명 전사`, 'warn', true);
+    notify(`방어 실패! (적 ${enemyPower}${tag}) 금화 ${lossGold} 약탈 · 병사 ${totalDead}명 전사`, 'warn', true);
   }
   if (state.wallHp <= 0 && state.army <= 0) triggerGameOver();
 }
@@ -198,6 +222,7 @@ function update(dt) {
   state.time += dt;
   if (state.raidsEnabled) {
     state.waveTimer -= dt;
+    strongRaidWarnings();
     if (state.waveTimer <= 0) endWave();
   }
   if (state.research) {
@@ -360,8 +385,8 @@ function sellManual(kind, amount) {
   doSell(kind, amount);
   updateUI(true);
 }
-// 기병: 병사(army)의 일부. 말 1 + 무구 2 + 식량 4.5로 징집, 전투력 2배
-const CAVALRY = { horse: 1, gear: 2, food: 4.5 };
+// 기병: 병사(army)의 일부. 말 1 + 무구 1 + 식량 3으로 징집, 전투력 2배
+const CAVALRY = { horse: 1, gear: 1, food: 3 };
 function armyPower() { return state.army + Math.min(state.cavalry || 0, state.army); }
 function clampCavalry() { state.cavalry = Math.max(0, Math.min(state.cavalry || 0, state.army)); }
 // 병력 손실 n명을 보병·기병에 비율대로 나눔

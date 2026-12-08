@@ -159,9 +159,10 @@ function renderHelp() {
     • 시설은 영지민 1명씩 필요합니다. 인력이 모자라면 <b>식량(농장·빵집) → 광산 → 대장간 → 시장</b> 순으로 배정됩니다. <kbd>Z</kbd>/<kbd>C</kbd>로 시설별 우선순위를 조정하세요.<br>
     • 15초마다 인구 10명당 <b>식량 1</b>을 먹습니다. 식량 가치: 🥚 달걀 0.5 · 🍞 빵 1.5 · 🍖 고기 2 (달걀부터 소비). 부족하면 <b>기아</b> 상태가 되고, 60초 동안 회복되지 않으면 영지민 1명이 떠납니다 (최소 ${MIN_POP}명 보장). 식량이 다시 충분해지면 기아 타이머가 초기화됩니다.<br>
     • <b>시장</b>은 시장을 짓고 영지민 1명이 배정되면 활성화됩니다(길 연결 불필요). 판매 외에 🥚🍖🐴 축산물을 <b>금화로 구매</b>하거나 <b>영지민과 교환</b>할 수 있습니다.<br>
-    • 45초마다 도적단이 습격합니다. 단, 시작 후 Wave 1~${GRACE_WAVES}은 <b>초반 유예</b>로 습격이 없습니다. 성벽이 먼저 피해를 받고, 성벽이 무너지면 병사가 싸웁니다. 습격 직전부터 잠시 영주성이 불타는 공성 모습으로 바뀝니다. (설정에서 평화 모드 가능)<br>
+    • <b>사료</b>: 양계장(밀 1 → 달걀 2) · 돼지 농장(밀 1 → 고기 1) · 마구간(밀 2 → 말 1)은 밀을 먹습니다. 밀 농장의 밀은 길로 닿는 가공 시설 중 원료가 덜 쌓인 가까운 곳으로 갑니다.<br>
+    • 45초마다 도적단이 습격합니다. 단, 시작 후 Wave 1~${GRACE_WAVES}은 <b>초반 유예</b>로 습격이 없습니다. 성벽이 먼저 피해를 받고, 성벽이 무너지면 병사가 싸웁니다. <b>10웨이브마다 대습격</b>(전투력 ×2, 전리품 2배)이 오며 한 웨이브 전부터 예고됩니다. 눈 오는 날엔 습격이 약해지고(×0.7), 비 오는 날도 조금 약해집니다(×0.85). 습격 직전부터 잠시 영주성이 불타는 공성 모습으로 바뀝니다. (설정에서 평화 모드 가능)<br>
     • <b>계절</b>: 하루 30초, 계절 5일. 밀 농장은 🌸봄 ×1.0 · 🌞여름 ×1.1 · 🍂가을 ×1.25 · ⛄겨울 ×0.8. <b>날씨</b>: 기본은 ☀️ 맑음, 가끔 🌧️ 비(밀 농장 +20% · 흙길 운반 ×0.8)나 겨울엔 ❄️ 눈(밀 농장 −25% · 운반 ×0.85, 흙길 ×0.7)이 잠시 내립니다. 돌길·포장도로는 궂은 날씨에 강합니다. 설정에서 끌 수 있습니다.<br>
-    • <b>🐎 기병</b>: 말 1 · 무구 2 · 식량 4.5로 징집하는 병사로, 습격 방어와 영지전에서 <b>전투력 2배</b>로 계산됩니다. 모집·징집 비용의 식량은 달걀·빵·고기 아무거나 식량 가치로 냅니다.<br>
+    • <b>🐎 기병</b>: 말 1 · 무구 1 · 식량 3으로 징집하는 병사로, 습격 방어와 영지전에서 <b>전투력 2배</b>로 계산됩니다. 모집·징집 비용의 식량은 달걀·빵·고기 아무거나 식량 가치로 냅니다.<br>
     • ${warCondText()}을 모으면 <b>영지전</b>으로 새 영지를 얻습니다. 아홉 영지를 모두 얻으면 왕국이 완성됩니다.</div>`;
 }
 
@@ -416,7 +417,7 @@ function openSaveLoad(mode) {
   const fileRow = mode === 'save'
     ? `<div class="slot"><div class="nm"><b>📄 파일로 내보내기</b><small>JSON 파일로 내려받아 다른 기기에서 이어할 수 있습니다.</small></div></div>
        <div style="display:flex;gap:8px"><input type="text" id="save-name" value="kingdom_save_${stamp}"><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="exportFile()">내보내기</button></div>`
-    : `<div class="slot"><div class="nm"><b>📄 파일에서 불러오기</b><small>v2.1 ~ v2.4 저장 파일(.json) 모두 지원합니다.</small></div><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="document.getElementById('save-file-input').click()">파일 선택</button></div>`;
+    : `<div class="slot"><div class="nm"><b>📄 파일에서 불러오기</b><small>v2.1 ~ v2.5 저장 파일(.json) 모두 지원합니다.</small></div><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="document.getElementById('save-file-input').click()">파일 선택</button></div>`;
   el.innerHTML = `<h2>${mode === 'save' ? '💾 저장' : '📂 불러오기'} ${xBtn}</h2><div class="sub">브라우저 슬롯은 이 기기·브라우저에만 남습니다.</div>${rows}<div style="margin-top:12px">${fileRow}</div>`;
   openModal('saveload');
 }
