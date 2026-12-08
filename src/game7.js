@@ -184,7 +184,7 @@ function renderSettings() {
     <label class="toggle"><input type="checkbox" ${settings.weatherOn !== false ? 'checked' : ''} onchange="setWeatherOn(this.checked)"><div>🌦️ 날씨·계절 변화<small>🌸봄 → 🌞여름 → 🍂가을 → ⛄겨울이 순환하고(하루 30초 · 계절 5일), 맑음이 기본에 가끔 🌧️ 비(밀 +20%, 흙길 진흙) · ❄️ 눈(겨울만, 밀 −25%, 운반 느려짐)이 내립니다. 끄면 항상 맑음·보정 없음.</small></div></label>
     <h4 style="color:var(--gold);margin:14px 0 6px">🎚️ 소리 <span class="muted" style="font-weight:normal;font-size:11px">— <kbd>B</kbd> 전체 켜기/끄기</span></h4>
     ${soundRow('soundOn', 'masterVol', '🔊', '전체 소리', '모든 소리의 최종 음량')}
-    ${soundRow('bgmOn', 'bgmVol', '🎵', '배경음', `지금: ${currentEra().bgm === 'early_modern' ? 'The New Era (초기 근대)' : 'CIVILIO — Kingdom Building (봉건 시대)'} · 시대가 바뀌면 곡도 바뀜 (기본 30%)`)}
+    ${soundRow('bgmOn', 'bgmVol', '🎵', '배경음', `지금: ${({ early_modern: 'The New Era (초기 근대)', enlightenment: 'Steam and Light (계몽 시대)' })[currentEra().bgm] || 'CIVILIO — Kingdom Building (봉건 시대)'} · 시대가 바뀌면 곡도 바뀜 (기본 30%)`)}
     ${soundRow('ambOn', 'ambVol', '🌾', '환경음', '일하는 대장간 망치질 · 밀 농장 낫질 · 빵집 오븐 · 광산 광차 — 화면 가운데·확대할수록 크게 · 빗소리·눈바람')}
     ${soundRow('uiOn', 'uiVol', '🔔', '효과음', '버튼 클릭 · 시설 건설/철거 등 조작음')}
     <h4 style="color:var(--gold);margin:14px 0 6px">🧪 테스트</h4>
@@ -543,7 +543,7 @@ function openSaveLoad(mode) {
   const fileRow = mode === 'save'
     ? `<div class="slot"><div class="nm"><b>📄 파일로 내보내기</b><small>JSON 파일로 내려받아 다른 기기에서 이어할 수 있습니다.</small></div></div>
        <div style="display:flex;gap:8px"><input type="text" id="save-name" value="kingdom_save_${stamp}"><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="exportFile()">내보내기</button></div>`
-    : `<div class="slot"><div class="nm"><b>📄 파일에서 불러오기</b><small>v2.1 ~ v3.6 저장 파일(.json) 모두 지원합니다.</small></div><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="document.getElementById('save-file-input').click()">파일 선택</button></div>`;
+    : `<div class="slot"><div class="nm"><b>📄 파일에서 불러오기</b><small>v2.1 ~ v3.7 저장 파일(.json) 모두 지원합니다.</small></div><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="document.getElementById('save-file-input').click()">파일 선택</button></div>`;
   el.innerHTML = `<h2>${mode === 'save' ? '💾 저장' : '📂 불러오기'} ${xBtn}</h2><div class="sub">브라우저 슬롯은 이 기기·브라우저에만 남습니다.</div>${rows}<div style="margin-top:12px">${fileRow}</div>`;
   openModal('saveload');
 }
@@ -607,6 +607,7 @@ function applyPayload(payload, sourceName) {
   state.research = s.research && TECH_BY_ID[s.research.id] ? { id: s.research.id, progress: +s.research.progress || 0 } : null;
   state.wallHp = Math.max(0, Math.min(wallMax(), Number.isFinite(state.wallHp) ? state.wallHp : wallMax()));
   state.cavalry = Number.isFinite(state.cavalry) ? state.cavalry : 0; clampCavalry();
+  state.canals = Array.isArray(s.canals) ? s.canals.filter(k => k && Number.isInteger(k.c) && Number.isInteger(k.r)) : [];   // v3.7
   lastSeasonIdx = -1;
   if (!ERAS.some(e => e.id === state.era)) state.era = ERAS[0].id;
   refreshEraUI();
@@ -810,6 +811,16 @@ function drawTutorialMarks() {
 
 // ── 패치노트 (시작 화면) ─────────────────────────────
 const PATCH_NOTES = [
+  { v: 'v3.7', date: '2026-12-08', title: '영지 사이를 흐르는 강', groups: [
+    ['🌊 강', [
+      '영지와 영지 사이 잠긴 길목이 이제 <b>강</b>으로 보임 — 흔들리는 모래 기슭, 갈대·돌, 얕은 물과 깊은 물길',
+      '물결이 실제로 흐름 (세로 강은 남쪽, 가로 강은 동쪽으로) · 미니맵에도 파란 물줄기 표시',
+      '길목에 흩어져 있던 통나무·덤불은 치움']],
+    ['🎵 배경음악', [
+      '계몽 시대에 들어서면 배경음악이 <b>Steam and Light</b>로 바뀌도록 미리 넣어 둠 (설정창 곡 이름도 표시)']],
+    ['🛠️ 앞으로를 위한 준비', [
+      '계몽 시대 <b>운하</b>를 위한 자리 마련 — 강과 맞닿은 칸에만 팔 수 있고, 저장 파일에 운하 목록이 함께 저장됨 (아직 지을 수는 없음)']]
+  ]},
   { v: 'v3.6', date: '2026-12-08', title: '새 시대의 음악 · 민심과 군비', groups: [
     ['🎵 배경음악', [
       '초기 근대에 들어서면 배경음악이 <b>The New Era</b>로 서서히 바뀜 (설정창에 지금 곡 표시)']],

@@ -6,7 +6,7 @@
 //  · Civilio 방향(창고 중심 저장, 기아 규칙, 인력 회수 우선순위,
 //    단축키 체계, 상위 지도·통계·기술 발전도, 자동화의 자동화)을 접목
 // =====================================================================
-const GAME_VERSION = 'v3.6';
+const GAME_VERSION = 'v3.7';
 const SAVE_KEY_AUTO = 'kingdomBuilder.autosave';
 const SAVE_KEY_SLOT = n => 'kingdomBuilder.slot' + n;
 
@@ -97,6 +97,31 @@ function estateIndexAt(c, r) {
   }
   return -1;
 }
+// ── 강 · 운하 (v3.7) ─────────────────────────────────────
+//  영지 사이 1칸 길목은 강이 흐르는 땅. 건물은 못 짓고 그리기만 함.
+//  세로 강은 아래(남)로, 가로 강은 오른쪽(동)으로 흐르며, 만나는 곳은 대각선으로 섞임.
+//  운하(state.canals)는 계몽 시대에 열 예정 — 지금은 데이터 자리와 그리기만 마련해 둠.
+function riverLines() {
+  const xs = [], ys = [];
+  for (let k = 1; k < WORLD_N; k++) { xs.push(k * ESTATE_STRIDE_X - FIELD_GAP); ys.push(k * ESTATE_STRIDE_Y - FIELD_GAP); }
+  return { xs, ys };
+}
+function isRiverTile(c, r) { return r >= 0 && r < ROWS && c >= 0 && c < COLS && estateIndexAt(c, r) < 0; }
+function riverFlow(c, r) {   // 흐름 방향 (칸 단위 벡터) — 운하 연결·배 이동에 쓸 예정
+  if (!isRiverTile(c, r)) return null;
+  const { xs, ys } = riverLines(), v = xs.includes(c), h = ys.includes(r);
+  return v && h ? { du: 0.71, dv: 0.71 } : v ? { du: 0, dv: 1 } : { du: 1, dv: 0 };
+}
+const CANAL = {   // 계몽 시대 운하 (아직 잠김) — 강과 이어진 칸에만 파고, 물길로 짐을 옮기게 할 계획
+  era: 'enlightenment', tech: 'canal', cost: { coin: 400, plank: 20 }, buildTime: 20
+};
+function canalAt(c, r) { return Array.isArray(state.canals) && state.canals.some(k => k.c === c && k.r === r); }
+function canalOpen() { return !!(state.tech && state.tech[CANAL.tech]) && state.era === CANAL.era; }
+function canDigCanal(c, r) {   // 운하 기술 전에는 항상 false
+  if (!canalOpen() || !isUnlockedTile(c, r) || canalAt(c, r) || grid[r][c]) return false;
+  return [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dc, dr]) => isRiverTile(c + dc, r + dr) || canalAt(c + dc, r + dr));
+}
+
 function isUnlockedTile(c, r) {
   if (r < 0 || r >= ROWS || c < 0 || c >= COLS) return false;
   const i = estateIndexAt(c, r);

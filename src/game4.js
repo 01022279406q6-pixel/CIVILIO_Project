@@ -275,7 +275,7 @@ const BAKE_PAD = 40;
 let groundBake = null, groundKey = '', groundReady = false;
 const FOREST_TREES = ['f_pine1', 'f_pine2', 'f_pine3', 'f_round', 'f_oak', 'f_dark', 'f_pine1', 'f_pine2', 'f_round'];
 const FOREST_PROPS = ['f_rock', 'f_rock2', 'f_log', 'f_stump', 'f_bush', 'f_shrub', 'f_bush'];
-function groundKeyNow() { return WORLD_N + ':' + Math.max(1, Math.min(MAX_ESTATES, state.estates)); }
+function groundKeyNow() { return WORLD_N + ':' + Math.max(1, Math.min(MAX_ESTATES, state.estates)) + ':' + ((state.canals && state.canals.length) || 0); }
 function bakeGround() {
   const W = PROJ_W / BAKE_S + BAKE_PAD * 2, H = PROJ_H / BAKE_S + BAKE_PAD * 2 + 40;
   const cv = groundBake && groundBake.width === W ? groundBake : mkCanvas(W, H);
@@ -316,6 +316,7 @@ function bakeGround() {
       if (h > 0.965) { const q = P(c + 0.6, r + 0.6); g.fillStyle = '#7d786c'; g.fillRect(Math.round(q[0]), Math.round(q[1]), 2, 1); g.fillStyle = '#3d3a33'; g.fillRect(Math.round(q[0]), Math.round(q[1]) + 1, 2, 1); }
     } else poly(g, p, `rgba(10,22,6,${ei >= 0 ? 0.34 + h * 0.08 : 0.16 + h * 0.06})`);   // 숲 바닥 · 영지 사이 길목
   }
+  bakeRivers(g, P);
   // 소유 영지 경계 (은은한 격자 + 테두리)
   g.strokeStyle = 'rgba(20,30,10,.16)'; g.lineWidth = 1;
   for (let i = 0; i < owned; i++) {
@@ -340,12 +341,6 @@ function bakeGround() {
       trees.push([u, v, q < 0.2 ? FOREST_PROPS[Math.floor(hash2(u * 7, v * 7, 3) * FOREST_PROPS.length)] : FOREST_TREES[Math.floor(hash2(u * 10, v * 10, 7) * FOREST_TREES.length)]]);
     }
   }
-  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {   // 영지 사이 1칸 길목·바깥 테두리: 드문드문 덤불·바위
-    if (estateIndexAt(c, r) >= 0) continue;
-    const q = hash2(c, r, 21);
-    if (q < 0.16) trees.push([c + 0.5, r + 0.5, FOREST_PROPS[Math.floor(hash2(c, r, 22) * FOREST_PROPS.length)]]);
-    else if (q > 0.93) trees.push([c + 0.5, r + 0.6, FOREST_TREES[Math.floor(hash2(c, r, 23) * FOREST_TREES.length)]]);
-  }
   trees.sort((a, b) => a[1] - b[1]);
   const ready = FOREST_TREES.every(k => sprites[k]);
   for (const [u, v, k] of trees) {
@@ -357,6 +352,71 @@ function bakeGround() {
   }
   groundBake = cv; groundKey = groundKeyNow();
   groundReady = ready && !!sprites.t_grass;
+}
+
+// ── 강 (v3.7) — 영지 사이 길목을 흐르는 물. 기슭 모양·갈대는 베이크, 물결은 매 프레임 (drawRiverFlow)
+const RIVER_BANK = 0.05, RIVER_EDGE = 0.17;   // 칸 안쪽으로 들어온 모래 기슭 · 물 가장자리
+function riverWobble(t, seed) { return 0.05 * Math.sin(t * 1.3 + seed * 2.1) + 0.03 * Math.sin(t * 3.7 + seed) + 0.015 * Math.sin(t * 9.1 + seed * 5); }
+function riverBand(P, vertical, k, inset, seedA, seedB, len) {   // 한 줄기 강의 띠 모양 (양쪽 기슭이 따로 흔들림)
+  const a = [], b = [], STEP = 0.25;
+  for (let t = 0; t <= len + 1e-6; t += STEP) {
+    const wa = inset > 0 ? Math.max(0.02, inset + riverWobble(t, seedA)) : 0, wb = inset > 0 ? Math.max(0.02, inset + riverWobble(t, seedB)) : 0;
+    if (vertical) { a.push(P(k + wa, t)); b.push(P(k + 1 - wb, t)); }
+    else { a.push(P(t, k + wa)); b.push(P(t, k + 1 - wb)); }
+  }
+  return a.concat(b.reverse());
+}
+function bakeRivers(g, P) {
+  const { xs, ys } = riverLines(), lines = xs.map(k => [true, k, ROWS]).concat(ys.map(k => [false, k, COLS]));
+  const layer = (inset, fill, s0) => { for (const [vt, k, len] of lines) poly(g, riverBand(P, vt, k, inset, k * 3 + s0, k * 5 + s0 + 1, len), fill); };
+  layer(0, 'rgba(48,58,26,.55)', 0);           // 젖은 풀 기슭
+  layer(RIVER_BANK, '#8f7c4e', 0);             // 모래·진흙
+  layer(RIVER_BANK + 0.05, '#6f6440', 7);      // 물에 젖은 진흙
+  layer(RIVER_EDGE, '#3f7488', 0);             // 얕은 물
+  layer(RIVER_EDGE + 0.1, '#2d5a73', 0);       // 깊은 물
+  layer(RIVER_EDGE + 0.22, '#244c63', 0);      // 가운데 물길
+  // 갈대·돌 — 기슭에만 드문드문
+  for (const [vt, k, len] of lines) for (let t = 0.3; t < len; t += 0.55) {
+    const q = hash2(k * 31, Math.round(t * 10), vt ? 41 : 42);
+    if (q > 0.36) continue;
+    const side = hash2(k, Math.round(t * 10), 43) < 0.5, off = side ? 0.11 : 0.89;
+    const [x, y] = vt ? P(k + off, t) : P(t, k + off), X = Math.round(x), Y = Math.round(y);
+    if (q < 0.26) {   // 갈대 묶음
+      for (let j = 0; j < 3; j++) { g.fillStyle = j === 1 ? '#7f8a3c' : '#5d6a2a'; g.fillRect(X + j * 2 - 2, Y - 4 - (j === 1 ? 2 : 0), 1, 5 + (j === 1 ? 2 : 0)); }
+      g.fillStyle = '#6b4a28'; g.fillRect(X, Y - 7, 1, 2);
+    } else { g.fillStyle = '#6e6a5e'; g.fillRect(X - 1, Y - 1, 3, 2); g.fillStyle = '#9a958a'; g.fillRect(X - 1, Y - 1, 2, 1); }
+  }
+  // 운하 (계몽 시대) — 돌로 쌓은 네모 물길. 데이터가 생기면 바로 그려짐
+  for (const cn of (state.canals || [])) {
+    const q = [P(cn.c, cn.r), P(cn.c + 1, cn.r), P(cn.c + 1, cn.r + 1), P(cn.c, cn.r + 1)];
+    poly(g, q, '#8a8478');
+    const w = [P(cn.c + 0.14, cn.r + 0.14), P(cn.c + 0.86, cn.r + 0.14), P(cn.c + 0.86, cn.r + 0.86), P(cn.c + 0.14, cn.r + 0.86)];
+    poly(g, w, '#2d5a73', '#4b4639', 1);
+  }
+}
+function drawRiverFlow(vx0, vy0, vx1, vy1) {   // 흐르는 물결 — 화면 안쪽 강만
+  const { xs, ys } = riverLines(); if (!xs.length) return;
+  const T = performance.now() / 1000, SPD = 0.35, GAP = 0.62;
+  const u0 = vx0 / TILE_P + COLS / 2, u1 = vx1 / TILE_P + COLS / 2, v0 = vy0 / TILE_P, v1 = vy1 / TILE_P;
+  ctx.lineCap = 'round';
+  const streak = (vt, k, len) => {
+    if (vt ? (k + 1 < u0 || k > u1) : (k + 1 < v0 || k > v1)) return;
+    const a0 = Math.max(0, Math.floor(vt ? v0 : u0)), a1 = Math.min(len, Math.ceil(vt ? v1 : u1));
+    const base = (T * SPD) % GAP;
+    for (let t = a0 - GAP + base - (a0 % GAP); t < a1; t += GAP) {
+      const i = Math.round((t - base) / GAP), h = hash2(k * 13 + (vt ? 1 : 2), i, 51);
+      const lat = 0.32 + h * 0.36, L = 0.14 + hash2(k, i, 52) * 0.14;
+      const tt = t + hash2(k, i, 53) * 0.3;
+      if (tt < 0 || tt + L > len) continue;
+      const p = vt ? iso(k + lat, tt) : iso(tt, k + lat), q = vt ? iso(k + lat, tt + L) : iso(tt + L, k + lat);
+      ctx.strokeStyle = h > 0.8 ? 'rgba(230,245,255,.55)' : 'rgba(160,205,225,.38)';
+      ctx.lineWidth = h > 0.8 ? 2 : 1.5;
+      ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke();
+    }
+  };
+  for (const k of xs) streak(true, k, ROWS);
+  for (const k of ys) streak(false, k, COLS);
+  ctx.lineCap = 'butt';
 }
 
 // ── 길 (등급별 텍스처 · 이웃 연결) ──
@@ -575,6 +635,7 @@ function draw() {
   // 화면 안쪽만 그리기
   const vx0 = -camera.x / camera.zoom - 160, vy0 = -camera.y / camera.zoom - 200;
   const vx1 = vx0 + viewW / camera.zoom + 320, vy1 = vy0 + viewH / camera.zoom + 400;
+  drawRiverFlow(vx0, vy0, vx1, vy1);
   const visible = (c, r, w = 1, h = 1) => { const a = iso(c, r + h), b = iso(c + w, r), t = iso(c, r), f = iso(c + w, r + h); return b.x >= vx0 && a.x <= vx1 && f.y >= vy0 && t.y - 200 <= vy1; };
 
   // 잠긴 영지 이름
@@ -781,6 +842,7 @@ function drawMinimap() {
     const o = getEstateOrigin(i);
     dia(o.c, o.r, FIELD_COLS, FIELD_ROWS, i < state.estates ? '#536b2b' : (i === state.estates ? '#34481f' : '#22311a'));
   }
+  { const { xs, ys } = riverLines(); for (const k of xs) dia(k, 0, 1, ROWS, '#2f5f7a'); for (const k of ys) dia(0, k, COLS, 1, '#2f5f7a'); }   // 강
   const col = { belt: '#c9a978', farm: '#e6c84a', bakery: '#e3874a', mine: '#9fb3c8', smithy: '#d46a6a', market: '#4fd18b', house: '#c08a5c', warehouse: '#a37a4a', lordCastle: '#ffe28a', coop: '#efe3b0', pigsty: '#e9a0a0', stable: '#a8744a', lumber: '#6b8a3a', sawmill: '#d9b27a', powdermill: '#5a5a62', printshop: '#9a86b8', potatofarm: '#7a9a3a', sheepfarm: '#efece2', weaver: '#b84a3a', townhouse: '#d8a060', drillground: '#7a6a4a', foundry: '#5a4a3a' };
   for (const e of buildingsList) {
     const s = buildingFootprint(e.b.type);

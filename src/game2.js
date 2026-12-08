@@ -31,7 +31,7 @@ function defaultState() {
     wave: 1, waveTimer: WAVE_INTERVAL, foodConsumeTimer: 0,
     estates: 1, warOfferDismissed: false, warLosses: 0,
     cavalry: 0, musket: 0,          // 화승총병 수 (병사 army에 포함) — 초기 근대
-    starFort: false, debt: 0, fiscalT: 0, unrest: 20, cannon: 0, hired: null, emStartWave: 0,   // v3.6 민심 · 대포 · 고용 용병 · 초기 근대 시작 웨이브
+    starFort: false, debt: 0, fiscalT: 0, unrest: 20, cannon: 0, hired: null, emStartWave: 0, canals: [],   // v3.7 운하 칸 목록(계몽 시대) · v3.6 민심 · 대포 · 고용 용병 · 초기 근대 시작 웨이브
       // 능보식 요새 개축 · 국채 잔액 · 세금/상환 타이머
     era: 'feudal',   // 현재 시대 (ERAS 참고)   // 기병 수 (병사 army에 포함, 전투력 2배)
     // v2.2 추가 항목
