@@ -22,7 +22,7 @@ window.addEventListener('keydown', e => {
   if (code === 'Space' || code === 'KeyP') { e.preventDefault(); togglePause(); return; }
   if (state.gameOver) return;
   if (code === 'KeyQ') { deselectTool(); toast('🔍 조사 모드'); return; }
-  if (e.shiftKey && /^Digit[1-7]$/.test(code)) { const t = ['coop', 'pigsty', 'stable', 'lumber', 'sawmill', 'powdermill', 'printshop'][+code.slice(5) - 1]; if (!BUILDINGS[t].era || isEarlyModern()) selectTool(t); return; }   // Shift+1~7: 양계장·돼지 농장·마구간·벌목장·(초기 근대) 제재소·화약 공방·인쇄소
+  if (e.shiftKey && /^Digit[1-9]$/.test(code)) { const t = ['coop', 'pigsty', 'stable', 'lumber', 'sawmill', 'powdermill', 'printshop', 'potatofarm', 'sheepfarm'][+code.slice(5) - 1]; if (!BUILDINGS[t].era || isEarlyModern()) selectTool(t); return; }   // Shift+1~7: 양계장·돼지 농장·마구간·벌목장·(초기 근대) 제재소·화약 공방·인쇄소
   if (code === 'Digit1' && state.selectedTool === 'belt') { cycleRoadTier(); return; }
   if (code === 'Digit1' && state.selectedTool === 'autoroad') { cycleAutoRoadTier(); return; }
   if (/^Digit[1-8]$/.test(code)) { selectTool(BUILD_ORDER[+code.slice(5) - 1]); return; }
@@ -90,7 +90,7 @@ function renderSellList() {
   const lv = document.getElementById('livestock-list');
   if (lv) lv.innerHTML = LIVESTOCK.map(k => `
     <div class="line-item"><span style="font-size:18px">${RES[k].icon}</span>
-      <div class="nm">${RES[k].name} <b id="lv-have-${k}" class="amber"></b><small>구매 💰${BUY_PRICE[k]} · ${HIRE_COST[k]}개 → 👤1</small></div>
+      <div class="nm">${RES[k].name} <b id="lv-have-${k}" class="amber"></b><small>구매 💰${buyPrice(k)} · ${HIRE_COST[k]}개 → 👤1</small></div>
       <button class="btn2" style="flex:0 0 auto;padding:5px 8px" id="buy-${k}" onclick="buyGood('${k}',${k === 'horse' ? 1 : 5})" title="금화로 구매">구매 ${k === 'horse' ? 1 : 5}</button>
       <button class="btn2 blue" style="flex:0 0 auto;padding:5px 8px" id="hire-${k}" onclick="hireWith('${k}')" title="${RES[k].name} ${HIRE_COST[k]}개를 내주고 영지민 1명을 데려옵니다 (주택 여유 필요)">👤 교환</button>
     </div>`).join('') + '<div class="muted" style="font-size:11px;margin-top:4px">인력 교환: 축산물을 이웃 마을에 내주고 영지민을 데려옵니다. 주택 여유가 있어야 합니다.</div>';
@@ -169,9 +169,9 @@ function refreshInspector() {
     kv.push(['생산', `${RES[kind].icon} 3초당 1개`], ['보관 스택', `${Math.floor(+b[kind + 'Stack'] || 0)}개`],
       ['운송', rr.route ? routeTxt(rr.route, rr.toStorage ? '저장소' : (b.type === 'farm' ? '빵집·사료 시설' : '대장간')) : routeTxt(null)]);
     if (!rr.route) kv.push(['도움말', `<span class="muted">${b.type === 'farm' ? '빵집' : '대장간'}까지 길을 이으세요</span>`]);
-  } else if (b.type === 'lumber') {
-    const sr = storageRoute(b, sel.c, sel.r);
-    kv.push(['생산', `${WOOD_ICON} ${LUMBER_T}초당 1개`], ['보관 스택', `${Math.floor(+b.woodStack || 0)}개`], ['운송', routeTxt(sr, '저장소')]);
+  } else if (RAW_TO_STORAGE[b.type]) {
+    const sr = storageRoute(b, sel.c, sel.r), [kind, T, mult] = RAW_TO_STORAGE[b.type];
+    kv.push(['생산', `${RES[kind].icon} ${T}초당 1개${mult ? ` · 지금 ×${mult().toFixed(2)}` : ''}`], ['보관 스택', `${Math.floor(+b[kind + 'Stack'] || 0)}개`], ['운송', routeTxt(sr, '저장소')]);
     if (!sr) kv.push(['도움말', '<span class="muted">영주성·창고까지 길을 이으세요</span>']);
   } else if (PROCESSORS[b.type]) {
     const { input: inp, output: out, t: pt, need, n } = PROCESSORS[b.type];
@@ -261,6 +261,7 @@ function updateUI(force) {
     $('rate-gear').innerHTML = `${POWDER_ICON}화약 ${Math.floor(state.powder)}`; $('rate-gear').className = 's';
   }
   renderEarlyModern();
+  renderEM2();
   $('res-pop').textContent = state.pop;
   $('res-pop-cap').textContent = ` / ${state.popCap}`;
   $('res-workers').textContent = `유휴 ${unassignedWorkers()} · 필요 ${workerDemand()}`;
@@ -322,7 +323,7 @@ function updateUI(force) {
   for (const k of LIVESTOCK) {
     const h = $('lv-have-' + k); if (!h) continue;
     h.textContent = Math.floor(state[k]);
-    $('buy-' + k).disabled = !mk || state.gold < BUY_PRICE[k] * (k === 'horse' ? 1 : 5);
+    $('buy-' + k).disabled = !mk || state.gold < buyPrice(k) * (k === 'horse' ? 1 : 5);
     $('hire-' + k).disabled = !canHire(k);
   }
   for (const k of GOODS) {

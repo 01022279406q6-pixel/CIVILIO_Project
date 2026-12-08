@@ -190,7 +190,7 @@ function minimapJump(e) {
   const rect = minimap.getBoundingClientRect();
   const mx = (e.clientX - rect.left) / rect.width * minimap.width, my = (e.clientY - rect.top) / rect.height * minimap.height;
   const sc = MINI_SC();
-  centerOnProj(mx / sc - PROJ_W / 2, (my - 4) / sc);
+  centerOnProj((mx - MINI_OX()) / sc - PROJ_W / 2, (my - 4) / sc);
 }
 minimap.addEventListener('mousedown', e => { miniDrag = true; minimapJump(e); });
 // ── 터치 조작 (모바일·태블릿) ─────────────────────────

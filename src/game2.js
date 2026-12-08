@@ -21,7 +21,8 @@ function refreshSpeedUI() {
 // ── 상태 ───────────────────────────────────────────────
 function defaultState() {
   return {
-    gold: 300, wheat: 20, bread: 10, ore: 20, gear: 10, egg: 0, meat: 0, horse: 0, wood: 60, plank: 0, powder: 0, foodCredit: 0,
+    gold: 300, wheat: 20, bread: 10, ore: 20, gear: 10, egg: 0, meat: 0, horse: 0, wood: 60, plank: 0, powder: 0, potato: 0, wool: 0, cloth: 0, foodCredit: 0,
+    contract: null, contractT: 40, putoutAcc: 0, tradeT: 0,   // 중상주의 수출 계약 · 선대제 진행도
     pop: 15, popCap: 30, army: 5, wallHp: WALL_BASE,
     gameOver: false, kingdomEnded: false,
     selectedTool: null, selectedBuilding: null, buildDir: 0,
@@ -36,14 +37,15 @@ function defaultState() {
     weather: 'clear', weatherT: 150,   // 날씨: 처음엔 맑음, 남은 시간(초)
     tech: {}, research: null,
     policy: {
-      autoSell: { wheat: false, ore: false, bread: false, gear: false, egg: false, meat: false, horse: false, wood: false, plank: false, powder: false },
-      reserve: { wheat: 30, ore: 30, bread: 40, gear: 30, egg: 30, meat: 20, horse: 5, wood: 40, plank: 40, powder: 30 },
+      autoSell: { wheat: false, ore: false, bread: false, gear: false, egg: false, meat: false, horse: false, wood: false, plank: false, powder: false, potato: false, wool: false, cloth: false },
+      reserve: { wheat: 30, ore: 30, bread: 40, gear: 30, egg: 30, meat: 20, horse: 5, wood: 40, plank: 40, powder: 30, potato: 40, wool: 20, cloth: 20 },
+      tariff: 0, putout: true,   // 수입 관세 0~2 · 선대제(유휴 영지민이 양모 → 직물)
       tax: 0,   // 세율 0 징수 안 함 · 1 낮음 · 2 보통 · 3 높음 (재정 국가 연구)
       autoRecruit: false, recruitBreadReserve: 30,
       autoConscript: false, armyTarget: 20,
       autoRepair: false, repairGoldReserve: 1000
     },
-    counters: { produced: { wheat: 0, ore: 0, bread: 0, gear: 0, egg: 0, meat: 0, horse: 0, wood: 0, plank: 0, powder: 0, gold: 0 }, consumed: { wheat: 0, ore: 0, bread: 0, gear: 0, egg: 0, meat: 0, horse: 0, wood: 0, plank: 0, powder: 0, gold: 0 } }
+    counters: { produced: { wheat: 0, ore: 0, bread: 0, gear: 0, egg: 0, meat: 0, horse: 0, wood: 0, plank: 0, powder: 0, potato: 0, wool: 0, cloth: 0, gold: 0 }, consumed: { wheat: 0, ore: 0, bread: 0, gear: 0, egg: 0, meat: 0, horse: 0, wood: 0, plank: 0, powder: 0, potato: 0, wool: 0, cloth: 0, gold: 0 } }
   };
 }
 const state = defaultState();
@@ -64,7 +66,9 @@ const BUILDINGS = {
   // ── 초기 근대 (era: 이 시대부터 건설 메뉴에 나타남) ──
   sawmill:   { name: '풍차 제재소', cost: 220, wood: 40, color: '#8a6a3a', icon: '🌬️', key: '⇧5', era: 'early_modern', tech: 'windsaw', desc: '영지민 1 · 목재 2 → 판자 3 (4초) · 1594년 네덜란드 풍력 제재소 — 손톱질보다 약 30배 빠름' },
   powdermill:{ name: '화약 공방',   cost: 260, plank: 25, color: '#5a4a3a', icon: '💥', key: '⇧6', era: 'early_modern', tech: 'powder_works', desc: '영지민 1 · 목재 2(숯) → 화약 1 (6초) · 초석·유황·숯을 섞어 화승총병·대포를 먹여 살림' },
-  printshop: { name: '인쇄소',     cost: 300, plank: 30, color: '#6a5a7a', icon: '📰', key: '⇧7', era: 'early_modern', tech: 'press', desc: '영지민 1 · 연구 속도 +25% (최대 3곳 +75%) · 금속 활자 인쇄 — 지식이 빠르게 퍼짐' }
+  printshop: { name: '인쇄소',     cost: 300, plank: 30, color: '#6a5a7a', icon: '📰', key: '⇧7', era: 'early_modern', tech: 'press', desc: '영지민 1 · 연구 속도 +25% (최대 3곳 +75%) · 금속 활자 인쇄 — 지식이 빠르게 퍼짐' },
+  potatofarm:{ name: '감자 농장',   cost: 120, wood: 20, color: '#6a7a3a', icon: '🥔', key: '⇧8', era: 'early_modern', tech: 'potato', desc: '영지민 1 · 4초마다 감자 1 → 영주성·창고 (가공 없이 식량 1.2) · 겨울에도 생산이 덜 줄어듦' },
+  sheepfarm: { name: '양 목장',     cost: 140, plank: 15, color: '#cfcab8', icon: '🐑', key: '⇧9', era: 'early_modern', tech: 'putting_out', desc: '영지민 1 · 6초마다 양모 1 → 영주성·창고 · 선대제로 유휴 영지민이 직물로 짬' }
 };
 // ── 길 등급 ── speed: 등급별 운반 속도 배율 (흙길 1.0 · 돌길 1.4 · 포장도로 1.8)
 const ROAD_TIERS = {
@@ -108,12 +112,12 @@ function upgradeRoad(c, r, tier, quiet) {
   if (!quiet) { addFloatingText(c, r, `${ROAD_TIERS[tier].name} -${diff}💰`, '#ffd166'); renderInspector(); }
   return true;
 }
-const BUILD_ORDER = ['belt', 'farm', 'bakery', 'mine', 'smithy', 'market', 'house', 'warehouse', 'coop', 'pigsty', 'stable', 'lumber', 'sawmill', 'powdermill', 'printshop'];
-const WORKER_BUILDING_TYPES = new Set(['farm', 'bakery', 'mine', 'smithy', 'market', 'coop', 'pigsty', 'stable', 'lumber', 'sawmill', 'powdermill', 'printshop']);
+const BUILD_ORDER = ['belt', 'farm', 'bakery', 'mine', 'smithy', 'market', 'house', 'warehouse', 'coop', 'pigsty', 'stable', 'lumber', 'sawmill', 'powdermill', 'printshop', 'potatofarm', 'sheepfarm'];
+const WORKER_BUILDING_TYPES = new Set(['farm', 'bakery', 'mine', 'smithy', 'market', 'coop', 'pigsty', 'stable', 'lumber', 'sawmill', 'powdermill', 'printshop', 'potatofarm', 'sheepfarm']);
 const STORAGE_TYPES = new Set(['lordCastle', 'warehouse']);
 // Civilio 회의록 "인력 회수 우선순위": 유휴 → 일반 제작(공방) → 일반 채취 → 식량 생산 순으로 회수
 // = 배정은 그 반대 순서. 값이 작을수록 먼저 배정(나중에 회수).
-const STAFF_RANK = { farm: 0, bakery: 0, coop: 0, pigsty: 0, mine: 1, smithy: 2, stable: 2, lumber: 1, market: 3, sawmill: 2, powdermill: 2, printshop: 3 };
+const STAFF_RANK = { farm: 0, bakery: 0, coop: 0, pigsty: 0, mine: 1, smithy: 2, stable: 2, lumber: 1, market: 3, sawmill: 2, powdermill: 2, printshop: 3, potatofarm: 0, sheepfarm: 1 };
 const PRIO_LABEL = { 2: '높음', 1: '보통', 0: '낮음', '-1': '가동 중지' };
 
 const TECHS = [
@@ -161,6 +165,14 @@ const TECHS = [
   { id: 'fiscal', minEra: 'early_modern', icon: '🏛️', name: '재정 국가', cost: { gold: 3000, plank: 60 }, time: 75, req: ['press'],
     gives: '세금 정책(영지 탭) · 국채 발행 — 금화를 먼저 빌리고 15초마다 갚음 (1693 영국 국채 · 1694 잉글랜드 은행)', automates: '영주의 금고 → 세금과 국채로 굴리는 전쟁 재정' }
 ];
+TECHS.push(
+  { id: 'potato', minEra: 'early_modern', icon: '🥔', name: '신대륙 작물', cost: { gold: 1200, wood: 150 }, time: 50,
+    gives: '감자 농장 건설 (⇧8) — 가공 없이 먹는 식량(1.2) · 겨울 감소가 밀보다 작음', automates: '밀 단작 → 신대륙 작물로 흉년 대비 (16세기 말 유럽 전래)' },
+  { id: 'putting_out', minEra: 'early_modern', icon: '🧶', name: '선대제', cost: { gold: 1600, wood: 150, plank: 30 }, time: 60,
+    gives: '양 목장 건설 (⇧9) · 유휴 영지민이 양모 → 직물 (겨울엔 2배로 일함)', automates: '공방 직영 → 상인이 원료를 맡기고 농가가 집에서 짬' },
+  { id: 'mercantile', minEra: 'early_modern', icon: '🚢', name: '중상주의', cost: { gold: 2800, plank: 60 }, time: 75, req: ['putting_out'],
+    gives: '수출 계약(정해진 물량을 넘기면 보너스 금화) · 수입 관세 정책 (교역 탭)', automates: '그때그때 파는 시장 → 국가가 수출을 밀어주는 교역' }
+);
 const TECH_BY_ID = Object.fromEntries(TECHS.map(t => [t.id, t]));
 const hasTech = id => !!state.tech[id];
 
@@ -187,7 +199,7 @@ const DIRS = [{ dx: 1, dy: 0 }, { dx: 0, dy: 1 }, { dx: -1, dy: 0 }, { dx: 0, dy
 
 function buildingFootprint(type) {
   if (type === 'lordCastle') return { w: 4, h: 4 };
-  if (type === 'farm' || type === 'bakery' || type === 'mine' || type === 'warehouse' || type === 'coop' || type === 'pigsty' || type === 'stable' || type === 'lumber' || type === 'powdermill' || type === 'printshop') return { w: 2, h: 2 };
+  if (type === 'farm' || type === 'bakery' || type === 'mine' || type === 'warehouse' || type === 'coop' || type === 'pigsty' || type === 'stable' || type === 'lumber' || type === 'powdermill' || type === 'printshop' || type === 'potatofarm' || type === 'sheepfarm') return { w: 2, h: 2 };
   if (type === 'sawmill') return { w: 3, h: 3 };
   if (type === 'smithy' || type === 'market') return { w: 3, h: 3 };
   return { w: 1, h: 1 };

@@ -510,7 +510,7 @@ function createSavePayload() {
     state: { ...state, selectedTool: null, selectedBuilding: null },
     grid: grid.map(row => row.map(cell => cell ? { ...cell } : null)),
     items: items.map(it => ({ ...it })),
-    camera: { x: camera.x, y: camera.y, zoom: camera.zoom, proj: 'iso' },
+    camera: { x: camera.x, y: camera.y, zoom: camera.zoom, proj: 'top' },
     logs: Array.from(document.getElementById('log-box').children).slice(0, 40).map(el => ({ text: el.textContent, className: el.className }))
   };
 }
@@ -540,7 +540,7 @@ function openSaveLoad(mode) {
   const fileRow = mode === 'save'
     ? `<div class="slot"><div class="nm"><b>📄 파일로 내보내기</b><small>JSON 파일로 내려받아 다른 기기에서 이어할 수 있습니다.</small></div></div>
        <div style="display:flex;gap:8px"><input type="text" id="save-name" value="kingdom_save_${stamp}"><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="exportFile()">내보내기</button></div>`
-    : `<div class="slot"><div class="nm"><b>📄 파일에서 불러오기</b><small>v2.1 ~ v2.8 저장 파일(.json) 모두 지원합니다.</small></div><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="document.getElementById('save-file-input').click()">파일 선택</button></div>`;
+    : `<div class="slot"><div class="nm"><b>📄 파일에서 불러오기</b><small>v2.1 ~ v3.0 저장 파일(.json) 모두 지원합니다.</small></div><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="document.getElementById('save-file-input').click()">파일 선택</button></div>`;
   el.innerHTML = `<h2>${mode === 'save' ? '💾 저장' : '📂 불러오기'} ${xBtn}</h2><div class="sub">브라우저 슬롯은 이 기기·브라우저에만 남습니다.</div>${rows}<div style="margin-top:12px">${fileRow}</div>`;
   openModal('saveload');
 }
@@ -624,7 +624,7 @@ function applyPayload(payload, sourceName) {
   state.popCap = Math.min(getMaxPopCap(), Math.max(10, state.popCap));
   items.splice(0, items.length, ...(Array.isArray(payload.items) ? payload.items.filter(it => it && Number.isFinite(it.x) && Number.isFinite(it.y) && RES[it.kind]).map(it => ({ ...it })) : []));
   stats.samples.length = 0;
-  if (payload.version === 2 && payload.camera && payload.camera.proj === 'iso' && Number.isFinite(payload.camera.x) && Number.isFinite(payload.camera.y) && Number.isFinite(payload.camera.zoom)) {
+  if (payload.version === 2 && payload.camera && payload.camera.proj === 'top' && Number.isFinite(payload.camera.x) && Number.isFinite(payload.camera.y) && Number.isFinite(payload.camera.zoom)) {
     const z0 = payload.camera.zoom;
     const pcx = (viewW / 2 - payload.camera.x) / z0, pcy = (viewH / 2 - payload.camera.y) / z0;
     camera.zoom = Math.max(camera.minZoom, Math.min(camera.maxZoom, z0));
@@ -807,6 +807,20 @@ function drawTutorialMarks() {
 
 // ── 패치노트 (시작 화면) ─────────────────────────────
 const PATCH_NOTES = [
+  { v: 'v3.0', date: '2026-12-08', title: '탑 뷰 — 위에서 내려다보는 영지', groups: [
+    ['🗺️ 탑 뷰로 시점 변경', [
+      '마름모(아이소메트릭) 대신 <b>정사각 칸을 위에서 내려다보는 시점</b> — 땅·길·숲·미니맵·클릭 위치 모두 새 시점으로',
+      '모든 시설을 탑 뷰 <b>밑그림</b>으로 다시 그림 (울타리 부지 + 지붕 + 시설별 소품). 받은 그림부터 차례로 교체',
+      '밀 농장 · 감자 농장은 새 탑 뷰 픽셀 아트로 교체',
+      '이전 버전 저장 파일은 그대로 불러올 수 있음 (카메라 위치만 초기화)']],
+    ['⚓ 초기 근대 ② — 새 기술 3종', [
+      '<b>신대륙 작물</b> — <b>감자 농장</b> (⇧8): 4초마다 감자 1, 빵집 없이 바로 먹는 식량 1.2. 겨울 감소 5%(밀은 20%), 눈 오는 날 −10%(밀은 −25%)',
+      '<b>선대제</b> — <b>양 목장</b> (⇧9): 6초마다 양모 1. 유휴 영지민이 15초마다 1명당 양모 0.2 → <b>직물</b> (최대 40명, 겨울엔 농한기라 2배). 직물 단가 💰30',
+      '<b>중상주의</b> — 교역 탭에 <b>수출 계약</b> (정해진 물량을 기한 안에 넘기면 시장가의 1.8배, 어기면 위약금 15%)과 <b>수입 관세</b> (일하는 시장마다 15초에 💰15/35, 대신 축산물 구매가 ×1.2/×1.45)']],
+    ['⚔️ 용병단 · 반란군', [
+      '초기 근대의 습격은 도적단 대신 <b>용병단</b>과 <b>반란군</b> — 화승총을 써서 전투력 ×1.2',
+      '<b>별 모양 요새가 없으면</b> 성벽 피해 ×1.5, 평소 습격에도 10%가 성벽 너머로 사격해 병사와 싸움',
+      '세금을 "높음"으로 두거나 빚이 많으면 <b>반란군</b>이 일어나고, 무거운 세금 때문에 ×1.15 더 강해짐']]]},
   { v: 'v2.8', date: '2026-12-08', title: '초기 근대 — 창과 총, 별 모양 요새', groups: [
     ['⚓ 초기 근대 기술 6종 (초기 근대에 들어서면 바로 연구)', [
       '<b>풍차 제재소</b> (⇧5, 3×3) — 목재 2 → <b>판자</b> 3 (4초). 1594년 네덜란드 풍력 제재소, 손톱질보다 약 30배 빠름',

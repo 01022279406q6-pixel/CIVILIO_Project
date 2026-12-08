@@ -16,6 +16,8 @@ function drainStack(b, stackKey, kind, route, dt) {
 }
 // 가공 시설: 원료 2 → 생산품 1
 const LUMBER_T = 4;
+// [생산품, 주기(초), 배율 함수] — 저장소까지 길이 필요
+const RAW_TO_STORAGE = { lumber: ['wood', LUMBER_T], potatofarm: ['potato', 4, () => potatoFarmMult()], sheepfarm: ['wool', 6] };
 // 가공 시설: 원료 need개 → 생산품 n개 (t초). 양계장·돼지 농장은 밀을 사료로 쓴다
 const PROCESSORS = {
   bakery: { input: 'wheat', need: 2, output: 'bread', n: 1, t: 5 },
@@ -39,11 +41,12 @@ function productionTick(b, c, r, dt, staffed) {
     const rr = rawRoute(b, c, r);
     drainStack(b, stackKey, kind, rr.route, dt);
     setStatus(b, rr.route ? 'ok' : 'noroute');
-  } else if (b.type === 'lumber') {   // 벌목장: 4초마다 목재 1 → 저장소
-    b.progress += dt / LUMBER_T * lvlMult(b);
-    if (b.progress >= 1) { b.progress -= 1; P.wood++; b.woodStack = (+b.woodStack || 0) + 1; }
+  } else if (RAW_TO_STORAGE[b.type]) {   // 벌목장 · 감자 농장 · 양 목장: 원료를 바로 저장소로
+    const [kind, T, mult] = RAW_TO_STORAGE[b.type], stackKey = kind + 'Stack';
+    b.progress += dt / T * lvlMult(b) * (mult ? mult() : 1);
+    if (b.progress >= 1) { b.progress -= 1; P[kind]++; b[stackKey] = (+b[stackKey] || 0) + 1; }
     const route = storageRoute(b, c, r);
-    drainStack(b, 'woodStack', 'wood', route, dt);
+    drainStack(b, stackKey, kind, route, dt);
     setStatus(b, route ? 'ok' : 'noroute');
   } else if (PROCESSORS[b.type]) {
     const { input, output, t: ptime, need, n } = PROCESSORS[b.type];
@@ -171,7 +174,7 @@ function raidInfo(w = state.wave) {
   const notes = [];
   if (strong) notes.push(`⚠️ 대습격 ×${STRONG_MULT}`);
   if (wk !== 'clear') notes.push(`${WEATHER[wk].icon} ${WEATHER[wk].name} ×${RAID_WEATHER[wk]}`);
-  return { power, base, strong, notes };
+  return enemyMods({ power, base, strong, notes, name: '도적단', w });
 }
 // 대습격 예고: 대습격 웨이브가 시작될 때와 15초 남았을 때
 let strongWarnedAt = -1;
@@ -181,7 +184,7 @@ function strongRaidWarnings() {
     strongWarnedAt = state.wave;
     const ri = raidInfo();
     const over = Math.round(ri.power * strongBypass()), ap = armyPower();
-    notify(`⚠️ 대습격 15초 전! 도적단 전투력 약 ${ri.power} (${ri.notes.join(' · ')}) — 성벽을 넘어올 적 약 ${over}, 우리 군 전투력 ${ap}${ap >= over ? ' ✅' : ' ❌ 병력을 더 모으세요'}.`, 'warn', true);
+    notify(`⚠️ 대습격 15초 전! ${ri.name} 전투력 약 ${ri.power} (${ri.notes.join(' · ')}) — 성벽을 넘어올 적 약 ${over}, 우리 군 전투력 ${ap}${ap >= over ? ' ✅' : ' ❌ 병력을 더 모으세요'}.`, 'warn', true);
   }
 }
 function triggerRaid() {
@@ -191,9 +194,11 @@ function triggerRaid() {
   const ri = raidInfo(), enemyPower = ri.power, tag = ri.notes.length ? ` [${ri.notes.join(' · ')}]` : '';
   if (state.wallHp > 0) {
     // 대습격은 일부(첫 회 30%, 이후 40%)가 성벽을 넘어 병사와 직접 싸운다
-    const over = ri.strong ? Math.round(enemyPower * strongBypass()) : 0, atWall = enemyPower - over;
-    const damage = Math.min(state.wallHp, atWall);
-    state.wallHp = Math.max(0, state.wallHp - atWall);
+    // 초기 근대: 화승총을 쓰는 적 — 능보 성벽이 없으면 일부가 늘 성벽 너머로 쏘고, 성벽 피해도 커짐
+    const over = ri.strong ? Math.round(enemyPower * strongBypass()) : Math.round(enemyPower * (ri.shotOver || 0)), atWall = enemyPower - over;
+    const hit = Math.round(atWall * (ri.wallMult || 1));
+    const damage = Math.min(state.wallHp, hit);
+    state.wallHp = Math.max(0, state.wallHp - hit);
     let fight = '병사 피해 없음.';
     if (over > 0) {
       const ap = armyPower(); fireVolley();
@@ -205,7 +210,7 @@ function triggerRaid() {
       }
     }
     setRaidResult(over > 0 ? (fight.startsWith('성벽을 넘은') && fight.includes('격퇴') ? 'win' : 'lose') : 'wall', damage);
-    notify(`${ri.strong ? '⚠️ 대습격! ' : ''}도적단(전투력 ${enemyPower})${tag} 습격! 성벽 -${damage} (HP ${state.wallHp}/${wallMax()}). ${fight}`, state.wallHp > 0 && !over ? '' : 'warn', state.wallHp <= 300 || over > 0);
+    notify(`${ri.strong ? '⚠️ 대습격! ' : ''}${ri.name}(전투력 ${enemyPower})${tag} 습격! 성벽 -${damage} (HP ${state.wallHp}/${wallMax()}). ${fight}`, state.wallHp > 0 && !over ? '' : 'warn', state.wallHp <= 300 || over > 0);
     if (state.wallHp <= 0) {
       notify('성벽이 파괴되었습니다! 수리 전까지 병사가 직접 피해를 받습니다.', 'warn', true);
       if (state.army <= 0) triggerGameOver();
@@ -220,7 +225,7 @@ function triggerRaid() {
     const dead = loseTroops(baseCasualties);
     state.pop = Math.max(MIN_POP, state.pop - dead);
     setRaidResult('win', 0);
-    notify(`${ri.strong ? '⚠️ 대습격 ' : ''}도적단(전투력 ${enemyPower})${tag} 격퇴! 전리품 💰${loot}${dead ? ` · 병사 ${dead}명 전사` : ' · 피해 없음'}`, 'good', true);
+    notify(`${ri.strong ? '⚠️ 대습격 ' : ''}${ri.name}(전투력 ${enemyPower})${tag} 격퇴! 전리품 💰${loot}${dead ? ` · 병사 ${dead}명 전사` : ' · 피해 없음'}`, 'good', true);
   } else {
     const lossGold = Math.min(state.gold, state.wave * 25);
     state.gold -= lossGold; state.counters.consumed.gold += lossGold;
@@ -262,6 +267,7 @@ function update(dt) {
     else if (state.research.progress >= t.time) completeResearch();
   }
   fiscalTick(dt);
+  earlyModern2Tick(dt);
   updateFood(dt);
   updateWeather(dt);
   const staffed = getStaffed();
@@ -389,9 +395,9 @@ function needMarket() {
 // 축산물 구매 (금화 → 물품)
 function buyGood(kind, n) {
   if (!needMarket() || !BUY_PRICE[kind]) return;
-  n = Math.min(n, Math.floor(state.gold / BUY_PRICE[kind]));
-  if (n <= 0) { notify(`금화가 부족합니다. (${RES[kind].name} 1개 💰${BUY_PRICE[kind]})`, 'warn'); return; }
-  const cost = n * BUY_PRICE[kind];
+  n = Math.min(n, Math.floor(state.gold / buyPrice(kind)));
+  if (n <= 0) { notify(`금화가 부족합니다. (${RES[kind].name} 1개 💰${buyPrice(kind)})`, 'warn'); return; }
+  const cost = n * buyPrice(kind);
   state.gold -= cost; state[kind] += n;
   state.counters.consumed.gold += cost; state.counters.produced[kind] += n;
   notify(`시장 교역: ${RES[kind].name} ${n}개 구매 (−💰${cost})`, 'good');

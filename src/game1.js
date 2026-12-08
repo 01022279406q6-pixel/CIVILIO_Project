@@ -6,7 +6,7 @@
 //  · Civilio 방향(창고 중심 저장, 기아 규칙, 인력 회수 우선순위,
 //    단축키 체계, 상위 지도·통계·기술 발전도, 자동화의 자동화)을 접목
 // =====================================================================
-const GAME_VERSION = 'v2.8';
+const GAME_VERSION = 'v3.0';
 const SAVE_KEY_AUTO = 'kingdomBuilder.autosave';
 const SAVE_KEY_SLOT = n => 'kingdomBuilder.slot' + n;
 
@@ -30,13 +30,14 @@ const ESTATE_POSITIONS = [[1,1],[0,1],[2,1],[1,0],[1,2],[0,0],[2,0],[0,2],[2,2],
 const ESTATE_NAMES = ['중앙 영지','서쪽 영지','동쪽 영지','북쪽 영지','남쪽 영지','북서 영지','북동 영지','남서 영지','남동 영지',
   '동부 변경','북동 변경','동남 변경','남부 변경','남서 변경','남쪽 들녘','남동 변경',
   '먼 동쪽 영지','동쪽 해안','북동 고원','동쪽 습지','먼 남쪽 영지','남쪽 해안','남서 고원','남쪽 습지','땅끝 영지'];
+const TILE_P = 48;   // 탑 뷰: 한 칸 = 투영 48px
 const WORLD_MAX_N = 5;
 let WORLD_N = 3, MAX_ESTATES = 9, ROWS = 0, COLS = 0, WORLD_W = 0, WORLD_H = 0, PROJ_W = 0, PROJ_H = 0;
 function setWorldN(n) {   // 크기 숫자만 바꿈 — 격자 배열은 applyWorldN (game2) 에서 늘림
   WORLD_N = Math.max(3, Math.min(WORLD_MAX_N, n | 0)); MAX_ESTATES = WORLD_N * WORLD_N;
   ROWS = FIELD_ROWS * WORLD_N + FIELD_GAP * (WORLD_N - 1); COLS = FIELD_COLS * WORLD_N + FIELD_GAP * (WORLD_N - 1);
   WORLD_W = COLS * TILE_SIZE; WORLD_H = ROWS * TILE_SIZE;
-  PROJ_W = (COLS + ROWS) * 32; PROJ_H = (COLS + ROWS) * 16;
+  PROJ_W = COLS * TILE_P; PROJ_H = ROWS * TILE_P;
 }
 setWorldN(3);
 const MAX_POP_CAP = 300;
@@ -48,15 +49,15 @@ const WALL_BASE = 1000;
 // 능보식 요새(별 모양 성채)로 개축하면 성벽 내구도 2배
 function wallMax() { return WALL_BASE * (state.starFort ? 2 : 1); }
 const REPAIR_COST = 350, REPAIR_WOOD = 25;   // 성벽 수리: 금화 + 목재
-const SELL_PRICE = { wheat: 6, ore: 10, bread: 12, gear: 25, egg: 4, meat: 16, horse: 60, wood: 5, plank: 8, powder: 30 };
+const SELL_PRICE = { wheat: 6, ore: 10, bread: 12, gear: 25, egg: 4, meat: 16, horse: 60, wood: 5, plank: 8, powder: 30, potato: 7, wool: 6, cloth: 30 };
 // ── 축산물 (v2.4) · 시장 교역 ──
 const LIVESTOCK = ['egg', 'meat', 'horse'];                       // 양계장 · 돼지 농장 · 마구간 생산품
-const GOODS = ['wheat', 'ore', 'bread', 'gear', 'egg', 'meat', 'horse', 'wood', 'plank', 'powder'];   // 판자·화약: 초기 근대
+const GOODS = ['wheat', 'ore', 'bread', 'gear', 'egg', 'meat', 'horse', 'wood', 'plank', 'powder', 'potato', 'wool', 'cloth'];   // 판자·화약·감자·양모·직물: 초기 근대
 const BUY_PRICE = { egg: 9, meat: 32, horse: 120 };               // 시장에서 금화로 구매
 const HIRE_COST = { egg: 12, meat: 5, horse: 1 };                 // 이만큼 내주면 영지민 1명 합류 (인력 교환)
 // 식량 가치 — 15초마다 인구 10명당 식량 1 을 먹음. 값싼 것부터 소비 (달걀 → 빵 → 고기)
-const FOOD_VALUE = { egg: 0.5, bread: 1.5, meat: 2 };
-const FOOD_ORDER = ['egg', 'bread', 'meat'];
+const FOOD_VALUE = { egg: 0.5, potato: 1.2, bread: 1.5, meat: 2 };
+const FOOD_ORDER = ['egg', 'potato', 'bread', 'meat'];
 // 목재 아이콘: 🪵 이모지는 오래된 글꼴에서 네모(□)로 보여 픽셀 SVG로 대체
 const WOOD_SVG = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'><path fill='%233b2412' d='M2 8h10v1h1v5h-1v1H2v-1H1V9h1z'/><path fill='%238b5a2b' d='M2 9h9v5H2z'/><path fill='%23a8703a' d='M2 10h9v1H2z'/><path fill='%236a4220' d='M4 12h5v1H4z'/><path fill='%23e2bb7c' d='M11 9h1v5h-1z'/><path fill='%23f3d9a4' d='M11 10h1v3h-1z'/><path fill='%23b8864a' d='M11 11h1v1h-1z'/><path fill='%233b2412' d='M5 2h9v1h1v5h-1v1H5V8H4V3h1z'/><path fill='%23935f2e' d='M5 3h8v5H5z'/><path fill='%23b27a40' d='M5 4h8v1H5z'/><path fill='%23704622' d='M7 6h4v1H7z'/><path fill='%23e2bb7c' d='M13 3h1v5h-1z'/><path fill='%23f3d9a4' d='M13 4h1v3h-1z'/><path fill='%23b8864a' d='M13 5h1v1h-1z'/><path fill='%235f8f2f' d='M7 2h2v1H7z'/></svg>";
 const WOOD_ICON = `<img class="ri" src="${WOOD_SVG}" alt="목재">`;
@@ -77,9 +78,12 @@ const RES = {
   horse: { icon: '🐴', name: '말' },
   wood:  { icon: WOOD_ICON, name: '목재' },
   plank: { icon: PLANK_ICON, name: '판자' },
-  powder:{ icon: POWDER_ICON, name: '화약' }
+  powder:{ icon: POWDER_ICON, name: '화약' },
+  potato:{ icon: '🥔', name: '감자' },
+  wool:  { icon: '🐑', name: '양모' },
+  cloth: { icon: '🧶', name: '직물' }
 };
-const ITEM_COLORS = { wheat: '#f2d36b', ore: '#9fb3c8', bread: '#e39b5a', gear: '#ff7b7b', egg: '#f4efe0', meat: '#d9776b', horse: '#a8744a', wood: '#9a6b3c', plank: '#d9b27a', powder: '#4a4a52' };
+const ITEM_COLORS = { wheat: '#f2d36b', ore: '#9fb3c8', bread: '#e39b5a', gear: '#ff7b7b', egg: '#f4efe0', meat: '#d9776b', horse: '#a8744a', wood: '#9a6b3c', plank: '#d9b27a', powder: '#4a4a52', potato: '#c8a56a', wool: '#f2efe6', cloth: '#b84a3a' };
 
 function getEstateOrigin(index) {
   const [gx, gy] = ESTATE_POSITIONS[index] || ESTATE_POSITIONS[0];
@@ -99,12 +103,13 @@ function isUnlockedTile(c, r) {
   return i >= 0 && i < state.estates;
 }
 
-// ── 아이소메트릭 투영 · 카메라 ──────────────────────────
-// 시뮬레이션은 격자 좌표(px = 칸 × TILE_SIZE)를 그대로 쓰고, 그리기만 2:1 아이소메트릭으로 투영
-const ISO_HW = 32, ISO_HH = 16;               // 타일 다이아몬드 반폭/반높이 (투영 픽셀)
-function iso(u, v) { return { x: (u - v) * ISO_HW, y: (u + v) * ISO_HH }; }   // u,v: 칸 단위
+// ── 탑 뷰 투영 · 카메라 (v3.0) ──────────────────────────
+// 시뮬레이션은 격자 좌표(px = 칸 × TILE_SIZE)를 그대로 쓰고, 그리기만 위에서 내려다본 정사각 격자로 투영
+// (함수 이름 iso 는 예전 아이소메트릭 시절 이름을 그대로 둠 — 모든 그리기가 이 함수를 거침)
+//  x 는 지도 가운데가 0, y 는 맨 위가 0
+function iso(u, v) { return { x: (u - COLS / 2) * TILE_P, y: v * TILE_P }; }   // u,v: 칸 단위
 function isoW(wx, wy) { return iso(wx / TILE_SIZE, wy / TILE_SIZE); }        // 격자 픽셀 → 투영
-function unIso(px, py) { const a = px / ISO_HW, b = py / ISO_HH; return { u: (a + b) / 2, v: (b - a) / 2 }; }
+function unIso(px, py) { return { u: px / TILE_P + COLS / 2, v: py / TILE_P }; }
 const camera = { x: 0, y: 0, zoom: 1, minZoom: 0.18, maxZoom: 3.5 };
 let viewW = 800, viewH = 600, DPR = 1;
 function resizeCanvas() {
@@ -116,7 +121,7 @@ function resizeCanvas() {
   ctx.imageSmoothingEnabled = false;
 }
 function resetCamera() {
-  const ew = (FIELD_COLS + FIELD_ROWS) * ISO_HW, eh = (FIELD_COLS + FIELD_ROWS) * ISO_HH;
+  const ew = FIELD_COLS * TILE_P, eh = FIELD_ROWS * TILE_P;
   focusEstate(0, Math.max(camera.minZoom, Math.min(1.6, viewW / (ew + 60), viewH / (eh + 140))));
 }
 function focusEstate(i, zoom) {

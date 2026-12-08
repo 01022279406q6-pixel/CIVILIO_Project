@@ -281,23 +281,23 @@ function bakeGround() {
   const cv = groundBake && groundBake.width === W ? groundBake : mkCanvas(W, H);
   const g = cv.getContext('2d');
   g.clearRect(0, 0, cv.width, cv.height);
-  const P = (u, v) => [BAKE_PAD + PROJ_W / BAKE_S / 2 + (u - v) * 16, BAKE_PAD + (u + v) * 8];
-  // 받침(흙 옆면)
-  const L = P(0, ROWS), B = P(COLS, ROWS), R = P(COLS, 0), D = 34;
-  poly(g, [L, B, R, [R[0], R[1] + D], [B[0], B[1] + D], [L[0], L[1] + D]], '#5b3d22');
-  poly(g, [B, R, [R[0], R[1] + D], [B[0], B[1] + D]], '#4a3019');
-  for (let k = 1; k < 4; k++) { const t = k * 8; seg(g, [L[0], L[1] + t], [B[0], B[1] + t], 'rgba(30,18,8,.45)', 1); seg(g, [B[0], B[1] + t], [R[0], R[1] + t], 'rgba(30,18,8,.45)', 1); }
-  for (let i = 0; i < 260; i++) {
-    const t = hash2(i, 9), side = t < 0.5, a = side ? lerp2(L, B, t * 2) : lerp2(B, R, (t - 0.5) * 2);
-    g.fillStyle = hash2(i, 8) > 0.5 ? '#7a6a58' : '#3b2614'; g.fillRect(Math.round(a[0]), Math.round(a[1] + 4 + hash2(i, 7) * (D - 8)), 3, 2);
+  const CP = TILE_P / BAKE_S;   // 베이크 기준 한 칸 픽셀
+  const P = (u, v) => [BAKE_PAD + u * CP, BAKE_PAD + v * CP];
+  // 받침(앞쪽 흙 옆면) — 탑 뷰에서는 아래 가장자리에만 보임
+  const L = P(0, ROWS), B = P(COLS, ROWS), D = 22;
+  poly(g, [L, B, [B[0], B[1] + D], [L[0], L[1] + D]], '#5b3d22');
+  for (let k = 1; k < 3; k++) seg(g, [L[0], L[1] + k * 7], [B[0], B[1] + k * 7], 'rgba(30,18,8,.45)', 1);
+  for (let i = 0; i < 200; i++) {
+    const a = lerp2(L, B, hash2(i, 9));
+    g.fillStyle = hash2(i, 8) > 0.5 ? '#7a6a58' : '#3b2614'; g.fillRect(Math.round(a[0]), Math.round(a[1] + 3 + hash2(i, 7) * (D - 6)), 3, 2);
   }
-  poly(g, [L, B, R, [R[0], R[1] + D], [B[0], B[1] + D], [L[0], L[1] + D]], null, OUTLINE, 1.5);
+  poly(g, [L, B, [B[0], B[1] + D], [L[0], L[1] + D]], null, OUTLINE, 1.5);
   // 타일 — 사용자 제공 풀밭 텍스처(위에서 본 그림)를 아이소메트릭 바닥면으로 투영해 깔고, 그 위에 명암만 얹음
   const owned = Math.max(1, Math.min(MAX_ESTATES, state.estates));
   const O = P(0, 0), grassPat = (key) => {
     const img = sprites[key]; if (!img) return null;
-    const pat = g.createPattern(img, 'repeat'), k = 1 / 32;      // 텍스처 32px = 1칸
-    pat.setTransform(new DOMMatrix([16 * k, 8 * k, -16 * k, 8 * k, O[0], O[1]])); return pat;
+    const pat = g.createPattern(img, 'repeat'), k = CP / 32;      // 텍스처 32px = 1칸 (위에서 본 그림 그대로)
+    pat.setTransform(new DOMMatrix([k, 0, 0, k, O[0], O[1]])); return pat;
   };
   const gA = grassPat('t_grass'), gB = grassPat('t_grass2');
   const top = [P(0, 0), P(COLS, 0), P(COLS, ROWS), P(0, ROWS)];
@@ -346,7 +346,7 @@ function bakeGround() {
     if (q < 0.16) trees.push([c + 0.5, r + 0.5, FOREST_PROPS[Math.floor(hash2(c, r, 22) * FOREST_PROPS.length)]]);
     else if (q > 0.93) trees.push([c + 0.5, r + 0.6, FOREST_TREES[Math.floor(hash2(c, r, 23) * FOREST_TREES.length)]]);
   }
-  trees.sort((a, b) => (a[0] + a[1]) - (b[0] + b[1]));
+  trees.sort((a, b) => a[1] - b[1]);
   const ready = FOREST_TREES.every(k => sprites[k]);
   for (const [u, v, k] of trees) {
     const p = P(u, v), img = sprites[k], a = ART[k];
@@ -373,8 +373,8 @@ function roadPattern(g, tier) {
   const img = sprites['t_' + tier];
   if (!img) return null;
   const p = g.createPattern(img, 'repeat'), st = ROAD_STYLE[tier];
-  if (st.T) { const k = 1 / st.T; p.setTransform(new DOMMatrix([32 * k, 16 * k, -32 * k, 16 * k, 0, 0])); }
-  else p.setTransform(new DOMMatrix([st.S, 0, 0, st.S, 0, 0]));
+  const k = st.T ? TILE_P * 1.4 / st.T : st.S;   // 탑 뷰: 위에서 본 길 텍스처를 그대로 깖
+  p.setTransform(new DOMMatrix([k, 0, 0, k, 0, 0]));
   roadPatterns.set(key, p);
   return p;
 }
@@ -433,45 +433,9 @@ function drawBuildingBody(type, c, r, opts = {}) {
   const s = buildingFootprint(type);
   const front = iso(c + s.w, r + s.h);
   if (opts.dim) ctx.filter = 'brightness(.55) saturate(.35)';
-  let topY = front.y - 60;
-  if (ART_BUILDINGS.has(type) && ART[type]) {
-    const sk = type === 'lordCastle' && state.starFort && sprites.starFort ? 'starFort'   // 능보식 요새로 개축한 영주성
-      : type === 'lordCastle' && !opts.ghost && siegeActive() && sprites.castleSiege ? 'castleSiege' : type;
-    const a = ART[sk], img = sprites[sk];
-    const k = (s.w + s.h) * ISO_HW / a.span;
-    if (img) {
-      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
-      if (type === 'house' && houseVariant(c, r) === 1) { // 주택은 좌우 반전으로 변화
-        ctx.save(); ctx.translate(front.x, 0); ctx.scale(-1, 1);
-        ctx.drawImage(img, -a.ax * k, front.y - a.ay * k, img.width * k, img.height * k); ctx.restore();
-      } else ctx.drawImage(img, front.x - a.ax * k, front.y - a.ay * k, img.width * k, img.height * k);
-      ctx.imageSmoothingEnabled = false;
-      topY = front.y - a.ay * k;
-      if (a.sm && !opts.ghost) {
-        const flip = type === 'house' && houseVariant(c, r) === 1, sz = 0.7 + s.w * 0.25;
-        a.sm.forEach(([sx, sy], i) => drawSmokeAt(front.x + (flip ? -sx : sx) * k, front.y + sy * k, sz * (a.fire ? 1.5 : 1), c * 7 + r * 3 + i * 11, !!a.fire));
-      }
-      if (a.fire && !opts.ghost) a.fire.forEach(([fx, fy], i) => drawFlameAt(front.x + fx * k, front.y + fy * k, k * (i ? 9 : 16), i * 1.7 + c));
-    } else outlineDiamond(c, r, s, 'rgba(0,0,0,.3)', null);
-  } else if (type === 'belt') {
-    drawRoad(c, r); topY = front.y - 34;
-  } else {
-    const pb = procBuilding(type, type === 'house' ? houseVariant(c, r) : 0);
-    ctx.imageSmoothingEnabled = camera.zoom * DPR < 1.6;
-    ctx.drawImage(pb.cv, front.x - pb.ax * 2, front.y - pb.ay * 2, pb.cv.width * 2 / PROC_RES, pb.cv.height * 2 / PROC_RES);
-    ctx.imageSmoothingEnabled = false;
-    topY = front.y - (pb.ay - pb.top) * 2;
-    if (pb.props.length) {
-      ctx.imageSmoothingEnabled = true;
-      for (const pr of pb.props) {
-        const img = sprites[pr.key], a = ART[pr.key]; if (!img) continue;
-        const p = iso(c + pr.u, r + pr.v), k = pr.h * 2 / a.ay;
-        ctx.drawImage(img, p.x - a.ax * k, p.y - a.ay * k, img.width * k, img.height * k);
-      }
-      ctx.imageSmoothingEnabled = false;
-    }
-    if (!opts.ghost && pb.smoke.length) drawSmoke(front.x, front.y, pb.smoke, c * 3 + r);
-  }
+  let topY;
+  if (type === 'belt') { drawRoad(c, r); topY = front.y - 34; }
+  else topY = drawTopBuilding(type, c, r, opts);   // 탑 뷰 (game9.js)
   if (opts.dim) ctx.filter = 'none';
   return topY;
 }
@@ -512,11 +476,8 @@ function drawSmoke(fx, fy, pts, seed) {
   ctx.globalAlpha = 1;
 }
 function buildIcon(type) {
-  if (ART_BUILDINGS.has(type) && ART[type]) return ART[type].src;
-  try {
-    if (type === 'belt') return ART['t_' + roadTier].src;
-    return procBuilding(type, 1).cv.toDataURL();
-  } catch (e) { return null; }
+  if (type === 'belt') return ART['t_' + roadTier].src;
+  return topIcon(type);
 }
 
 function diamondPath(c, r, w, h, inset = 0) {
@@ -563,9 +524,9 @@ function routesOf(e) {
   return out;
 }
 
-const STACK_BADGE = { farm: ['wheatStack', '🌾'], mine: ['oreStack', '⛏️'], bakery: ['breadStack', '🍞'], smithy: ['gearStack', '⚔️'], coop: ['eggStack', '🥚'], pigsty: ['meatStack', '🍖'], stable: ['horseStack', '🐴'], lumber: ['woodStack', '목재'] };
+const STACK_BADGE = { farm: ['wheatStack', '🌾'], mine: ['oreStack', '⛏️'], bakery: ['breadStack', '🍞'], smithy: ['gearStack', '⚔️'], coop: ['eggStack', '🥚'], pigsty: ['meatStack', '🍖'], stable: ['horseStack', '🐴'], lumber: ['woodStack', '목재'], potatofarm: ['potatoStack', '🥔'], sheepfarm: ['woolStack', '🐑'] };
 // 운반하는 영지민
-const CARRIER = { wheat: 'c_wheat', ore: 'c_ore', bread: 'c_bread', gear: 'c_gear', egg: 'c_egg', meat: 'c_meat', horse: 'c_horse', wood: 'c_logs' };
+const CARRIER = { wheat: 'c_wheat', ore: 'c_ore', bread: 'c_bread', gear: 'c_gear', egg: 'c_egg', meat: 'c_meat', horse: 'c_horse', wood: 'c_logs', potato: 'c_ore', wool: 'c_wheat', cloth: 'c_bread' };
 function drawCarrier(it) {
   const p = isoW(it.x, it.y);
   if (it._lx !== undefined && Math.abs(p.x - it._lx) > 0.05) it._face = p.x > it._lx ? 1 : -1;
@@ -649,10 +610,10 @@ function draw() {
     if (e.b.type === 'belt') continue;
     const s = buildingFootprint(e.b.type);
     if (!visible(e.c, e.r, s.w, s.h)) continue;
-    objs.push({ d: e.c + s.w / 2 + e.r + s.h / 2, e, s });
+    objs.push({ d: e.r + s.h - 0.05 + e.c * 1e-4, e, s });   // 탑 뷰: 아래쪽(앞)에 있을수록 나중에
   }
-  for (const it of items) objs.push({ d: it.x / TILE_SIZE + it.y / TILE_SIZE + 0.01, it });
-  for (const u of raidUnits()) objs.push({ d: u.c + u.r + 0.02, u });
+  for (const it of items) objs.push({ d: it.y / TILE_SIZE + 0.01, it });
+  for (const u of raidUnits()) objs.push({ d: u.r + 0.02, u });
   objs.sort((a, b) => a.d - b.d);
   const labels = [];
   for (const o of objs) {
@@ -789,8 +750,9 @@ function drawPreview() {
 function outlineFootprint(c, r, s, ok) { outlineDiamond(c, r, s, ok ? 'rgba(120,255,120,.16)' : 'rgba(255,77,77,.2)', ok ? '#8dff8d' : '#ff4d4d', 2.5); }
 
 // ── 미니맵 (아이소메트릭) ──
-const MINI_SC = () => minimap.width / PROJ_W;
-function miniP(u, v) { const sc = MINI_SC(), p = iso(u, v); return [(p.x + PROJ_W / 2) * sc, p.y * sc + 4]; }
+const MINI_SC = () => Math.min(minimap.width / PROJ_W, (minimap.height - 8) / PROJ_H);
+const MINI_OX = () => (minimap.width - PROJ_W * MINI_SC()) / 2;
+function miniP(u, v) { const sc = MINI_SC(), p = iso(u, v); return [(p.x + PROJ_W / 2) * sc + MINI_OX(), p.y * sc + 4]; }
 function drawMinimap() {
   const W = minimap.width, H = minimap.height;
   mctx.fillStyle = '#16140f'; mctx.fillRect(0, 0, W, H);
@@ -799,7 +761,7 @@ function drawMinimap() {
     const o = getEstateOrigin(i);
     dia(o.c, o.r, FIELD_COLS, FIELD_ROWS, i < state.estates ? '#536b2b' : (i === state.estates ? '#34481f' : '#22311a'));
   }
-  const col = { belt: '#c9a978', farm: '#e6c84a', bakery: '#e3874a', mine: '#9fb3c8', smithy: '#d46a6a', market: '#4fd18b', house: '#c08a5c', warehouse: '#a37a4a', lordCastle: '#ffe28a', coop: '#efe3b0', pigsty: '#e9a0a0', stable: '#a8744a', lumber: '#6b8a3a', sawmill: '#d9b27a', powdermill: '#5a5a62', printshop: '#9a86b8' };
+  const col = { belt: '#c9a978', farm: '#e6c84a', bakery: '#e3874a', mine: '#9fb3c8', smithy: '#d46a6a', market: '#4fd18b', house: '#c08a5c', warehouse: '#a37a4a', lordCastle: '#ffe28a', coop: '#efe3b0', pigsty: '#e9a0a0', stable: '#a8744a', lumber: '#6b8a3a', sawmill: '#d9b27a', powdermill: '#5a5a62', printshop: '#9a86b8', potatofarm: '#7a9a3a', sheepfarm: '#efece2' };
   for (const e of buildingsList) {
     const s = buildingFootprint(e.b.type);
     dia(e.c, e.r, s.w, s.h, col[e.b.type] || '#fff');
@@ -807,7 +769,7 @@ function drawMinimap() {
     if (st === 'nostaff' || st === 'noroute') { const p = miniP(e.c, e.r); mctx.fillStyle = '#ff4d4d'; mctx.fillRect(p[0] - 1, p[1], 3, 3); }
   }
   const sc = MINI_SC();
-  const vx = (-camera.x / camera.zoom + PROJ_W / 2) * sc, vy = -camera.y / camera.zoom * sc + 4;
+  const vx = (-camera.x / camera.zoom + PROJ_W / 2) * sc + MINI_OX(), vy = -camera.y / camera.zoom * sc + 4;
   mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5; mctx.strokeRect(vx, vy, viewW / camera.zoom * sc, viewH / camera.zoom * sc);
 }
 
@@ -1002,7 +964,7 @@ function raidUnits() {
       else { mode = 'flee'; c = lerp(b.tgt.c, b.st.c, k); r = lerp(b.tgt.r, b.st.r, k); alpha = 1 - Math.max(0, k - 0.7) / 0.3; }
     } else if (fight) mode = 'fight';
     const dir = Math.sign(iso(b.tgt.c, b.tgt.r).x - iso(b.st.c, b.st.r).x) || 1;
-    out.push({ c, r, kind: 'bandit', mode, ph: b.ph, alpha, strong: b.strong, dir: mode === 'flee' ? -dir : dir });
+    out.push({ c, r, kind: isEarlyModern() ? 'merc' : 'bandit', mode, ph: b.ph, alpha, strong: b.strong, dir: mode === 'flee' ? -dir : dir });
   }
   // 수비병: 습격 순간부터 성문에서 나와 맞섬 (성벽이 막아내면 성벽 위에서만 버팀)
   if (after >= 0 && raidFx.result !== 'wall') {
@@ -1018,8 +980,9 @@ function raidUnits() {
 }
 // 사용자 제공 픽셀 아트 유닛 (assets/make_units.py) — 종류별 변형은 개체마다 고정
 const UNIT_ART = { bandit: ['u_bandit', 'u_bandit3', 'u_bandit2', 'u_archer'], soldier: ['u_soldier', 'u_soldier2', 'u_soldier3'], cavalry: ['u_knight', 'u_rider'],
-  pike: ['u_pike', 'u_pike2', 'u_pike3'], musket: ['u_musket', 'u_musket2', 'u_musket3'] };   // 초기 근대: 창병 · 화승총병
-const UNIT_H = { bandit: 28, soldier: 28, cavalry: 38, pike: 28, musket: 28 };
+  pike: ['u_pike', 'u_pike2', 'u_pike3'], musket: ['u_musket', 'u_musket2', 'u_musket3'],
+  merc: ['u_musket2', 'u_bandit', 'u_musket3', 'u_bandit3', 'u_pike'] };   // 용병단·반란군 (임시: 기존 그림 재사용 — 전용 그림 요청 중)   // 초기 근대: 창병 · 화승총병
+const UNIT_H = { merc: 28, bandit: 28, soldier: 28, cavalry: 38, pike: 28, musket: 28 };
 function drawRaidUnit(u) {
   const p = iso(u.c, u.r), t = performance.now() / 1000, x = p.x, y0 = p.y;
   const list = UNIT_ART[u.kind], key = list[Math.floor(Math.abs(u.ph) * 1000) % list.length], img = sprites[key];

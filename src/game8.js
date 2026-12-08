@@ -20,7 +20,7 @@ const FISCAL_T = 15;
 
 function isEarlyModern() { return eraIndex() >= 1; }
 // 교역 목록: 판자·화약은 초기 근대부터
-function tradeGoods() { return GOODS.filter(k => isEarlyModern() || (k !== 'plank' && k !== 'powder')); }
+function tradeGoods() { return GOODS.filter(k => isEarlyModern() || !['plank', 'powder', 'potato', 'wool', 'cloth'].includes(k)); }
 function staffedCount(type) {
   const st = getStaffed(); let n = 0;
   for (const e of buildingsList) if (e.b.type === type && prioOf(e.b) >= 0 && st.has(`${e.c},${e.r}`)) n++;
