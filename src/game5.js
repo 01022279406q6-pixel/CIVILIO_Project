@@ -171,7 +171,7 @@ function handleClick(c, r) {
   const found = getBuildingAt(c, r);
   if (tool && BUILDINGS[tool]) {
     if (found && !footprintValid(c, r, tool)) { selectBuilding(found); return; }
-    if (tool === 'lumber' && isUnlockedTile(c, r) && !nearForest(c, r, tool)) { addFloatingText(c, r, '숲 가장자리에만 지을 수 있습니다', '#ff7777'); toast('🪓 벌목장은 숲(잠긴 땅)에서 2칸 이내에만 지을 수 있습니다.', 'warn'); return; }
+    if (tool === 'lumber' && isUnlockedTile(c, r) && !nearForest(c, r, tool)) { addFloatingText(c, r, '숲 가장자리에만 지을 수 있습니다', '#ff7777'); toast(`${WOOD_ICON} 벌목장은 숲(잠긴 땅)에서 2칸 이내에만 지을 수 있습니다.`, 'warn'); return; }
     placeBuilding(c, r, tool, 0, false);
     return;
   }

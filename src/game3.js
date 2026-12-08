@@ -495,7 +495,7 @@ function repairWall(silent = false) {
   state.wood -= REPAIR_WOOD; state.counters.consumed.wood += REPAIR_WOOD;
   const restored = Math.min(repairAmount(), WALL_MAX - state.wallHp);
   state.wallHp += restored;
-  notify(`성벽 ${silent ? '자동 ' : ''}수리: 💰${REPAIR_COST} 🪵${REPAIR_WOOD} → HP +${restored} (${state.wallHp}/${WALL_MAX})`, 'good');
+  notify(`성벽 ${silent ? '자동 ' : ''}수리: 💰${REPAIR_COST} ${WOOD_ICON}${REPAIR_WOOD} → HP +${restored} (${state.wallHp}/${WALL_MAX})`, 'good');
   updateUI(true);
 }
 

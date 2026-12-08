@@ -556,7 +556,7 @@ function routesOf(e) {
   return out;
 }
 
-const STACK_BADGE = { farm: ['wheatStack', '🌾'], mine: ['oreStack', '⛏️'], bakery: ['breadStack', '🍞'], smithy: ['gearStack', '⚔️'], coop: ['eggStack', '🥚'], pigsty: ['meatStack', '🍖'], stable: ['horseStack', '🐴'], lumber: ['woodStack', '🪵'] };
+const STACK_BADGE = { farm: ['wheatStack', '🌾'], mine: ['oreStack', '⛏️'], bakery: ['breadStack', '🍞'], smithy: ['gearStack', '⚔️'], coop: ['eggStack', '🥚'], pigsty: ['meatStack', '🍖'], stable: ['horseStack', '🐴'], lumber: ['woodStack', '목재'] };
 // 운반하는 영지민
 const CARRIER = { wheat: 'c_wheat', ore: 'c_ore', bread: 'c_bread', gear: 'c_gear', egg: 'c_egg', meat: 'c_meat', horse: 'c_horse', wood: 'c_logs' };
 function drawCarrier(it) {
@@ -675,7 +675,7 @@ function draw() {
           const cfg = STACK_BADGE[b.type];
           const stock = Math.max(0, Math.floor(+b[cfg[0]] || 0));
           let txt = `${cfg[1]} ${stock}`;
-          if (PROCESSORS[b.type]) txt += ` · ${PROCESSORS[b.type].input === 'wheat' ? '🌾' : '🪨'}${Math.floor(b.buffer || 0)}`;
+          if (PROCESSORS[b.type]) txt += ` · ${PROCESSORS[b.type].input === 'wheat' ? '🌾' : '⛏️'}${Math.floor(b.buffer || 0)}`;
           if (stock > 0 || Z >= 1.1) drawBadge(cx, top - 24, txt, stock >= 20 ? '#ff9b4d' : '#f2d36b');
         }
         if (WORKER_BUILDING_TYPES.has(b.type)) {

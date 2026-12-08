@@ -45,6 +45,10 @@ const HIRE_COST = { egg: 12, meat: 5, horse: 1 };                 // 이만큼 �
 // 식량 가치 — 15초마다 인구 10명당 식량 1 을 먹음. 값싼 것부터 소비 (달걀 → 빵 → 고기)
 const FOOD_VALUE = { egg: 0.5, bread: 1.5, meat: 2 };
 const FOOD_ORDER = ['egg', 'bread', 'meat'];
+// 목재 아이콘: 🪵 이모지는 오래된 글꼴에서 네모(□)로 보여 픽셀 SVG로 대체
+const WOOD_SVG = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'><path fill='%233b2412' d='M2 8h10v1h1v5h-1v1H2v-1H1V9h1z'/><path fill='%238b5a2b' d='M2 9h9v5H2z'/><path fill='%23a8703a' d='M2 10h9v1H2z'/><path fill='%236a4220' d='M4 12h5v1H4z'/><path fill='%23e2bb7c' d='M11 9h1v5h-1z'/><path fill='%23f3d9a4' d='M11 10h1v3h-1z'/><path fill='%23b8864a' d='M11 11h1v1h-1z'/><path fill='%233b2412' d='M5 2h9v1h1v5h-1v1H5V8H4V3h1z'/><path fill='%23935f2e' d='M5 3h8v5H5z'/><path fill='%23b27a40' d='M5 4h8v1H5z'/><path fill='%23704622' d='M7 6h4v1H7z'/><path fill='%23e2bb7c' d='M13 3h1v5h-1z'/><path fill='%23f3d9a4' d='M13 4h1v3h-1z'/><path fill='%23b8864a' d='M13 5h1v1h-1z'/><path fill='%235f8f2f' d='M7 2h2v1H7z'/></svg>";
+const WOOD_ICON = `<img class="ri" src="${WOOD_SVG}" alt="목재">`;
+{ const el = document.getElementById('ico-wood'); if (el) el.src = WOOD_SVG; }
 const RES = {
   gold:  { icon: '💰', name: '금화' },
   wheat: { icon: '🌾', name: '밀' },
@@ -54,7 +58,7 @@ const RES = {
   egg:   { icon: '🥚', name: '달걀' },
   meat:  { icon: '🍖', name: '고기' },
   horse: { icon: '🐴', name: '말' },
-  wood:  { icon: '🪵', name: '목재' }
+  wood:  { icon: WOOD_ICON, name: '목재' }
 };
 const ITEM_COLORS = { wheat: '#f2d36b', ore: '#9fb3c8', bread: '#e39b5a', gear: '#ff7b7b', egg: '#f4efe0', meat: '#d9776b', horse: '#a8744a', wood: '#9a6b3c' };
 

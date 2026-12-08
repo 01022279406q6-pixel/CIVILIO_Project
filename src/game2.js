@@ -55,7 +55,7 @@ const BUILDINGS = {
   house:     { name: '영지 주택', cost: 40, wood: 5, color: '#5c4332', icon: '🏠', key: '7', desc: '인구 한도 +10' },
   coop:      { name: '양계장',   cost: 45, wood: 5, color: '#a88a3a', icon: '🐔', key: '⇧1', desc: '영지민 1 · 사료 밀 1 → 달걀 2 (8초) → 영주성·창고 (식량 0.5)' },
   pigsty:    { name: '돼지 농장', cost: 70, wood: 8, color: '#8a5a4a', icon: '🐖', key: '⇧2', desc: '영지민 1 · 사료 밀 2 → 고기 1 (7초) → 영주성·창고 (식량 2)' },
-  lumber:    { name: '벌목장',   cost: 35, color: '#7a5a34', icon: '🪓', key: '⇧4', desc: '영지민 1 · 숲 가장자리(잠긴 땅 2칸 이내)에만 · 4초마다 목재 1 → 영주성·창고' },
+  lumber:    { name: '벌목장',   cost: 35, color: '#7a5a34', icon: `<img class="ri" src="${ART.lumber.src}" alt="벌목장">`, key: '⇧4', desc: '영지민 1 · 숲 가장자리(잠긴 땅 2칸 이내)에만 · 4초마다 목재 1 → 영주성·창고' },
   stable:    { name: '마구간',   cost: 70, wood: 10, color: '#6a4a30', icon: '🐴', key: '⇧3', desc: '영지민 1 · 밀 2 → 말 1 (15초) → 영주성·창고 · 기병 징집·교역용' },
   warehouse: { name: '창고',     cost: 80, wood: 15, color: '#6b5434', icon: '📦', key: '8', desc: '중앙 저장소 · 생산품 수납 · 연결된 공방에 원료 반출', tech: 'storage' }
 };
@@ -178,7 +178,7 @@ function addLog(msg, type = '') {
   const box = document.getElementById('log-box');
   const div = document.createElement('div');
   if (type) div.className = type;
-  div.textContent = `[W${state.wave} · ${fmtTime(state.time)}] ${msg}`;
+  div.innerHTML = `[W${state.wave} · ${fmtTime(state.time)}] ${msg}`;
   box.prepend(div);
   while (box.children.length > 80) box.lastChild.remove();
 }
@@ -186,7 +186,7 @@ function toast(msg, type = '') {
   const box = document.getElementById('toasts');
   const el = document.createElement('div');
   el.className = 'toast ' + type;
-  el.textContent = msg;
+  el.innerHTML = msg;
   box.appendChild(el);
   while (box.children.length > 4) box.firstChild.remove();
   setTimeout(() => { el.style.transition = 'opacity .4s'; el.style.opacity = '0'; setTimeout(() => el.remove(), 450); }, 3600);
@@ -225,7 +225,7 @@ function buildBlockReason(type) {
   if (type === 'house' && state.popCap >= getMaxPopCap()) return '인구 한도 최대치';
   if (WORKER_BUILDING_TYPES.has(type) && unassignedWorkers() < 1) return '유휴 영지민 부족';
   if (state.gold < info.cost) return '금화 부족';
-  if (info.wood && state.wood < info.wood) return `목재 부족 (🪵${info.wood})`;
+  if (info.wood && state.wood < info.wood) return `목재 부족 (필요 ${info.wood})`;
   return '';
 }
 function placeBuilding(c, r, type, dir = 0, free = false, quiet = false) {
