@@ -22,7 +22,7 @@ window.addEventListener('keydown', e => {
   if (code === 'Space' || code === 'KeyP') { e.preventDefault(); togglePause(); return; }
   if (state.gameOver) return;
   if (code === 'KeyQ') { deselectTool(); toast('🔍 조사 모드'); return; }
-  if (e.shiftKey && /^Digit[1-3]$/.test(code)) { selectTool(['coop', 'pigsty', 'stable'][+code.slice(5) - 1]); return; }   // Shift+1~3: 양계장·돼지 농장·마구간
+  if (e.shiftKey && /^Digit[1-4]$/.test(code)) { selectTool(['coop', 'pigsty', 'stable', 'lumber'][+code.slice(5) - 1]); return; }   // Shift+1~4: 양계장·돼지 농장·마구간·벌목장
   if (code === 'Digit1' && state.selectedTool === 'belt') { cycleRoadTier(); return; }
   if (code === 'Digit1' && state.selectedTool === 'autoroad') { cycleAutoRoadTier(); return; }
   if (/^Digit[1-8]$/.test(code)) { selectTool(BUILD_ORDER[+code.slice(5) - 1]); return; }
@@ -64,7 +64,7 @@ function initBuildMenu() {
     const locked = b.tech && !hasTech(b.tech);
     if (locked) btn.classList.add('locked');
     const ic = key === 'belt' ? ART['t_' + roadTier].src : buildIcon(key); const icon = ic ? `<img src="${ic}" alt="">` : `<span>${b.icon}</span>`;
-    btn.innerHTML = `<kbd>${b.key}</kbd><span class="t">${icon}${b.name}</span><span class="cost">${locked ? '🔒 ' + TECH_BY_ID[b.tech].name : '💰 ' + b.cost}</span><span class="d">${b.desc}</span><span class="fp">${s.w}×${s.h}</span>`;
+    btn.innerHTML = `<kbd>${b.key}</kbd><span class="t">${icon}${b.name}</span><span class="cost">${locked ? '🔒 ' + TECH_BY_ID[b.tech].name : '💰 ' + b.cost + (b.wood ? ' · 🪵' + b.wood : '')}</span><span class="d">${b.desc}</span><span class="fp">${s.w}×${s.h}</span>`;
     btn.onclick = () => selectTool(key);
     box.appendChild(btn);
   }
@@ -163,6 +163,10 @@ function refreshInspector() {
     kv.push(['생산', `${RES[kind].icon} 3초당 1개`], ['보관 스택', `${Math.floor(+b[kind + 'Stack'] || 0)}개`],
       ['운송', rr.route ? routeTxt(rr.route, rr.toStorage ? '저장소' : (b.type === 'farm' ? '빵집·사료 시설' : '대장간')) : routeTxt(null)]);
     if (!rr.route) kv.push(['도움말', `<span class="muted">${b.type === 'farm' ? '빵집' : '대장간'}까지 길을 이으세요</span>`]);
+  } else if (b.type === 'lumber') {
+    const sr = storageRoute(b, sel.c, sel.r);
+    kv.push(['생산', `🪵 ${LUMBER_T}초당 1개`], ['보관 스택', `${Math.floor(+b.woodStack || 0)}개`], ['운송', routeTxt(sr, '저장소')]);
+    if (!sr) kv.push(['도움말', '<span class="muted">영주성·창고까지 길을 이으세요</span>']);
   } else if (PROCESSORS[b.type]) {
     const { input: inp, output: out, t: pt, need, n } = PROCESSORS[b.type];
     const sr = storageRoute(b, sel.c, sel.r);
@@ -213,6 +217,7 @@ function computeAdvice() {
     if (st === 'noroute') { if (e.b.type === 'bakery') bakeryNoRoute = true; else if (e.b.type === 'smithy') smithyNoRoute = true; else if (PROCESSORS[e.b.type]) animalNoRoute = true; else rawNoRoute = true; }
     if (st === 'wait' && (e.b.type === 'coop' || e.b.type === 'pigsty' || e.b.type === 'stable')) feedWait = true;
   }
+  if (state.wood < 15 && buildingsList.every(e => e.b.type !== 'lumber')) out.push('🪵 목재가 부족합니다. 숲 가장자리에 <b>벌목장</b>(<kbd>Shift</kbd>+<kbd>4</kbd>)을 지으세요.');
   if (feedWait) out.push('🌾 양계장·돼지 농장·마구간에 <b>사료(밀)</b>가 없습니다. 밀 농장과 길로 잇거나, 저장시설 기술로 창고의 밀을 쓰세요.');
   if (animalNoRoute) out.push('🐔 축산 시설 → 영주성(또는 창고)까지 길을 이으면 달걀·고기·말이 모입니다.');
   if (bakeryNoRoute) out.push('🍞 빵집 → 영주성(또는 창고)까지 <b>길</b>을 이으세요. 빵이 빵집에 쌓이고 있습니다.');
@@ -246,10 +251,10 @@ function updateUI(force) {
   $('res-army').textContent = state.cavalry ? `${state.army}·🐎${state.cavalry}` : state.army;
   $('res-wall-hp').textContent = Math.max(0, state.wallHp);
   $('wall-bar').style.width = `${state.wallHp / WALL_MAX * 100}%`;
-  const canRepair = state.wallHp < WALL_MAX && state.gold >= REPAIR_COST && !state.gameOver;
-  $('btn-repair-wall').disabled = !canRepair; $('btn-repair-wall').title = `금화 ${REPAIR_COST} → HP +${repairAmount()}`;
+  const canRepair = state.wallHp < WALL_MAX && state.gold >= REPAIR_COST && state.wood >= REPAIR_WOOD && !state.gameOver;
+  $('btn-repair-wall').disabled = !canRepair; $('btn-repair-wall').title = `금화 ${REPAIR_COST} · 목재 ${REPAIR_WOOD} → HP +${repairAmount()}`;
   $('btn-repair-wall2').disabled = !canRepair;
-  $('wall-sub').textContent = `💰 ${REPAIR_COST} → HP +${repairAmount()}`;
+  $('wall-sub').textContent = `💰 ${REPAIR_COST} 🪵${REPAIR_WOOD} → HP +${repairAmount()}`;
   $('chip-bread').classList.toggle('alert', state.starving);
   $('chip-wall').classList.toggle('alert', state.raidsEnabled && state.wallHp > 0 && state.wallHp < 250);
 

@@ -20,7 +20,7 @@ function refreshSpeedUI() {
 // ── 상태 ───────────────────────────────────────────────
 function defaultState() {
   return {
-    gold: 300, wheat: 20, bread: 10, ore: 20, gear: 10, egg: 0, meat: 0, horse: 0, foodCredit: 0,
+    gold: 300, wheat: 20, bread: 10, ore: 20, gear: 10, egg: 0, meat: 0, horse: 0, wood: 40, foodCredit: 0,
     pop: 15, popCap: 30, army: 5, wallHp: WALL_MAX,
     gameOver: false, kingdomEnded: false,
     selectedTool: null, selectedBuilding: null, buildDir: 0,
@@ -34,13 +34,13 @@ function defaultState() {
     weather: 'clear', weatherT: 150,   // 날씨: 처음엔 맑음, 남은 시간(초)
     tech: {}, research: null,
     policy: {
-      autoSell: { wheat: false, ore: false, bread: false, gear: false, egg: false, meat: false, horse: false },
-      reserve: { wheat: 30, ore: 30, bread: 40, gear: 30, egg: 30, meat: 20, horse: 5 },
+      autoSell: { wheat: false, ore: false, bread: false, gear: false, egg: false, meat: false, horse: false, wood: false },
+      reserve: { wheat: 30, ore: 30, bread: 40, gear: 30, egg: 30, meat: 20, horse: 5, wood: 40 },
       autoRecruit: false, recruitBreadReserve: 30,
       autoConscript: false, armyTarget: 20,
       autoRepair: false, repairGoldReserve: 1000
     },
-    counters: { produced: { wheat: 0, ore: 0, bread: 0, gear: 0, egg: 0, meat: 0, horse: 0, gold: 0 }, consumed: { wheat: 0, ore: 0, bread: 0, gear: 0, egg: 0, meat: 0, horse: 0, gold: 0 } }
+    counters: { produced: { wheat: 0, ore: 0, bread: 0, gear: 0, egg: 0, meat: 0, horse: 0, wood: 0, gold: 0 }, consumed: { wheat: 0, ore: 0, bread: 0, gear: 0, egg: 0, meat: 0, horse: 0, wood: 0, gold: 0 } }
   };
 }
 const state = defaultState();
@@ -50,13 +50,14 @@ const BUILDINGS = {
   farm:      { name: '밀 농장',   cost: 30, color: '#8c7a36', icon: '🌾', key: '2', desc: '영지민 1 · 3초마다 밀 1 → 빵집', },
   bakery:    { name: '빵집',     cost: 50, color: '#b56533', icon: '🍞', key: '3', desc: '영지민 1 · 밀 2 → 빵 1 (5초) → 영주성·창고' },
   mine:      { name: '철광산',   cost: 40, color: '#4d5661', icon: '⛏️', key: '4', desc: '영지민 1 · 3초마다 철광석 1 → 대장간' },
-  smithy:    { name: '대장간',   cost: 70, color: '#7a3b3b', icon: '⚔️', key: '5', desc: '영지민 1 · 철광석 2 → 무구 1 (5초) → 영주성·창고' },
-  market:    { name: '시장',     cost: 60, color: '#2e6b4e', icon: '💰', key: '6', desc: '영지민 1 · 판매 활성화 (자동 판매 거점)' },
-  house:     { name: '영지 주택', cost: 40, color: '#5c4332', icon: '🏠', key: '7', desc: '인구 한도 +10' },
-  coop:      { name: '양계장',   cost: 45, color: '#a88a3a', icon: '🐔', key: '⇧1', desc: '영지민 1 · 사료 밀 1 → 달걀 2 (8초) → 영주성·창고 (식량 0.5)' },
-  pigsty:    { name: '돼지 농장', cost: 70, color: '#8a5a4a', icon: '🐖', key: '⇧2', desc: '영지민 1 · 사료 밀 2 → 고기 1 (7초) → 영주성·창고 (식량 2)' },
-  stable:    { name: '마구간',   cost: 70, color: '#6a4a30', icon: '🐴', key: '⇧3', desc: '영지민 1 · 밀 2 → 말 1 (15초) → 영주성·창고 · 기병 징집·교역용' },
-  warehouse: { name: '창고',     cost: 80, color: '#6b5434', icon: '📦', key: '8', desc: '중앙 저장소 · 생산품 수납 · 연결된 공방에 원료 반출', tech: 'storage' }
+  smithy:    { name: '대장간',   cost: 70, wood: 10, color: '#7a3b3b', icon: '⚔️', key: '5', desc: '영지민 1 · 철광석 2 → 무구 1 (5초) → 영주성·창고' },
+  market:    { name: '시장',     cost: 60, wood: 10, color: '#2e6b4e', icon: '💰', key: '6', desc: '영지민 1 · 판매 활성화 (자동 판매 거점)' },
+  house:     { name: '영지 주택', cost: 40, wood: 5, color: '#5c4332', icon: '🏠', key: '7', desc: '인구 한도 +10' },
+  coop:      { name: '양계장',   cost: 45, wood: 5, color: '#a88a3a', icon: '🐔', key: '⇧1', desc: '영지민 1 · 사료 밀 1 → 달걀 2 (8초) → 영주성·창고 (식량 0.5)' },
+  pigsty:    { name: '돼지 농장', cost: 70, wood: 8, color: '#8a5a4a', icon: '🐖', key: '⇧2', desc: '영지민 1 · 사료 밀 2 → 고기 1 (7초) → 영주성·창고 (식량 2)' },
+  lumber:    { name: '벌목장',   cost: 35, color: '#7a5a34', icon: '🪓', key: '⇧4', desc: '영지민 1 · 숲 가장자리(잠긴 땅 2칸 이내)에만 · 4초마다 목재 1 → 영주성·창고' },
+  stable:    { name: '마구간',   cost: 70, wood: 10, color: '#6a4a30', icon: '🐴', key: '⇧3', desc: '영지민 1 · 밀 2 → 말 1 (15초) → 영주성·창고 · 기병 징집·교역용' },
+  warehouse: { name: '창고',     cost: 80, wood: 15, color: '#6b5434', icon: '📦', key: '8', desc: '중앙 저장소 · 생산품 수납 · 연결된 공방에 원료 반출', tech: 'storage' }
 };
 // ── 길 등급 ── speed: 등급별 운반 속도 배율 (흙길 1.0 · 돌길 1.4 · 포장도로 1.8)
 const ROAD_TIERS = {
@@ -100,12 +101,12 @@ function upgradeRoad(c, r, tier, quiet) {
   if (!quiet) { addFloatingText(c, r, `${ROAD_TIERS[tier].name} -${diff}💰`, '#ffd166'); renderInspector(); }
   return true;
 }
-const BUILD_ORDER = ['belt', 'farm', 'bakery', 'mine', 'smithy', 'market', 'house', 'warehouse', 'coop', 'pigsty', 'stable'];
-const WORKER_BUILDING_TYPES = new Set(['farm', 'bakery', 'mine', 'smithy', 'market', 'coop', 'pigsty', 'stable']);
+const BUILD_ORDER = ['belt', 'farm', 'bakery', 'mine', 'smithy', 'market', 'house', 'warehouse', 'coop', 'pigsty', 'stable', 'lumber'];
+const WORKER_BUILDING_TYPES = new Set(['farm', 'bakery', 'mine', 'smithy', 'market', 'coop', 'pigsty', 'stable', 'lumber']);
 const STORAGE_TYPES = new Set(['lordCastle', 'warehouse']);
 // Civilio 회의록 "인력 회수 우선순위": 유휴 → 일반 제작(공방) → 일반 채취 → 식량 생산 순으로 회수
 // = 배정은 그 반대 순서. 값이 작을수록 먼저 배정(나중에 회수).
-const STAFF_RANK = { farm: 0, bakery: 0, coop: 0, pigsty: 0, mine: 1, smithy: 2, stable: 2, market: 3 };
+const STAFF_RANK = { farm: 0, bakery: 0, coop: 0, pigsty: 0, mine: 1, smithy: 2, stable: 2, lumber: 1, market: 3 };
 const PRIO_LABEL = { 2: '높음', 1: '보통', 0: '낮음', '-1': '가동 중지' };
 
 const TECHS = [
@@ -143,7 +144,7 @@ const DIRS = [{ dx: 1, dy: 0 }, { dx: 0, dy: 1 }, { dx: -1, dy: 0 }, { dx: 0, dy
 
 function buildingFootprint(type) {
   if (type === 'lordCastle') return { w: 4, h: 4 };
-  if (type === 'farm' || type === 'bakery' || type === 'mine' || type === 'warehouse' || type === 'coop' || type === 'pigsty' || type === 'stable') return { w: 2, h: 2 };
+  if (type === 'farm' || type === 'bakery' || type === 'mine' || type === 'warehouse' || type === 'coop' || type === 'pigsty' || type === 'stable' || type === 'lumber') return { w: 2, h: 2 };
   if (type === 'smithy' || type === 'market') return { w: 3, h: 3 };
   return { w: 1, h: 1 };
 }
@@ -199,8 +200,17 @@ function addFloatingText(c, r, text, color = '#ffd166') {
 }
 
 // ── 건설 · 철거 · 이동 ─────────────────────────────────
+// 벌목장: 숲(잠긴 땅)에서 2칸 이내
+const LUMBER_REACH = 2;
+function nearForest(c, r, type) {
+  const s = buildingFootprint(type);
+  for (let y = r - LUMBER_REACH; y < r + s.h + LUMBER_REACH; y++) for (let x = c - LUMBER_REACH; x < c + s.w + LUMBER_REACH; x++)
+    if (!isUnlockedTile(x, y)) return true;
+  return false;
+}
 function footprintValid(c, r, type, ignoreBuilding = null) {
   const s = buildingFootprint(type);
+  if (type === 'lumber' && !nearForest(c, r, type)) return false;
   for (let y = r; y < r + s.h; y++) for (let x = c; x < c + s.w; x++) {
     if (!isUnlockedTile(x, y)) return false;
     const o = getBuildingAt(x, y);
@@ -215,6 +225,7 @@ function buildBlockReason(type) {
   if (type === 'house' && state.popCap >= getMaxPopCap()) return '인구 한도 최대치';
   if (WORKER_BUILDING_TYPES.has(type) && unassignedWorkers() < 1) return '유휴 영지민 부족';
   if (state.gold < info.cost) return '금화 부족';
+  if (info.wood && state.wood < info.wood) return `목재 부족 (🪵${info.wood})`;
   return '';
 }
 function placeBuilding(c, r, type, dir = 0, free = false, quiet = false) {
@@ -230,6 +241,7 @@ function placeBuilding(c, r, type, dir = 0, free = false, quiet = false) {
     }
     state.gold -= info.cost;
     state.counters.consumed.gold += info.cost;
+    if (info.wood) { state.wood -= info.wood; state.counters.consumed.wood += info.wood; }
   }
   if (!free && typeof playSfx === 'function') playSfx('click', type === 'belt' ? 0.55 : 1);
   grid[r][c] = { type, footprintW: buildingFootprint(type).w, footprintH: buildingFootprint(type).h, dir, progress: 0, buffer: 0, cycle: 0 };
@@ -249,12 +261,12 @@ function removeBuilding(c, r, quiet = false) {
   if (b.type === 'lordCastle') { if (!quiet) notify('영주성은 철거할 수 없습니다.', 'warn'); return false; }
   const refund = b.type === 'belt' ? Math.floor(ROAD_TIERS[roadOf(b)].cost * 0.5) : BUILDINGS[b.type] ? Math.floor(BUILDINGS[b.type].cost * 0.5) : 0;
   state.gold += refund;
+  if (BUILDINGS[b.type]?.wood) state.wood += Math.floor(BUILDINGS[b.type].wood * 0.5);
   if (typeof playSfx === 'function') playSfx('click', 0.7);
   // 시설에 보관 중이던 스택·원료는 창고 재고로 회수 (손실 방지)
   const back = {};
   for (const k of GOODS) back[k] = +b[k + 'Stack'] || 0;
   if (PROCESSORS[b.type]) back[PROCESSORS[b.type].input] += (+b.buffer || 0);
-  if (b.type === 'smithy') back.ore += (+b.buffer || 0);
   let recovered = 0;
   for (const k in back) { if (back[k] > 0) { state[k] += back[k]; recovered += back[k]; } }
   grid[found.r][found.c] = null;

@@ -29,6 +29,8 @@ _PLINTH = [(0, 1268), (1000, 1786), (2000, 1250)]
 for _k, _f in (('house', 'house.webp'), ('smithy', 'smithy.webp'), ('warehouse', 'warehouse.webp'), ('lordCastle', 'castle.webp'),
                ('coop', 'coop.webp'), ('stable', 'stable.webp'), ('pigsty', 'pigsty.webp')):
     BUILDINGS[_k] = dict(file=_f, left=104, right=1890, front=(1000, 1782), cut=_PLINTH, tol=12)
+# 벌목장 (lumber.webp, 검은 배경) — 같은 구도, 오른쪽 아래 워터마크는 받침 경계 아래라 함께 잘림
+BUILDINGS['lumber'] = dict(file='lumber.webp', left=106, right=1890, front=(1000, 1789), cut=[(0, 1290), (1000, 1792), (2000, 1290)], tol=14)
 # 습격 중 영주성 (castle_siege.webp, 1932px) — 받침 경계 아래 잘라냄
 BUILDINGS['castleSiege'] = dict(file='castle_siege.webp', left=98, right=1833, front=(966, 1690),
                                 cut=[(0, 1282), (966, 1690), (1932, 1282)], tol=14)
@@ -110,6 +112,7 @@ SMOKE = {
     # 습격 성: 그려진 연기는 두고, 불타는 지붕·성벽 위 화재 지점에서 실시간 연기 + 불꽃
     'coop':      dict(erase=[(300, 960, 430, 1150), (1450, 780, 1620, 980)], chim=[]),
     'pigsty':    dict(erase=[], chim=[(1186, 330)]),
+    'lumber':    dict(erase=[], erase_all=[(1080, 60, 1420, 362)], chim=[(1136, 384)]),   # 굴뚝 위 연기 영역 통째로 비움
     'castleSiege': dict(erase=[], chim=[(700, 640), (1262, 560), (1090, 880)],
                         erase_dark=[(370, 540, 580, 650), (1400, 540, 1610, 650)],
                         fire=[(1075, 940), (468, 672), (1500, 672), (690, 700), (1235, 640)]),
@@ -142,6 +145,8 @@ for key, cfg in BUILDINGS.items():
             sub = np.zeros_like(fg); sub[y0_:y1_, x0_:x1_] = True
             fg = fg & ~(sub & (a3.max(axis=2) < 92) & ((a3[..., 0] - a3[..., 2]) < 40))
         lab_, n_ = ndimage.label(fg); sz_ = ndimage.sum(fg, lab_, range(1, n_ + 1)); fg = lab_ == (np.argmax(sz_) + 1)
+    if sm and sm.get('erase_all'):
+        for x0_, y0_, x1_, y1_ in sm['erase_all']: fg[y0_:y1_, x0_:x1_] = False
     if sm and sm['erase']:
         fg = erase_smoke(img, fg, sm['erase'])
     rgba = to_rgba(img, fg)

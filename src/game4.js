@@ -420,7 +420,7 @@ function drawRoads(list, g = ctx) {
 function drawRoad(c, r) { const b = grid[r]?.[c]; drawRoads([{ c, r, tier: b && b.type === 'belt' ? roadOf(b) : roadTier }]); }
 
 // ── 건물 그리기 ──
-const ART_BUILDINGS = new Set(['farm', 'bakery', 'mine', 'market', 'house', 'smithy', 'warehouse', 'lordCastle', 'coop', 'pigsty', 'stable']);
+const ART_BUILDINGS = new Set(['farm', 'bakery', 'mine', 'market', 'house', 'smithy', 'warehouse', 'lordCastle', 'coop', 'pigsty', 'stable', 'lumber']);
 function houseVariant(c, r) { return (c * 7 + r * 5) % 2; }
 // 반환: 화면(투영) 기준 윗변 y — 배지 위치용
 function drawBuildingBody(type, c, r, opts = {}) {
@@ -556,9 +556,9 @@ function routesOf(e) {
   return out;
 }
 
-const STACK_BADGE = { farm: ['wheatStack', '🌾'], mine: ['oreStack', '⛏️'], bakery: ['breadStack', '🍞'], smithy: ['gearStack', '⚔️'], coop: ['eggStack', '🥚'], pigsty: ['meatStack', '🍖'], stable: ['horseStack', '🐴'] };
+const STACK_BADGE = { farm: ['wheatStack', '🌾'], mine: ['oreStack', '⛏️'], bakery: ['breadStack', '🍞'], smithy: ['gearStack', '⚔️'], coop: ['eggStack', '🥚'], pigsty: ['meatStack', '🍖'], stable: ['horseStack', '🐴'], lumber: ['woodStack', '🪵'] };
 // 운반하는 영지민
-const CARRIER = { wheat: 'c_wheat', ore: 'c_ore', bread: 'c_bread', gear: 'c_gear', egg: 'c_egg', meat: 'c_meat', horse: 'c_horse' };
+const CARRIER = { wheat: 'c_wheat', ore: 'c_ore', bread: 'c_bread', gear: 'c_gear', egg: 'c_egg', meat: 'c_meat', horse: 'c_horse', wood: 'c_logs' };
 function drawCarrier(it) {
   const p = isoW(it.x, it.y);
   if (it._lx !== undefined && Math.abs(p.x - it._lx) > 0.05) it._face = p.x > it._lx ? 1 : -1;
@@ -788,7 +788,7 @@ function drawMinimap() {
     const o = getEstateOrigin(i);
     dia(o.c, o.r, FIELD_COLS, FIELD_ROWS, i < state.estates ? '#536b2b' : (i === state.estates ? '#34481f' : '#22311a'));
   }
-  const col = { belt: '#c9a978', farm: '#e6c84a', bakery: '#e3874a', mine: '#9fb3c8', smithy: '#d46a6a', market: '#4fd18b', house: '#c08a5c', warehouse: '#a37a4a', lordCastle: '#ffe28a', coop: '#efe3b0', pigsty: '#e9a0a0', stable: '#a8744a' };
+  const col = { belt: '#c9a978', farm: '#e6c84a', bakery: '#e3874a', mine: '#9fb3c8', smithy: '#d46a6a', market: '#4fd18b', house: '#c08a5c', warehouse: '#a37a4a', lordCastle: '#ffe28a', coop: '#efe3b0', pigsty: '#e9a0a0', stable: '#a8744a', lumber: '#6b8a3a' };
   for (const e of buildingsList) {
     const s = buildingFootprint(e.b.type);
     dia(e.c, e.r, s.w, s.h, col[e.b.type] || '#fff');

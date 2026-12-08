@@ -35,11 +35,11 @@ const FOOD_INTERVAL = 15;       // 15초마다 식량 소비 (원본)
 const STARVE_LIMIT = 60;        // Civilio: 기아 연속 60초 → 인구 -1
 const WAVE_INTERVAL = 45;
 const WALL_MAX = 1000;
-const REPAIR_COST = 500;
-const SELL_PRICE = { wheat: 6, ore: 10, bread: 12, gear: 25, egg: 4, meat: 16, horse: 60 };
+const REPAIR_COST = 350, REPAIR_WOOD = 25;   // 성벽 수리: 금화 + 목재
+const SELL_PRICE = { wheat: 6, ore: 10, bread: 12, gear: 25, egg: 4, meat: 16, horse: 60, wood: 5 };
 // ── 축산물 (v2.4) · 시장 교역 ──
 const LIVESTOCK = ['egg', 'meat', 'horse'];                       // 양계장 · 돼지 농장 · 마구간 생산품
-const GOODS = ['wheat', 'ore', 'bread', 'gear', 'egg', 'meat', 'horse'];
+const GOODS = ['wheat', 'ore', 'bread', 'gear', 'egg', 'meat', 'horse', 'wood'];
 const BUY_PRICE = { egg: 9, meat: 32, horse: 120 };               // 시장에서 금화로 구매
 const HIRE_COST = { egg: 12, meat: 5, horse: 1 };                 // 이만큼 내주면 영지민 1명 합류 (인력 교환)
 // 식량 가치 — 15초마다 인구 10명당 식량 1 을 먹음. 값싼 것부터 소비 (달걀 → 빵 → 고기)
@@ -53,9 +53,10 @@ const RES = {
   gear:  { icon: '⚔️', name: '무구' },
   egg:   { icon: '🥚', name: '달걀' },
   meat:  { icon: '🍖', name: '고기' },
-  horse: { icon: '🐴', name: '말' }
+  horse: { icon: '🐴', name: '말' },
+  wood:  { icon: '🪵', name: '목재' }
 };
-const ITEM_COLORS = { wheat: '#f2d36b', ore: '#9fb3c8', bread: '#e39b5a', gear: '#ff7b7b', egg: '#f4efe0', meat: '#d9776b', horse: '#a8744a' };
+const ITEM_COLORS = { wheat: '#f2d36b', ore: '#9fb3c8', bread: '#e39b5a', gear: '#ff7b7b', egg: '#f4efe0', meat: '#d9776b', horse: '#a8744a', wood: '#9a6b3c' };
 
 function getEstateOrigin(index) {
   const [gx, gy] = ESTATE_POSITIONS[index] || ESTATE_POSITIONS[0];

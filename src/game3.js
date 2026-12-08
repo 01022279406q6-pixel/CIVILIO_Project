@@ -15,6 +15,7 @@ function drainStack(b, stackKey, kind, route, dt) {
   }
 }
 // 가공 시설: 원료 2 → 생산품 1
+const LUMBER_T = 4;
 // 가공 시설: 원료 need개 → 생산품 n개 (t초). 양계장·돼지 농장은 밀을 사료로 쓴다
 const PROCESSORS = {
   bakery: { input: 'wheat', need: 2, output: 'bread', n: 1, t: 5 },
@@ -36,6 +37,12 @@ function productionTick(b, c, r, dt, staffed) {
     const rr = rawRoute(b, c, r);
     drainStack(b, stackKey, kind, rr.route, dt);
     setStatus(b, rr.route ? 'ok' : 'noroute');
+  } else if (b.type === 'lumber') {   // 벌목장: 4초마다 목재 1 → 저장소
+    b.progress += dt / LUMBER_T;
+    if (b.progress >= 1) { b.progress -= 1; P.wood++; b.woodStack = (+b.woodStack || 0) + 1; }
+    const route = storageRoute(b, c, r);
+    drainStack(b, 'woodStack', 'wood', route, dt);
+    setStatus(b, route ? 'ok' : 'noroute');
   } else if (PROCESSORS[b.type]) {
     const { input, output, t: ptime, need, n } = PROCESSORS[b.type];
     const stackKey = output + 'Stack';
@@ -284,7 +291,7 @@ function runPolicies() {
     if (state.army < (+p.armyTarget || 0) && unassignedWorkers() >= 1 && canRecruitSoldier()) recruitSoldier(true);
   }
   if (hasTech('masonry') && p.autoRepair) {
-    if (state.wallHp <= WALL_MAX - repairAmount() && state.gold - REPAIR_COST >= (+p.repairGoldReserve || 0)) repairWall(true);
+    if (state.wallHp <= WALL_MAX - repairAmount() && state.gold - REPAIR_COST >= (+p.repairGoldReserve || 0) && state.wood >= REPAIR_WOOD) repairWall(true);
   }
 }
 function takeSample() {
@@ -480,11 +487,12 @@ function repairAmount() { return hasTech('masonry') ? 100 : 50; }
 function repairWall(silent = false) {
   if (state.gameOver) return;
   if (state.wallHp >= WALL_MAX) { if (!silent) notify('성벽은 이미 최대 내구도입니다.', 'warn'); return; }
-  if (state.gold < REPAIR_COST) { if (!silent) notify(`성벽 수리에는 금화 ${REPAIR_COST}이 필요합니다.`, 'warn'); return; }
+  if (state.gold < REPAIR_COST || state.wood < REPAIR_WOOD) { if (!silent) notify(`성벽 수리에는 금화 ${REPAIR_COST}과 목재 ${REPAIR_WOOD}이 필요합니다.`, 'warn'); return; }
   state.gold -= REPAIR_COST; state.counters.consumed.gold += REPAIR_COST;
+  state.wood -= REPAIR_WOOD; state.counters.consumed.wood += REPAIR_WOOD;
   const restored = Math.min(repairAmount(), WALL_MAX - state.wallHp);
   state.wallHp += restored;
-  notify(`성벽 ${silent ? '자동 ' : ''}수리: 💰${REPAIR_COST} → HP +${restored} (${state.wallHp}/${WALL_MAX})`, 'good');
+  notify(`성벽 ${silent ? '자동 ' : ''}수리: 💰${REPAIR_COST} 🪵${REPAIR_WOOD} → HP +${restored} (${state.wallHp}/${WALL_MAX})`, 'good');
   updateUI(true);
 }
 
