@@ -295,7 +295,7 @@ function buildingSummaryHTML(h) {
   const b = h.building;
   if (b.type === 'lordCastle') return `<b>🏰 영주성</b><br>영지의 중심 · 중앙 저장소<br><span class="muted">생산품이 도로를 따라 이곳에 모입니다.</span>`;
   const info = BUILDINGS[b.type];
-  let s = `<b>${info.icon} ${info.name}</b>`;
+  let s = `<b>${info.icon} ${bName(b)}</b>`;
   const st = facilityStatus.get(b);
   if (WORKER_BUILDING_TYPES.has(b.type) && st) s += ` · <span style="color:${STATUS_META[st].color}">${STATUS_META[st].label}</span>`;
   s += `<br><span class="muted">${info.desc}</span>`;

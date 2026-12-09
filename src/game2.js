@@ -362,7 +362,7 @@ function moveSelectedBuilding(c, r) {
 }
 function recalcPopCap() {
   let houses = 0;
-  for (const e of buildingsList) if (e.b.type === 'house') houses++; else if (e.b.type === 'townhouse') houses += 2.5;   // 고급 주택 = 주택 2.5채
+  for (const e of buildingsList) if (e.b.type === 'house') houses++; else if (e.b.type === 'townhouse') houses += (e.b.lvl || 0) >= 3 ? 4 : 2.5;   // 최고급 주택(★3) = 주택 4채   // 고급 주택 = 주택 2.5채
   const housingCap = Math.min(MAX_POP_CAP, 10 + Math.round(houses * 10));
   state.popCap = Math.min(getMaxPopCap(), housingCap + (Math.max(1, state.estates) - 1) * MAX_POP_CAP);
 }

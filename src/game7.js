@@ -115,34 +115,7 @@ function renderReport() {
   });
 }
 
-function renderTech() {
-  const el = document.getElementById('modal-tech');
-  if (!el) return;
-  const card = t => {
-    const st = techState(t);
-    const req = (t.req || []).map(r => TECH_BY_ID[r].name).join(', ');
-    let btn;
-    if (st === 'done') btn = '<span class="good">✔ 연구 완료</span>';
-    else if (st === 'active') btn = `<div class="pbar"><i id="tech-prog" style="width:0%;background:#4aa3ff"></i></div><button class="btn2 grey" onclick="cancelResearch()">연구 취소 (환급)</button>`;
-    else if (st === 'locked') btn = `<span class="muted">선행: ${req}</span>`;
-    else btn = `<button class="btn2 blue" ${state.research || !canAfford(t.cost) ? 'disabled' : ''} onclick="startResearch('${t.id}')">연구 시작 · ${t.time}초</button>`;
-    return `<div class="tech ${st}"><h5>${t.icon} ${t.name}</h5>
-      <div class="g">▶ 새 능력: ${t.gives}</div>
-      <div class="a">⚙ 자동화하는 일: ${t.automates}</div>
-      <div class="c">비용 ${costText(t.cost)}${req ? ` · 선행 ${req}` : ''}</div>${btn}</div>`;
-  };
-  const cards = TECHS.filter(t => !t.era && !t.minEra).map(card).join('');
-  const emList = TECHS.filter(t => t.minEra && techState(t) !== 'hidden');
-  const emHtml = emList.length ? `<h4 style="color:var(--gold);margin:14px 0 6px">⚓ 초기 근대 기술 — 창과 총 · 화약 · 인쇄 · 요새 · 재정</h4><div class="tech-grid">${emList.map(card).join('')}</div>` : '';
-  const eraList = TECHS.filter(t => t.era && techState(t) !== 'hidden'), nxt = ERAS[eraIndex() + 1];
-  const eraHtml = nxt ? (eraList.length ? `<h4 style="color:var(--gold);margin:14px 0 6px">👑 시대 연구 — 3종을 모두 마치면 ${nxt.icon} ${nxt.name}로 가는 시대 과제가 내려옵니다</h4><div class="tech-grid">${eraList.map(card).join('')}</div>`
-    : `<div class="muted" style="margin-top:12px">👑 시대 연구 3종은 ${currentEra().name}의 영지 ${MAX_ESTATES}곳을 모두 차지하면 나타납니다. (현재 ${state.estates}/${MAX_ESTATES})</div>`) : '';
-  el.innerHTML = `<h2>🔬 기술 발전도 ${xBtn}</h2>
-    <div class="sub">Civilio 원칙 "자동화의 자동화" — 기술은 새 능력과 함께, 플레이어가 반복하던 작업을 자동화합니다. 한 번에 하나씩 연구합니다.</div>
-    <div class="tech-grid">${cards}</div>${emHtml}${eraHtml}`;
-  techSig = TECHS.map(t => techState(t) + canAfford(t.cost)).join() + !!state.research;
-  refreshTechProgress();
-}
+function renderTech() { renderTechTree(); }   // v3.9 스킬 트리 (game12)
 function refreshTechProgress() {
   const p = document.getElementById('tech-prog');
   if (p && state.research) p.style.width = `${state.research.progress / TECH_BY_ID[state.research.id].time * 100}%`;
@@ -285,11 +258,13 @@ function upgradeCost(b) {
 }
 function upgradeBuilding(b, quiet = false) {
   if (!canUpgradeNow(b)) return false;   // v3.8 계몽 시대엔 ★3 개축 가능
+  { const m = upgradeTechMissing(b); if (m) { if (!quiet) toast(`🔒 ${m.icon} ${m.name} 연구를 마쳐야 ★${(b.lvl || 0) + 1} 개축할 수 있습니다.`, 'warn'); return false; } }   // v3.9
   const cost = upgradeCost(b);
   if (!canAfford(cost)) { if (!quiet) toast(`개량 비용이 부족합니다. (${costText(cost)})`, 'warn'); return false; }
   for (const [k, v] of Object.entries(cost)) { state[k] -= v; state.counters.consumed[k] += v; }
   b.lvl = (b.lvl || 0) + 1;
-  if (!quiet) { playSfx('build', 0.8); notify(`${b.lvl >= 3 ? '🏛️' : '⬆️'} ${(BUILDINGS[b.type] || { name: '영주성' }).name} ${b.lvl >= 3 ? '개축' : '개량'} ★${b.lvl} — 생산 속도 +${b.lvl * 15}%${b.lvl >= 3 && remodelArt(b.type) ? ' · 벽돌 건물로 새로 지음' : ''}`, 'good'); }
+  if (b.type === 'house' || b.type === 'townhouse') recalcPopCap();   // v3.9 최고급 주택
+  if (!quiet) { playSfx('build', 0.8); notify(`${b.lvl >= 3 ? '🏛️' : '⬆️'} ${b.lvl >= 3 && b.type === 'townhouse' ? '고급 주택 → 최고급 주택' : bName(b)} ${b.lvl >= 3 ? '개축' : '개량'} ★${b.lvl} — 생산 속도 +${b.lvl * 15}%${b.lvl >= 3 && remodelArt(b.type) ? ' · 벽돌 건물로 새로 지음' : ''}`, 'good'); }
   updateUI(true); renderInspector(); renderEraQuest(true);
   return true;
 }
@@ -297,7 +272,7 @@ function upgradeAll() {
   let n = 0;
   for (const e of upgradeTargets()) if (upgradeBuilding(e.b, true)) n++;
   const left = upgradeTargets().length;
-  notify(n ? `⬆️ 시설 ${n}곳 개량 완료${left ? ` · 남은 시설 ${left}곳 (자원 부족)` : ' · 모든 시설 개량 완료!'}` : '개량할 자원이 부족합니다.', n ? 'good' : 'warn', true);
+  notify(n ? `⬆️ 시설 ${n}곳 개량 완료${left ? ` · 남은 시설 ${left}곳 (자원·연구 부족)` : ' · 모든 시설 개량 완료!'}` : '개량할 자원이 부족합니다.', n ? 'good' : 'warn', true);
   renderInspector(); renderEraQuest(true);
 }
 function eraQuestTick() {
@@ -324,17 +299,18 @@ let eraQuestSig = '';
 function renderEraQuest(force = false) {
   const el = document.getElementById('era-quest'); if (!el) return;
   const st = eraStage(), next = ERAS[eraIndex() + 1], techs = eraTechs(), left = upgradeTargets();
-  const sig = [st, state.era, state.estates, MAX_ESTATES, techs.map(t => techState(t)).join(), left.length, Math.floor(state.gold / 500), Math.floor(state.wood / 50)].join('|');
+  const sig = [st, state.era, state.estates, MAX_ESTATES, techs.map(t => techState(t)).join(), left.length, Math.floor(state.gold / 500), Math.floor(state.wood / 50), Object.keys(state.tech || {}).length].join('|');
   if (!force && sig === eraQuestSig) return; eraQuestSig = sig;
   const cur = currentEra();
   let body;
-  if (st === 'last') { const tot = buildingsList.filter(e => !UPGRADE_SKIP.has(e.b.type)).length; body = `<div class="muted">계몽 시대는 아직 만드는 중입니다. 남은 영지를 모두 차지하면 왕국이 완성됩니다.</div>` + `<div class="eq-step ${left.length ? 'on' : 'ok'}">${left.length ? '▶' : '✔'} 🏛️ 계몽 시대 개축 ★3 (${tot - left.length}/${tot}) — 밀·감자 농장·주택·창고는 벽돌 건물로 바뀜</div>` + (left.length ? `<button class="btn2" style="width:100%;margin-top:6px" onclick="upgradeAll()">🏛️ 가능한 시설 모두 개축</button>` : ''); }
+  if (st === 'last') { const tot = buildingsList.filter(e => !UPGRADE_SKIP.has(e.b.type)).length; body = `<div class="muted">계몽 시대는 아직 만드는 중입니다. 남은 영지를 모두 차지하면 왕국이 완성됩니다.</div>` + `<div class="eq-step ${left.length ? 'on' : 'ok'}">${left.length ? '▶' : '✔'} 🏛️ 계몽 시대 개축 ★3 (${tot - left.length}/${tot}) — 밀·감자 농장·창고는 벽돌 건물로, 고급 주택은 <b>최고급 주택</b>으로</div>` + (() => { const lk = [...new Set(left.map(e => upgradeTechMissing(e.b)).filter(Boolean))]; return lk.length ? `<div class="muted" style="margin-top:4px">🔒 연구가 필요한 시설: ${lk.map(t => `${t.icon}${t.name}`).join(' · ')}</div>` : ''; })() + (left.length ? `<button class="btn2" style="width:100%;margin-top:6px" onclick="upgradeAll()">🏛️ 가능한 시설 모두 개축</button>` : ''); }
   else {
     const step = (ok, on, t) => `<div class="eq-step ${ok ? 'ok' : on ? 'on' : ''}">${ok ? '✔' : on ? '▶' : '·'} ${t}</div>`;
     const tDone = techs.filter(t => hasTech(t.id)).length, total = buildingsList.filter(e => !UPGRADE_SKIP.has(e.b.type)).length;
     body = step(allEstatesOwned(), st === 'estates', `영지 모두 차지 (${state.estates}/${MAX_ESTATES})`)
       + step(st === 'upgrade' || st === 'ready', st === 'research', `시대 연구 3종 (${tDone}/3) — ${techs.map(t => `${t.icon}${t.name}`).join(' · ')}`)
       + step(st === 'ready', st === 'upgrade', `모든 시설 ★${targetLvl()} 개량 (${total - left.length}/${total}) — 개량한 시설은 생산 +15%`);
+    { const lk = [...new Set(left.map(e => upgradeTechMissing(e.b)).filter(Boolean))]; if (st === 'upgrade' && lk.length) body += `<div class="muted" style="margin-top:4px">🔒 연구가 필요한 시설이 있습니다: ${lk.map(t => `${t.icon}${t.name}`).join(' · ')}</div>`; }
     if (st === 'upgrade') body += `<button class="btn2" style="width:100%;margin-top:6px" onclick="upgradeAll()">⬆️ 가능한 시설 모두 개량</button><div class="muted" style="margin-top:4px">시설을 클릭해 하나씩 개량할 수도 있습니다.</div>`;
     if (st === 'ready') body += `<button class="btn2 blue" style="width:100%;margin-top:6px" onclick="advanceEra()">${next.icon} ${next.name}로 전환 (영지 판 ${next.worldN}×${next.worldN})</button>`;
   }
@@ -544,7 +520,7 @@ function openSaveLoad(mode) {
   const fileRow = mode === 'save'
     ? `<div class="slot"><div class="nm"><b>📄 파일로 내보내기</b><small>JSON 파일로 내려받아 다른 기기에서 이어할 수 있습니다.</small></div></div>
        <div style="display:flex;gap:8px"><input type="text" id="save-name" value="kingdom_save_${stamp}"><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="exportFile()">내보내기</button></div>`
-    : `<div class="slot"><div class="nm"><b>📄 파일에서 불러오기</b><small>v2.1 ~ v3.8 저장 파일(.json) 모두 지원합니다.</small></div><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="document.getElementById('save-file-input').click()">파일 선택</button></div>`;
+    : `<div class="slot"><div class="nm"><b>📄 파일에서 불러오기</b><small>v2.1 ~ v3.9 저장 파일(.json) 모두 지원합니다.</small></div><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="document.getElementById('save-file-input').click()">파일 선택</button></div>`;
   el.innerHTML = `<h2>${mode === 'save' ? '💾 저장' : '📂 불러오기'} ${xBtn}</h2><div class="sub">브라우저 슬롯은 이 기기·브라우저에만 남습니다.</div>${rows}<div style="margin-top:12px">${fileRow}</div>`;
   openModal('saveload');
 }
@@ -812,6 +788,22 @@ function drawTutorialMarks() {
 
 // ── 패치노트 (시작 화면) ─────────────────────────────
 const PATCH_NOTES = [
+  { v: 'v3.9', date: '2026-12-09', title: 'Civilio · 기술 스킬 트리 · 계몽 시대로 가는 길', groups: [
+    ['🏷️ 이름', ['게임 이름을 <b>Civilio</b>로 바꿈 (시작 화면 금빛 로고 · 상단 표시 · 탭 제목)']],
+    ['🌳 기술 발전도 → 스킬 트리', [
+      '시대 탭(봉건 · 초기 근대 · 계몽)마다 선행 관계를 선으로 이은 나무 모양으로 한눈에 봄 — 각 칸에 효과 · 선행 · 비용(가진 양/필요량) · 연구 버튼',
+      '색: 완료 녹색 · 연구 가능 금색 · 자원 부족 주황 · 선행 미충족 회색 · 👑 = 다음 시대로 가는 시대 연구 (맨 아래 줄)']],
+    ['🛳️ 계몽 시대로 가는 시대 연구 (초기 근대)', [
+      '<b>장거리 항해술 운용</b> (선행: 은행과 신용 + 중상주의) — 선박(여객선·함선) 운용·건조 해금 (바다 영지에서)',
+      '<b>전기 운용</b> (선행: 매뉴팩처 + 과학 혁명) · <b>종교 개혁</b> (선행: 과학 혁명) — 성당 건설 해금',
+      '예전 시대 연구였던 은행과 신용 · 매뉴팩처 · 과학 혁명은 그 앞 단계 연구가 됨 (각각 재정 국가 · 선대제 · 인쇄소 뒤)']],
+    ['🔭 계몽 시대 연구', [
+      '🌉 <b>토목 공학</b> → <b>교량</b> 해금 (가교는 봉건 시대부터 그대로) · 📚 <b>백과전서</b> → 도서관 · 🐎 <b>역마차 운송</b> → 격납고 · 🌾 <b>농업 혁명</b>']],
+    ['🔒 개축에 연구 조건', [
+      '앞 단계 연구를 마치지 않으면 다음 시대 개축이 안 됨 — ★2: 농장·축산 = 신대륙 작물 · 공업 = 풍차 제재소 · 시장·창고·주택 = 인쇄소 / ★3: 농업 혁명 · 전기 운용 · 토목 공학',
+      '시설 정보창과 시대 과제 칸에 필요한 연구를 🔒로 표시']],
+    ['🏠 최고급 주택', ['<b>고급 주택</b>을 계몽 시대에 ★3 개축하면 <b>최고급 주택</b>으로 이름과 그림(붉은 벽돌 2층집)이 바뀌고 인구 한도가 주택 2.5채 → 4채 몫으로 늘어남 · 영지 주택은 원래 그림 유지']]
+  ]},
   { v: 'v3.8', date: '2026-12-09', title: '강을 잇는 다리 · 계몽 시대 개축', groups: [
     ['🌉 교량 · 가교 (영지 사이 강)', [
       '<b>교량</b> (⇧;): 양쪽 끝 칸이 <b>포장도로</b>일 때만 · 💰1200 · 철광석 60 · 공사 120초 · <b>완공하면 알림</b> · 건너는 속도 그대로',

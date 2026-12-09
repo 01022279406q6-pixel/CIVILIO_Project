@@ -88,14 +88,26 @@ async function run(browser, label, url, ctxOpts = {}) {
     placeBuilding(k - 1, 9, 'belt', 0, true, true); placeBuilding(k + 1, 9, 'belt', 0, true, true);
     const pont = placeBuilding(k, 9, 'bridge_pontoon', 0, false, true), slow = bridgeSpeed(grid[9][k]);
     const cross = placeBuilding(k, riverLines().ys[0], 'bridge_pontoon', 0, false, true);
-    advanceEra(true); initBuildMenu();
+    state.tech.reformation = true; advanceEra(true); initBuildMenu();
     const menu = ['church', 'hangar', 'library'].every(t => document.getElementById('tool-' + t));
     const f = buildingsList.find(e => e.b.type !== 'belt' && e.b.type !== 'lordCastle'); if (f) f.b.lvl = 2;
+    for (const id of ['agri_rev', 'electricity', 'civil_eng']) state.tech[id] = true;
     const up = !!(f && canUpgradeNow(f.b) && upgradeBuilding(f.b, true) && f.b.lvl === 3);
     const s = findFreeSpot(0, 'church'), ch = !!(s && placeBuilding(s.c, s.r, 'church', 0, false, true));
     return { era: state.era, noStone, stone, building, done, pont, slow, cross, menu, up, ch, ships: canOperateShip('liner', 0) };
   });
   check('v3.8: 교량(포장도로·공사·완공) · 가교(느림) · 계몽 시대 개축·성당 · 선박은 바다 영지만', br.era === 'enlightenment' && !br.noStone && br.stone && br.building && br.done && br.pont && br.slow === 0.5 && !br.cross && br.menu && br.up && br.ch && !br.ships, JSON.stringify(br));
+  const tt = await p.evaluate(() => {
+    openModal('tech'); setTechTab('early_modern');
+    const nodes = document.querySelectorAll('#modal-tech .tnode').length, lines = document.querySelectorAll('#modal-tech .ttree path').length;
+    const eraIds = eraTechs('early_modern').map(t => t.id).sort().join();
+    closeModal();
+    const t = buildingsList.find(e => e.b.type === 'farm'); const lockMsg = t ? (t.b.lvl = 2, delete state.tech.agri_rev, !!upgradeTechMissing(t.b)) : null;
+    const s = findFreeSpot(0, 'townhouse'); let grand = null;
+    if (s && placeBuilding(s.c, s.r, 'townhouse', 0, true, true)) { const b = grid[s.r][s.c]; b.lvl = 3; recalcPopCap(); grand = bName(b); }
+    return { nodes, lines, eraIds, lockMsg, grand, title: document.title, bridgeLock: (delete state.tech.civil_eng, !!bridgeBlockReason('stone', riverLines().xs[0], 30).includes('토목')) };
+  });
+  check('v3.9: 스킬 트리 · 계몽 시대 진입 연구 · 개축 연구 조건 · 최고급 주택 · Civilio', tt.nodes >= 16 && tt.lines > 10 && tt.eraIds === 'electricity,longnav,reformation' && tt.lockMsg === true && tt.grand === '최고급 주택' && tt.title.startsWith('Civilio') && tt.bridgeLock, JSON.stringify(tt));
   check('페이지 오류 없음', errs.length === 0, errs.slice(0, 3).join(' | '));
   await ctx.close();
 }

@@ -37,11 +37,11 @@ TOPS = {
     'top_drillground': dict(file='top_set5.webp', box=(711, 319, 1291, 856)),   # 군사 훈련장
     'top_foundry':     dict(file='top_set5.webp', box=(1349, 240, 1930, 857)),  # 대포 주조소
     'top_printshop':   dict(file='top_set7.webp', box=(68, 252, 660, 860)),
-    # 계몽 시대 (v3.8) — top_set9: 성당 · 밀 농장(개축) · 감자 농장(개축) / top_set10: 주택(개축) · 창고(개축) · 격납고 · 도서관
+    # 계몽 시대 (v3.8) — top_set9: 성당 · 밀 농장(개축) · 감자 농장(개축) / top_set10: 주택(→ 최고급 주택) · 창고(개축) · 격납고 · 도서관
     'top_church':      dict(file='top_set9.webp', box=(71, 167, 653, 857)),
     'top_farm_e':      dict(file='top_set9.webp', box=(713, 282, 1286, 852)),
     'top_potatofarm_e': dict(file='top_set9.webp', box=(1352, 282, 1927, 852)),
-    'top_house_e':     dict(file='top_set10.webp', box=(284, 47, 865, 501)),
+    'top_townhouse_e': dict(file='top_set10.webp', box=(284, 47, 865, 501)),
     'top_warehouse_e': dict(file='top_set10.webp', box=(1133, 72, 1717, 502)),
     'top_hangar':      dict(file='top_set10.webp', box=(283, 596, 867, 1028)),
     'top_library':     dict(file='top_set10.webp', box=(1133, 578, 1719, 1027)),

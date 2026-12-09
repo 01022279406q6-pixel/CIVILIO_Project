@@ -141,7 +141,7 @@ function renderInspector() {
   if (!b) { panel.style.display = 'none'; panel.innerHTML = ''; return; }
   panel.style.display = 'block';
   const isCastle = b.type === 'lordCastle';
-  const info = isCastle ? { icon: '🏰', name: '영주성' } : BUILDINGS[b.type];
+  const info = isCastle ? { icon: '🏰', name: '영주성' } : { ...BUILDINGS[b.type], name: bName(b) };
   const ei = estateIndexAt(sel.c, sel.r);
   const worker = WORKER_BUILDING_TYPES.has(b.type);
   let html = `<div class="insp-head"><span class="big">${info.icon}</span><div><h3>${info.name}</h3><small>${ESTATE_NAMES[ei] || ''} · (${sel.c}, ${sel.r})</small></div><button class="x" onclick="selectBuilding(null)" title="닫기 (Q)">✕</button></div>`;
@@ -155,7 +155,7 @@ function renderInspector() {
   if (b.type !== 'belt') {
     const L = b.lvl || 0, canUp = canUpgradeNow(b);
     html += `<div class="insp-lvl">개량 ${L ? '<b class="star">' + '★'.repeat(L) + '</b>' : '<span class="muted">없음</span>'}${L ? ` <span class="muted">생산 +${L * 15}%</span>` : ''}
-      ${canUp ? `<button class="btn2 blue" onclick="upgradeBuilding(grid[${sel.r}][${sel.c}])">${upgradeLabel(b)} · ${costText(upgradeCost(b))}</button>` : ''}</div>`;
+      ${canUp ? (upgradeTechMissing(b) ? `<button class="btn2 grey" disabled>🔒 ${upgradeTechMissing(b).icon} ${upgradeTechMissing(b).name} 연구 필요 (${upgradeLabel(b)})</button>` : `<button class="btn2 blue" onclick="upgradeBuilding(grid[${sel.r}][${sel.c}])">${upgradeLabel(b)} · ${costText(upgradeCost(b))}</button>`) : ''}</div>`;
   }
   panel.innerHTML = html;
   refreshInspector();
@@ -344,5 +344,5 @@ function updateUI(force) {
   if (adv !== lastAdvice) { $('advice-list').innerHTML = adv; lastAdvice = adv; }
   refreshInspector();
   if (openModalId === 'report') renderReport();
-  if (openModalId === 'tech') { const sig = TECHS.map(t => techState(t) + canAfford(t.cost)).join() + !!state.research; if (sig !== techSig) renderTech(); else refreshTechProgress(); }
+  if (openModalId === 'tech') { const sig = TECHS.map(t => techState(t) + canAfford(t.cost)).join() + !!state.research + techTab; if (sig !== techSig) renderTech(); else refreshTechProgress(); }
 }
