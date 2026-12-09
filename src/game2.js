@@ -203,6 +203,7 @@ const keysPressed = {};
 const DIRS = [{ dx: 1, dy: 0 }, { dx: 0, dy: 1 }, { dx: -1, dy: 0 }, { dx: 0, dy: -1 }];
 
 function buildingFootprint(type) {
+  const fp = BUILDINGS[type] && BUILDINGS[type].fp; if (fp) return { w: fp, h: fp };   // v3.8 계몽 시대 시설
   if (type === 'lordCastle') return { w: 4, h: 4 };
   if (type === 'farm' || type === 'bakery' || type === 'mine' || type === 'warehouse' || type === 'coop' || type === 'pigsty' || type === 'stable' || type === 'lumber' || type === 'powdermill' || type === 'printshop' || type === 'potatofarm' || type === 'sheepfarm' || type === 'weaver' || type === 'townhouse' || type === 'drillground' || type === 'foundry') return { w: 2, h: 2 };
   if (type === 'sawmill') return { w: 3, h: 3 };
@@ -292,6 +293,7 @@ function buildBlockReason(type) {
   return '';
 }
 function placeBuilding(c, r, type, dir = 0, free = false, quiet = false) {
+  if (BUILDINGS[type] && BUILDINGS[type].bridge) return placeBridge(c, r, BUILDINGS[type].bridge, quiet);   // v3.8 교량·가교 (강 위)
   if (!isUnlockedTile(c, r)) return false;
   if (!footprintValid(c, r, type)) return false;
   const info = BUILDINGS[type];
@@ -319,7 +321,7 @@ function placeBuilding(c, r, type, dir = 0, free = false, quiet = false) {
   return true;
 }
 function removeBuilding(c, r, quiet = false) {
-  if (!isUnlockedTile(c, r)) return false;
+  if (!isUnlockedTile(c, r) && !(grid[r] && grid[r][c] && grid[r][c].bridge)) return false;
   const found = getBuildingAt(c, r);
   if (!found) return false;
   const b = found.building;
@@ -476,7 +478,7 @@ function findRoute(c, r, source, targetTypes) {
   for (let y = r - 1; y <= r + size.h; y++) for (let x = c - 1; x <= c + size.w; x++) {
     const edge = ((x === c - 1 || x === c + size.w) && y >= r && y < r + size.h) || ((y === r - 1 || y === r + size.h) && x >= c && x < c + size.w);
     if (!edge || x < 0 || y < 0 || x >= COLS || y >= ROWS) continue;
-    if (grid[y][x]?.type === 'belt') { const k = keyOf(x, y); if (!previous.has(k)) { previous.set(k, -1); queue.push({ x, y }); } }
+    if (isRoadCell(grid[y][x])) { const k = keyOf(x, y); if (!previous.has(k)) { previous.set(k, -1); queue.push({ x, y }); } }
   }
   let result = null;
   for (let qi = 0; qi < queue.length && !result; qi++) {
@@ -491,7 +493,7 @@ function findRoute(c, r, source, targetTypes) {
         while (k !== -1) { path.unshift({ c: k % COLS, r: Math.floor(k / COLS) }); k = previous.get(k); }
         result = path; break;
       }
-      if (grid[y][x]?.type !== 'belt') continue;
+      if (!isRoadCell(grid[y][x])) continue;
       const k = keyOf(x, y);
       if (previous.has(k)) continue;
       previous.set(k, keyOf(cur.x, cur.y));
@@ -522,7 +524,7 @@ function findAllRoutes(c, r, source, targetTypes) {
   for (let y = r - 1; y <= r + size.h; y++) for (let x = c - 1; x <= c + size.w; x++) {
     const edge = ((x === c - 1 || x === c + size.w) && y >= r && y < r + size.h) || ((y === r - 1 || y === r + size.h) && x >= c && x < c + size.w);
     if (!edge || x < 0 || y < 0 || x >= COLS || y >= ROWS) continue;
-    if (grid[y][x]?.type === 'belt') { const k = keyOf(x, y); if (!previous.has(k)) { previous.set(k, -1); queue.push({ x, y }); } }
+    if (isRoadCell(grid[y][x])) { const k = keyOf(x, y); if (!previous.has(k)) { previous.set(k, -1); queue.push({ x, y }); } }
   }
   const out = [], seen = new Set();
   for (let qi = 0; qi < queue.length; qi++) {
@@ -538,7 +540,7 @@ function findAllRoutes(c, r, source, targetTypes) {
         while (k !== -1) { path.unshift({ c: k % COLS, r: Math.floor(k / COLS) }); k = previous.get(k); }
         out.push({ b: o.building, path });
       }
-      if (grid[y][x]?.type !== 'belt') continue;
+      if (!isRoadCell(grid[y][x])) continue;
       const k = keyOf(x, y);
       if (previous.has(k)) continue;
       previous.set(k, keyOf(cur.x, cur.y));
@@ -563,7 +565,7 @@ function rawRoute(b, c, r) {
   return { route: primary, toStorage: false };
 }
 function storageRoute(b, c, r) { return findRoute(c, r, b, STORAGE_TYPES); }
-function itemSpeed() { return hasTech('cart') ? 88 : 55; }
+function itemSpeed() { return (hasTech('cart') ? 88 : 55) * hangarMult(); }   // v3.8 격납고
 const HORSECART = { dirt: 1.1, stone: 1.35, paved: 1.35 };
 function horseCartMult(roadKind) { return hasTech('horsecart') ? (HORSECART[roadKind] || 1) : 1; }
 function spawnRoutedItem(route, kind) {

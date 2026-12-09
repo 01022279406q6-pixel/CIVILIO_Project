@@ -71,7 +71,7 @@ function productionTick(b, c, r, dt, staffed) {
     else setStatus(b, outRoute ? 'ok' : 'noroute');
   } else if (b.type === 'foundry') {
     foundryTick(b, c, r, dt);
-  } else if (b.type === 'market' || b.type === 'printshop' || b.type === 'drillground') {
+  } else if (b.type === 'market' || b.type === 'printshop' || b.type === 'drillground' || b.type === 'church' || b.type === 'hangar' || b.type === 'library') {
     setStatus(b, 'ok');
   }
 }
@@ -84,7 +84,7 @@ function moveItems(dt) {
     if (it.route && it.routeIndex < it.route.length) {
       const wp = it.route[it.routeIndex];
       const tx = wp.c * TILE_SIZE + TILE_SIZE / 2, ty = wp.r * TILE_SIZE + TILE_SIZE / 2;
-      const here = occ[r]?.[c]?.building, mult = here && here.type === 'belt' ? ROAD_TIERS[roadOf(here)].speed * weatherRoadMult(roadOf(here)) * horseCartMult(roadOf(here)) : weatherRoadMult('dirt');
+      const here = occ[r]?.[c]?.building, mult = here && here.type === 'belt' ? ROAD_TIERS[roadOf(here)].speed * weatherRoadMult(roadOf(here)) * horseCartMult(roadOf(here)) * bridgeSpeed(here) : weatherRoadMult('dirt');
       const dx = tx - it.x, dy = ty - it.y, dist = Math.hypot(dx, dy), step = speed * mult * dt;
       if (dist <= step + 0.5) { it.x = tx; it.y = ty; it.routeIndex++; if (it.routeIndex >= it.route.length) delete it.route; }
       else { it.x += dx / dist * step; it.y += dy / dist * step; }
@@ -272,7 +272,7 @@ function update(dt) {
   }
   fiscalTick(dt);
   wallMasonTick(dt);
-  earlyModern2Tick(dt); earlyModern3Tick(dt);
+  earlyModern2Tick(dt); earlyModern3Tick(dt); bridgeTick(dt);
   updateFood(dt);
   updateWeather(dt);
   const staffed = getStaffed();

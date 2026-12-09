@@ -238,6 +238,7 @@ function applyVolumes(instant) {
 const ui = { buf: {}, loading: {}, last: 0 };
 function playSfx(key = 'click', vol = 1) {
   if (!settings.soundOn || !settings.uiOn) return;
+  if (!SFX_SRC[key]) key = 'click';   // 없는 효과음 이름은 클릭음으로 (v3.8: 'build' 오류 수정)
   if (!sndCtx()) return;
   const now = performance.now(); if (now - ui.last < 45) return; ui.last = now;
   if (snd.ctx.state === 'suspended') snd.ctx.resume().catch(() => {});
@@ -283,12 +284,12 @@ function upgradeCost(b) {
   return { gold: Math.round(Math.max(60, info.cost || 60) * 2 * L), wood: Math.round(10 * L + (info.wood || 0) * 2) };
 }
 function upgradeBuilding(b, quiet = false) {
-  if (!b || UPGRADE_SKIP.has(b.type) || (b.lvl || 0) >= targetLvl() || eraStage() !== 'upgrade') return false;
+  if (!canUpgradeNow(b)) return false;   // v3.8 계몽 시대엔 ★3 개축 가능
   const cost = upgradeCost(b);
   if (!canAfford(cost)) { if (!quiet) toast(`개량 비용이 부족합니다. (${costText(cost)})`, 'warn'); return false; }
   for (const [k, v] of Object.entries(cost)) { state[k] -= v; state.counters.consumed[k] += v; }
   b.lvl = (b.lvl || 0) + 1;
-  if (!quiet) { playSfx('build', 0.8); notify(`⬆️ ${(BUILDINGS[b.type] || { name: '영주성' }).name} 개량 ★${b.lvl} — 생산 속도 +${b.lvl * 15}%`, 'good'); }
+  if (!quiet) { playSfx('build', 0.8); notify(`${b.lvl >= 3 ? '🏛️' : '⬆️'} ${(BUILDINGS[b.type] || { name: '영주성' }).name} ${b.lvl >= 3 ? '개축' : '개량'} ★${b.lvl} — 생산 속도 +${b.lvl * 15}%${b.lvl >= 3 && remodelArt(b.type) ? ' · 벽돌 건물로 새로 지음' : ''}`, 'good'); }
   updateUI(true); renderInspector(); renderEraQuest(true);
   return true;
 }
@@ -327,7 +328,7 @@ function renderEraQuest(force = false) {
   if (!force && sig === eraQuestSig) return; eraQuestSig = sig;
   const cur = currentEra();
   let body;
-  if (st === 'last') body = `<div class="muted">마지막 시대입니다. 남은 영지를 모두 차지하면 왕국이 완성됩니다.</div>`;
+  if (st === 'last') { const tot = buildingsList.filter(e => !UPGRADE_SKIP.has(e.b.type)).length; body = `<div class="muted">계몽 시대는 아직 만드는 중입니다. 남은 영지를 모두 차지하면 왕국이 완성됩니다.</div>` + `<div class="eq-step ${left.length ? 'on' : 'ok'}">${left.length ? '▶' : '✔'} 🏛️ 계몽 시대 개축 ★3 (${tot - left.length}/${tot}) — 밀·감자 농장·주택·창고는 벽돌 건물로 바뀜</div>` + (left.length ? `<button class="btn2" style="width:100%;margin-top:6px" onclick="upgradeAll()">🏛️ 가능한 시설 모두 개축</button>` : ''); }
   else {
     const step = (ok, on, t) => `<div class="eq-step ${ok ? 'ok' : on ? 'on' : ''}">${ok ? '✔' : on ? '▶' : '·'} ${t}</div>`;
     const tDone = techs.filter(t => hasTech(t.id)).length, total = buildingsList.filter(e => !UPGRADE_SKIP.has(e.b.type)).length;
@@ -543,7 +544,7 @@ function openSaveLoad(mode) {
   const fileRow = mode === 'save'
     ? `<div class="slot"><div class="nm"><b>📄 파일로 내보내기</b><small>JSON 파일로 내려받아 다른 기기에서 이어할 수 있습니다.</small></div></div>
        <div style="display:flex;gap:8px"><input type="text" id="save-name" value="kingdom_save_${stamp}"><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="exportFile()">내보내기</button></div>`
-    : `<div class="slot"><div class="nm"><b>📄 파일에서 불러오기</b><small>v2.1 ~ v3.7 저장 파일(.json) 모두 지원합니다.</small></div><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="document.getElementById('save-file-input').click()">파일 선택</button></div>`;
+    : `<div class="slot"><div class="nm"><b>📄 파일에서 불러오기</b><small>v2.1 ~ v3.8 저장 파일(.json) 모두 지원합니다.</small></div><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="document.getElementById('save-file-input').click()">파일 선택</button></div>`;
   el.innerHTML = `<h2>${mode === 'save' ? '💾 저장' : '📂 불러오기'} ${xBtn}</h2><div class="sub">브라우저 슬롯은 이 기기·브라우저에만 남습니다.</div>${rows}<div style="margin-top:12px">${fileRow}</div>`;
   openModal('saveload');
 }
@@ -811,6 +812,21 @@ function drawTutorialMarks() {
 
 // ── 패치노트 (시작 화면) ─────────────────────────────
 const PATCH_NOTES = [
+  { v: 'v3.8', date: '2026-12-09', title: '강을 잇는 다리 · 계몽 시대 개축', groups: [
+    ['🌉 교량 · 가교 (영지 사이 강)', [
+      '<b>교량</b> (⇧;): 양쪽 끝 칸이 <b>포장도로</b>일 때만 · 💰1200 · 철광석 60 · 공사 120초 · <b>완공하면 알림</b> · 건너는 속도 그대로',
+      '<b>가교</b> (⇧\'): 흙길도 가능 · 💰200 · 목재 30 · 공사 15초 · 배를 엮은 다리라 건널 때 운송 속도 -50%',
+      '다 지으면 양쪽 영지의 길이 이어져 물자가 강을 건너감 · 공사 중엔 진행 막대와 남은 시간 표시 · 강에 마우스를 올리면 안내']],
+    ['🏛️ 계몽 시대 개축 (2차 업그레이드)', [
+      '계몽 시대에 들어서면 모든 시설을 <b>★3</b>까지 개축할 수 있음 (생산 +45%)',
+      '<b>밀 농장 · 감자 농장 · 주택 · 창고</b>는 ★3에서 붉은 벽돌 건물로 그림이 바뀜 · 시대 과제 칸에 「가능한 시설 모두 개축」 버튼']],
+    ['🆕 계몽 시대 시설', [
+      '⛪ <b>성당</b> (⇧[ · 3×3): 영지민 1 · 곳마다 15초에 민심 -2 (최대 3곳)',
+      '🐎 <b>격납고</b> (⇧] · 2×2): 영지민 1 · 곳마다 운송 속도 +10% (최대 3곳)',
+      '📚 <b>도서관</b> (⇧\\ · 3×3): 영지민 1 · 곳마다 연구 속도 +20% (최대 3곳, 인쇄소와 함께 적용)']],
+    ['⚓ 선박 (준비만)', [
+      '<b>여객선 · 함선</b> 그림(평소 · 침몰)을 받아 두었고, <b>바다로 떨어진 영지에서만</b> 쓸 수 있게 규칙을 걸어 둠 — 바다 영지는 아직 구상 중이라 지금은 나오지 않음']]
+  ]},
   { v: 'v3.7', date: '2026-12-08', title: '영지 사이를 흐르는 강', groups: [
     ['🌊 강', [
       '영지와 영지 사이 잠긴 길목이 이제 <b>강</b>으로 보임 — 흔들리는 모래 기슭, 갈대·돌, 얕은 물과 깊은 물길',

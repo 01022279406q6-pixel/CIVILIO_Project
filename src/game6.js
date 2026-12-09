@@ -23,6 +23,8 @@ window.addEventListener('keydown', e => {
   if (state.gameOver) return;
   if (code === 'KeyQ') { deselectTool(); toast('🔍 조사 모드'); return; }
   if (e.shiftKey && code === 'Digit0') { if (isEarlyModern()) selectTool('weaver'); return; }
+  if (e.shiftKey && (code === 'BracketLeft' || code === 'BracketRight' || code === 'Backslash')) { if (isEnlightenment()) selectTool({ BracketLeft: 'church', BracketRight: 'hangar', Backslash: 'library' }[code]); return; }   // v3.8 ⇧[ 성당 · ⇧] 격납고 · ⇧\ 도서관
+  if (e.shiftKey && (code === 'Semicolon' || code === 'Quote')) { selectTool(code === 'Semicolon' ? 'bridge_stone' : 'bridge_pontoon'); return; }   // ⇧; 교량 · ⇧' 가교
   if (e.shiftKey && (code === 'Minus' || code === 'Equal')) { if (isEarlyModern()) selectTool(code === 'Minus' ? 'drillground' : 'foundry'); return; }   // ⇧- 훈련장 · ⇧= 주조소
   if (e.shiftKey && /^Digit[1-9]$/.test(code)) { const t = ['coop', 'pigsty', 'stable', 'lumber', 'sawmill', 'powdermill', 'printshop', 'potatofarm', 'sheepfarm'][+code.slice(5) - 1]; if (!BUILDINGS[t].era || isEarlyModern()) selectTool(t); return; }   // Shift+1~7: 양계장·돼지 농장·마구간·벌목장·(초기 근대) 제재소·화약 공방·인쇄소
   if (code === 'Digit1' && state.selectedTool === 'belt') { cycleRoadTier(); return; }
@@ -151,9 +153,9 @@ function renderInspector() {
   if (isCastle) { fortSig = fortUpgradeSig(); html += `<div id="insp-fort">${fortUpgradeHtml()}</div>`; }
   else html += `<div class="row-btns"><button class="btn2 blue" onclick="startMove()">↔️ 이동 <kbd>M</kbd></button><button class="btn2 red" onclick="inspDemolish()">🧨 철거 +💰${Math.floor((BUILDINGS[b.type]?.cost || 0) * .5)}</button></div>`;
   if (b.type !== 'belt') {
-    const L = b.lvl || 0, st = eraStage(), canUp = st === 'upgrade' && L < targetLvl();
+    const L = b.lvl || 0, canUp = canUpgradeNow(b);
     html += `<div class="insp-lvl">개량 ${L ? '<b class="star">' + '★'.repeat(L) + '</b>' : '<span class="muted">없음</span>'}${L ? ` <span class="muted">생산 +${L * 15}%</span>` : ''}
-      ${canUp ? `<button class="btn2 blue" onclick="upgradeBuilding(grid[${sel.r}][${sel.c}])">⬆️ ★${L + 1} 개량 · ${costText(upgradeCost(b))}</button>` : ''}</div>`;
+      ${canUp ? `<button class="btn2 blue" onclick="upgradeBuilding(grid[${sel.r}][${sel.c}])">${upgradeLabel(b)} · ${costText(upgradeCost(b))}</button>` : ''}</div>`;
   }
   panel.innerHTML = html;
   refreshInspector();

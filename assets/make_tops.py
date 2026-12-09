@@ -8,7 +8,7 @@ import numpy as np
 from scipy import ndimage
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_W = 384   # 저장 너비(px) — 4×4 영주성은 더 크게
-BIG = {'top_sawmill': 576, 'top_starFort': 640, 'top_lordCastle': 640, 'top_castleSiege': 640, 'top_market': 512, 'top_smithy': 512}
+BIG = {'br_stone': 256, 'br_pontoon': 256, 'top_church': 576, 'top_library': 576, 'top_sawmill': 576, 'top_starFort': 640, 'top_lordCastle': 640, 'top_castleSiege': 640, 'top_market': 512, 'top_smithy': 512}
 TOPS = {
     'top_farm':       dict(file='top_farm.webp'),
     'top_potatofarm': dict(file='top_potato.webp'),
@@ -37,9 +37,26 @@ TOPS = {
     'top_drillground': dict(file='top_set5.webp', box=(711, 319, 1291, 856)),   # 군사 훈련장
     'top_foundry':     dict(file='top_set5.webp', box=(1349, 240, 1930, 857)),  # 대포 주조소
     'top_printshop':   dict(file='top_set7.webp', box=(68, 252, 660, 860)),
+    # 계몽 시대 (v3.8) — top_set9: 성당 · 밀 농장(개축) · 감자 농장(개축) / top_set10: 주택(개축) · 창고(개축) · 격납고 · 도서관
+    'top_church':      dict(file='top_set9.webp', box=(71, 167, 653, 857)),
+    'top_farm_e':      dict(file='top_set9.webp', box=(713, 282, 1286, 852)),
+    'top_potatofarm_e': dict(file='top_set9.webp', box=(1352, 282, 1927, 852)),
+    'top_house_e':     dict(file='top_set10.webp', box=(284, 47, 865, 501)),
+    'top_warehouse_e': dict(file='top_set10.webp', box=(1133, 72, 1717, 502)),
+    'top_hangar':      dict(file='top_set10.webp', box=(283, 596, 867, 1028)),
+    'top_library':     dict(file='top_set10.webp', box=(1133, 578, 1719, 1027)),
+    # 다리 (bridges.webp) — 다리 판만 잘라 강 1칸 + 양쪽 길 반 칸씩 덮음
+    'br_stone':        dict(file='bridges.webp', box=(204, 412, 829, 700)),
+    'br_pontoon':      dict(file='bridges.webp', box=(1142, 460, 1827, 700)),
 }
 # 더미: 아직 게임 시스템이 없는 시설 — assets/tops_dummy.js 로만 만들고 빌드에는 넣지 않음
-DUMMY = {}   # 시스템 추가 전 그림 보관용 (v3.6: 훈련장·주조소는 TOPS 로 옮김)
+DUMMY = {   # 시스템 추가 전 그림 보관용 (v3.6: 훈련장·주조소는 TOPS 로 옮김)
+    # v3.8 선박 — 바다로 떨어진 영지(아직 구상 중)에서만 쓸 예정
+    'ship_liner':      dict(file='ships.webp', box=(99, 99, 932, 873)),
+    'ship_liner_sunk': dict(file='ships.webp', box=(1068, 99, 1901, 873)),
+    'ship_war':        dict(file='ships.webp', box=(99, 1063, 932, 1836)),
+    'ship_war_sunk':   dict(file='ships.webp', box=(1068, 1063, 1901, 1836)),
+}
 def perp_spars(dx, dy, arms):   # 가장 가까운 날개 축까지의 거리
     d = None
     for ax_, ay_ in arms:

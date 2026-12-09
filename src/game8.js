@@ -27,7 +27,7 @@ function staffedCount(type) {
   return n;
 }
 // 인쇄소 1곳당 연구 속도 +25% (최대 3곳)
-function researchMult() { return 1 + 0.25 * Math.min(3, staffedCount('printshop')); }
+function researchMult() { return (1 + 0.25 * Math.min(3, staffedCount('printshop'))) * libraryMult(); }   // v3.8 도서관
 
 // ── 화승총병 ──
 function canRecruitMusket() {

@@ -284,7 +284,7 @@ function updateTip() {
   if (c < 0) return hideTip();
   if (!isUnlockedTile(c, r)) {
     const i = estateIndexAt(c, r);
-    if (i < 0) return hideTip();
+    if (i < 0) { const bb = grid[r] && grid[r][c]; if (bb && bb.bridge) { const B = BRIDGES[bb.bridge]; return showTipAt(`<b>${B.icon} ${B.name}</b><br>${bb.buildLeft > 0 ? `🚧 공사 중 — ${Math.ceil(bb.buildLeft)}초 남음` : '완공 — 양쪽 길이 이어짐'}${B.speed < 1 ? '<br>건널 때 운송 속도 -50%' : ''}`, mouse.x, mouse.y); } return isRiverTile(c, r) ? showTipAt('<b>🌊 강</b><br>영지 사이를 흐르는 강 — 🌉 교량(⇧;)·🛶 가교(⇧\') 로 길을 이을 수 있음', mouse.x, mouse.y) : hideTip(); }
     return showTipAt(`<b>🌲 ${ESTATE_NAMES[i]}</b><br>${i === state.estates ? '다음 영지전으로 획득할 수 있는 땅입니다.<br><span class="muted">조건: ${warCondText()}</span>' : '아직 개척되지 않은 땅입니다.'}`, mouse.x, mouse.y);
   }
   const h = getBuildingAt(c, r);

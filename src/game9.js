@@ -221,6 +221,7 @@ function drawTopBuilding(type, c, r, opts = {}) {
     ctx.fillStyle = 'rgba(10,14,4,.28)'; ctx.fillRect(lx + W, ly + d, d, H); ctx.fillRect(lx + d, ly + H, W - d, d * 0.8);
   }
   let ak = topArtKey(type);
+  { const bb = !opts.ghost && grid[r] && grid[r][c]; if (bb && bb.type === type && (bb.lvl || 0) >= 3 && remodelArt(type) && sprites[remodelArt(type)]) ak = remodelArt(type); }   // v3.8 계몽 시대 개축 그림
   if (type === 'lordCastle' && !state.starFort && !opts.ghost && siegeActive() && ART.top_castleSiege) ak = 'top_castleSiege';
   if (ak && sprites[ak]) {
     const a = ART[ak], img = sprites[ak], k = s.w * TILE_P / a.span, w = img.width * k, h = img.height * k, x0 = p.x - a.ax * k, y0 = p.y - a.ay * k;

@@ -12,7 +12,7 @@ rd = lambda p: open(p, encoding='utf-8').read()
 head = rd(P('src', 'head.html'))
 body = rd(P('src', 'body.html'))
 assets_js = ''.join(rd(P('assets', f)) for f in ('sprites.js', 'units.js', 'tops.js', 'bgm.js', 'sfx.js'))
-js = ''.join(rd(P('src', f'game{i}.js')) for i in (1, 2, 11, 3, 4, 5, 6, 7, 8, 9, 10))   # game11(v3.6 시설·기술 정의)은 game2 바로 뒤 — 첫 화면 그리기 전에 상수가 있어야 함
+js = ''.join(rd(P('src', f'game{i}.js')) for i in (1, 2, 11, 12, 3, 4, 5, 6, 7, 8, 9, 10))   # game11(v3.6 시설·기술 정의)은 game2 바로 뒤 — 첫 화면 그리기 전에 상수가 있어야 함
 MARK = "// ── 스프라이트 (사용자 제공 픽셀 아트) ─────────────────\n"
 assert MARK in js, 'sprite marker missing'
 

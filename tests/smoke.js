@@ -77,6 +77,25 @@ async function run(browser, label, url, ctxOpts = {}) {
     return { lines: xs.length + ys.length, river: isRiverTile(c0, 5) && isRiverTile(5, r0), notEstate: !isRiverTile(5, 5), flow: JSON.stringify(riverFlow(c0, 5)), canals: Array.isArray(state.canals), dig: canDigCanal(c0 - 1, 5), track: !!(typeof BGM_TRACKS !== 'undefined' && BGM_TRACKS.enlightenment) };
   });
   check('v3.7: 영지 사이 강 · 운하 자리(잠김) · 계몽 시대 BGM', rv.lines >= 2 && rv.river && rv.notEstate && rv.flow === '{"du":0,"dv":1}' && rv.canals && rv.dig === false && rv.track, JSON.stringify(rv));
+  const br = await p.evaluate(() => {
+    const k = riverLines().xs[0], r = 5;
+    Object.assign(state, { gold: 99999, ore: 999, wood: 999, plank: 999 });
+    placeBuilding(k - 1, r, 'belt', 0, true, true); placeBuilding(k + 1, r, 'belt', 0, true, true);
+    const noStone = placeBuilding(k, r, 'bridge_stone', 0, false, true);
+    grid[r][k - 1].road = 'paved'; grid[r][k + 1].road = 'paved';
+    const stone = placeBuilding(k, r, 'bridge_stone', 0, false, true), building = !isRoadCell(grid[r][k]);
+    bridgeTick(200); const done = isRoadCell(grid[r][k]);
+    placeBuilding(k - 1, 9, 'belt', 0, true, true); placeBuilding(k + 1, 9, 'belt', 0, true, true);
+    const pont = placeBuilding(k, 9, 'bridge_pontoon', 0, false, true), slow = bridgeSpeed(grid[9][k]);
+    const cross = placeBuilding(k, riverLines().ys[0], 'bridge_pontoon', 0, false, true);
+    advanceEra(true); initBuildMenu();
+    const menu = ['church', 'hangar', 'library'].every(t => document.getElementById('tool-' + t));
+    const f = buildingsList.find(e => e.b.type !== 'belt' && e.b.type !== 'lordCastle'); if (f) f.b.lvl = 2;
+    const up = !!(f && canUpgradeNow(f.b) && upgradeBuilding(f.b, true) && f.b.lvl === 3);
+    const s = findFreeSpot(0, 'church'), ch = !!(s && placeBuilding(s.c, s.r, 'church', 0, false, true));
+    return { era: state.era, noStone, stone, building, done, pont, slow, cross, menu, up, ch, ships: canOperateShip('liner', 0) };
+  });
+  check('v3.8: 교량(포장도로·공사·완공) · 가교(느림) · 계몽 시대 개축·성당 · 선박은 바다 영지만', br.era === 'enlightenment' && !br.noStone && br.stone && br.building && br.done && br.pont && br.slow === 0.5 && !br.cross && br.menu && br.up && br.ch && !br.ships, JSON.stringify(br));
   check('페이지 오류 없음', errs.length === 0, errs.slice(0, 3).join(' | '));
   await ctx.close();
 }

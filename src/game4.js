@@ -549,6 +549,7 @@ function drawSmoke(fx, fy, pts, seed) {
 }
 function buildIcon(type) {
   if (type === 'belt') return ART['t_' + roadTier].src;
+  if (BUILDINGS[type] && BUILDINGS[type].bridge) { const a = ART[BRIDGES[BUILDINGS[type].bridge].art]; return a ? a.src : null; }
   return topIcon(type);
 }
 
@@ -667,7 +668,8 @@ function draw() {
   }
 
   // 길
-  drawRoads(buildingsList.filter(e => e.b.type === 'belt' && visible(e.c, e.r)).map(e => ({ c: e.c, r: e.r, tier: roadOf(e.b) })));
+  drawRoads(buildingsList.filter(e => e.b.type === 'belt' && !e.b.bridge && visible(e.c, e.r)).map(e => ({ c: e.c, r: e.r, tier: roadOf(e.b) })));
+  drawBridges(visible);   // v3.8 교량·가교
   // 선택한 시설 바닥 표시 (건물 아래)
   const sel = state.selectedBuilding;
   const selB = sel ? grid[sel.r]?.[sel.c] : null;
@@ -803,6 +805,7 @@ function drawPreview() {
     outlineDiamond(h ? h.c : c, h ? h.r : r, s, 'rgba(255,60,50,.28)', '#ff5d4d', 2.5);
     return;
   }
+  if (tool && BUILDINGS[tool] && BUILDINGS[tool].bridge) { drawBridgeGhost(tool, c, r); return; }
   if (tool && BUILDINGS[tool]) {
     const s = buildingFootprint(tool);
     const exB = tool === 'belt' ? getBuildingAt(c, r) : null;
@@ -843,7 +846,7 @@ function drawMinimap() {
     dia(o.c, o.r, FIELD_COLS, FIELD_ROWS, i < state.estates ? '#536b2b' : (i === state.estates ? '#34481f' : '#22311a'));
   }
   { const { xs, ys } = riverLines(); for (const k of xs) dia(k, 0, 1, ROWS, '#2f5f7a'); for (const k of ys) dia(0, k, COLS, 1, '#2f5f7a'); }   // 강
-  const col = { belt: '#c9a978', farm: '#e6c84a', bakery: '#e3874a', mine: '#9fb3c8', smithy: '#d46a6a', market: '#4fd18b', house: '#c08a5c', warehouse: '#a37a4a', lordCastle: '#ffe28a', coop: '#efe3b0', pigsty: '#e9a0a0', stable: '#a8744a', lumber: '#6b8a3a', sawmill: '#d9b27a', powdermill: '#5a5a62', printshop: '#9a86b8', potatofarm: '#7a9a3a', sheepfarm: '#efece2', weaver: '#b84a3a', townhouse: '#d8a060', drillground: '#7a6a4a', foundry: '#5a4a3a' };
+  const col = { belt: '#c9a978', farm: '#e6c84a', bakery: '#e3874a', mine: '#9fb3c8', smithy: '#d46a6a', market: '#4fd18b', house: '#c08a5c', warehouse: '#a37a4a', lordCastle: '#ffe28a', coop: '#efe3b0', pigsty: '#e9a0a0', stable: '#a8744a', lumber: '#6b8a3a', sawmill: '#d9b27a', powdermill: '#5a5a62', printshop: '#9a86b8', potatofarm: '#7a9a3a', sheepfarm: '#efece2', weaver: '#b84a3a', townhouse: '#d8a060', drillground: '#7a6a4a', foundry: '#5a4a3a', church: '#d8d0c0', hangar: '#8a6a3a', library: '#e0c890' };
   for (const e of buildingsList) {
     const s = buildingFootprint(e.b.type);
     dia(e.c, e.r, s.w, s.h, col[e.b.type] || '#fff');
