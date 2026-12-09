@@ -31,10 +31,11 @@ function renderOverview() {
   for (let gy = 0; gy < WORLD_N; gy++) for (let gx = 0; gx < WORLD_N; gx++) {
     const i = ESTATE_POSITIONS.findIndex(([a, b]) => a === gx && b === gy);
     const k = counts[i];
-    if (i < state.estates) cells.push(`<div class="estate" onclick="closeModal();focusEstate(${i})"><h5>🏰 ${ESTATE_NAMES[i]}</h5>
+    if (i < 0) { cells.push('<div></div>'); continue; }
+    if (i < state.estates) cells.push(`<div class="estate" onclick="closeModal();focusEstate(${i})"><h5>${isNewWorld(i) ? '🌎' : '🏰'} ${ESTATE_NAMES[i]}</h5>
       <div>🏭 생산 시설 ${k.fac} (가동 ${k.run})<br>🏠 주택 ${k.house} · 📦 창고 ${k.wh}<br>🛤️ 길 ${k.road}칸</div>
       <div class="muted" style="margin-top:4px">클릭: 이 영지로 이동</div></div>`);
-    else cells.push(`<div class="estate locked ${i === state.estates ? 'next' : ''}"><h5>🌲 ${ESTATE_NAMES[i]}</h5><div>${i === state.estates ? '<b class="amber">다음 영지전 대상</b><br>승리 시 이 땅을 얻습니다.' : `미개척 (${i + 1}번째 영지)`}</div></div>`);
+    else cells.push(`<div class="estate locked ${i === state.estates ? 'next' : ''}"><h5>${isNewWorld(i) ? '🌊' : '🌲'} ${ESTATE_NAMES[i]}</h5><div>${i === state.estates ? (isNewWorld(i) ? '<b class="amber">다음 신대륙 개척 대상</b><br>여객선이 도착하면 이 땅을 얻습니다.' : '<b class="amber">다음 영지전 대상</b><br>승리 시 이 땅을 얻습니다.') : isNewWorld(i) ? '바다 건너 신대륙 (항로로만)' : `미개척 (${i + 1}번째 영지)`}</div></div>`);
   }
   const req = warReq(), reqRows = Object.entries(req).map(([k, v]) => {
     const have = Math.floor(state[k] || 0), lab = k === 'pop' ? '👥 인구' : `${RES[k].icon} ${RES[k].name}`;
@@ -42,12 +43,12 @@ function renderOverview() {
   document.getElementById('modal-overview').innerHTML = `<h2>🗺️ 영지 지도 ${xBtn}</h2>
     <div class="sub">상위 지도 — 영지를 클릭하면 해당 영지(하위 지도)로 이동합니다. 보유 ${state.estates}/${MAX_ESTATES}</div>
     <div class="grid3" style="grid-template-columns:repeat(${WORLD_N},1fr)">${cells.join('')}</div>
-    <div class="card" style="margin-top:14px"><h4 style="color:var(--gold);margin-bottom:8px">⚔️ 영지전 조건 <small class="muted">(${currentEra().name} — 시대가 바뀔수록 늘어남 · 금화 외 자원은 출정 때 소모)</small></h4>
+    ${colonyNext() ? colonyCardHTML() : `<div class="card" style="margin-top:14px"><h4 style="color:var(--gold);margin-bottom:8px">⚔️ 영지전 조건 <small class="muted">(${currentEra().name} — 시대가 바뀔수록 늘어남 · 금화 외 자원은 출정 때 소모)</small></h4>
       <div style="display:grid;grid-template-columns:90px 1fr 110px;gap:6px 10px;align-items:center;font-size:12px">
         ${reqRows}
       </div>
       <button class="btn2 red" style="width:100%;margin-top:10px" ${warEligible() ? '' : 'disabled'} onclick="openWarModal()">⚔️ 영지전 시작 (승리 확률 ${(warWinChance() * 100).toFixed(2)}%)</button>
-    </div>`;
+    </div>`}`;
 }
 
 function sparkline(cv, data, color, label) {
@@ -291,7 +292,7 @@ function advanceEra(force = false) {
   refreshEraUI(); renderEraQuest(true); initBuildMenu(); renderSellList(); renderPolicies(); renderTech(); emSig = '';
   if (snd.ctx) soundSync();
   if (next.id === 'early_modern') { state.emStartWave = state.wave; state.unrest = 20; if (!cheatOn()) setTimeout(showEraIntro, 600); }
-  notify(`${next.icon} 새 시대 — <b>${next.name}</b>! ${next.desc} · 영지 ${state.estates}/${MAX_ESTATES} · 영지전 조건: ${warCondText()}`, 'good', true);
+  notify(`${next.icon} 새 시대 — <b>${next.name}</b>! ${next.desc} · 영지 ${state.estates}/${MAX_ESTATES} · ${colonyNext() ? '⛵ 신대륙 개척: ⚓ 항구(⇧,) → 🛳️ 여객선 → 영지 지도(E)에서 출항' : `영지전 조건: ${warCondText()}`}`, 'good', true);
   toast(`${next.icon} ${next.name}가 열렸습니다! 영지 판이 ${WORLD_N}×${WORLD_N}으로 넓어졌습니다.`, 'good');
   fitAllEstates();
 }
@@ -520,7 +521,7 @@ function openSaveLoad(mode) {
   const fileRow = mode === 'save'
     ? `<div class="slot"><div class="nm"><b>📄 파일로 내보내기</b><small>JSON 파일로 내려받아 다른 기기에서 이어할 수 있습니다.</small></div></div>
        <div style="display:flex;gap:8px"><input type="text" id="save-name" value="kingdom_save_${stamp}"><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="exportFile()">내보내기</button></div>`
-    : `<div class="slot"><div class="nm"><b>📄 파일에서 불러오기</b><small>v2.1 ~ v3.9 저장 파일(.json) 모두 지원합니다.</small></div><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="document.getElementById('save-file-input').click()">파일 선택</button></div>`;
+    : `<div class="slot"><div class="nm"><b>📄 파일에서 불러오기</b><small>v2.1 ~ v3.10 저장 파일(.json) 모두 지원합니다.</small></div><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="document.getElementById('save-file-input').click()">파일 선택</button></div>`;
   el.innerHTML = `<h2>${mode === 'save' ? '💾 저장' : '📂 불러오기'} ${xBtn}</h2><div class="sub">브라우저 슬롯은 이 기기·브라우저에만 남습니다.</div>${rows}<div style="margin-top:12px">${fileRow}</div>`;
   openModal('saveload');
 }
@@ -560,6 +561,7 @@ function applyPayload(payload, sourceName) {
   const prevN = WORLD_N;
   const era = ERAS.find(e => e.id === payload?.state?.era) || ERAS[0];
   applyWorldN(era.worldN);
+  migrateSeaGap(payload);   // v3.10 이전 5×5 저장: 신대륙 쪽을 바다 폭만큼 밀어냄
   try {
     if (!payload || (payload.version !== 1 && payload.version !== 2) || !payload.state || !Array.isArray(payload.grid) || payload.grid.length !== ROWS ||
         payload.grid.some(row => !Array.isArray(row) || row.length !== COLS)) throw new Error('형식 오류');
@@ -585,6 +587,11 @@ function applyPayload(payload, sourceName) {
   state.wallHp = Math.max(0, Math.min(wallMax(), Number.isFinite(state.wallHp) ? state.wallHp : wallMax()));
   state.cavalry = Number.isFinite(state.cavalry) ? state.cavalry : 0; clampCavalry();
   state.canals = Array.isArray(s.canals) ? s.canals.filter(k => k && Number.isInteger(k.c) && Number.isInteger(k.r)) : [];   // v3.7
+  state.fleet = { liner: Math.max(0, +(s.fleet && s.fleet.liner) || 0), warship: Math.max(0, +(s.fleet && s.fleet.warship) || 0) };   // v3.10
+  state.shipyard = Array.isArray(s.shipyard) ? s.shipyard.filter(q => q && SHIPS[q.kind] && Number.isFinite(q.left)) : [];
+  state.voyages = Array.isArray(s.voyages) ? s.voyages.filter(v => v && SHIPS[v.ship] && Array.isArray(v.pts) && v.pts.length >= 2 && Number.isFinite(v.T)) : [];
+  state.wrecks = Array.isArray(s.wrecks) ? s.wrecks.filter(w => w && SHIPS[w.ship]) : [];
+  state.colonyStock = s.colonyStock && typeof s.colonyStock === 'object' ? Object.fromEntries(Object.entries(s.colonyStock).filter(([k, v]) => RES[k] && Number.isFinite(v))) : {};
   lastSeasonIdx = -1;
   if (!ERAS.some(e => e.id === state.era)) state.era = ERAS[0].id;
   refreshEraUI();
@@ -629,6 +636,16 @@ function applyPayload(payload, sourceName) {
   notify(`저장 데이터(${sourceName})를 불러왔습니다. ${payload.version === 1 ? '(v2.1 저장 파일 → 현재 버전으로 변환)' : ''}`, 'good', true);
   updateUI(true);
   return true;
+}
+function migrateSeaGap(payload) {   // v3.10: 5×5 판에 바다(SEA_EXTRA칸)가 생김 — 예전 저장은 신대륙 쪽 줄·칸을 밀고 바다 칸은 비움
+  const g = payload && payload.grid; if (!seaOn() || !Array.isArray(g) || g.length !== ROWS - SEA_EXTRA) return;
+  const cut = NEW_WORLD_G * ESTATE_STRIDE_X, TS = TILE_SIZE, gap = SEA_EXTRA;
+  for (const row of g) if (Array.isArray(row) && row.length === COLS - gap) row.splice(cut, 0, ...Array(gap).fill(null));
+  g.splice(cut, 0, ...Array.from({ length: gap }, () => Array(COLS).fill(null)));
+  for (let r = 0; r < g.length; r++) for (let c = 0; c < (g[r] || []).length; c++) if (isSeaBand(c, r)) g[r][c] = null;   // 바다가 된 길목 위 다리
+  if (Array.isArray(payload.items)) payload.items = payload.items.filter(it => it && it.x < (cut - 1) * TS && it.y < (cut - 1) * TS);
+  const st = payload.state || {};
+  if (Array.isArray(st.canals)) st.canals = st.canals.map(k => ({ c: k.c >= cut ? k.c + gap : k.c, r: k.r >= cut ? k.r + gap : k.r }));
 }
 function ensureCastles() { for (let i = 0; i < state.estates; i++) createLordCastle(i); }
 
@@ -788,6 +805,28 @@ function drawTutorialMarks() {
 
 // ── 패치노트 (시작 화면) ─────────────────────────────
 const PATCH_NOTES = [
+  { v: 'v3.10', date: '2026-12-09', title: '신대륙 개척 · 바다와 항로 · 연구명 고증', groups: [
+    ['🌊 바다와 신대륙', [
+      '계몽 시대 5×5 판의 동쪽·남쪽 영지 9곳이 <b>신대륙 영지 1~9</b>로 바뀜 — 옛 대륙과 <b>바다(폭 5칸)</b>로 떨어져 있음 (예전 영지 사이 1칸 → 5칸)',
+      '바다에는 교량·가교를 못 놓음 — 옛 대륙 ↔ 신대륙은 <b>배로만</b> 오감 (신대륙 영지끼리는 강으로 나뉜 한 대륙이라 다리 가능)',
+      '모래 해안 · 얕은 물 · 깊은 바다 · 움직이는 물결 · 미니맵에도 바다 표시']],
+    ['⚓ 항구 · 선박', [
+      '<b>항구</b> (⇧, · 장거리 항해술 운용 필요) — 바다와 맞닿은 칸에만 지음. 항구를 누르면 배 건조',
+      '🛳️ <b>여객선</b> (최대 4척) — 신대륙 개척 · 항로 교역 / ⚓ <b>함선</b> (최대 3척) — 개척선 호위(침몰 위험 절반) · 항로 순찰 · 습격 때 함포 지원',
+      '배가 바다 위를 실제로 오가고, 쉬는 배는 본국 항구 앞에 정박 · 침몰하면 난파선 그림이 잠시 남음']],
+    ['⛵ 신대륙 개척 (영지전 대신)', [
+      '영지 지도(E)의 ⛵ 신대륙 개척 — 인구 450 · 💰10,000 · 판자 200 · 빵 150 · 개척민 40명 · 쉬는 여객선 1척으로 출항',
+      '항해 시간은 항구에서 목적지까지 거리에 비례 (가까운 바닷가에 항구를 지을수록 빠름) · 항해 중 침몰 위험 15% (함선 호위 · 크로노미터로 줄어듦) — 도착하면 영지를 얻고 <b>식민지 항구</b>가 자동으로 서며 <b>항로</b>가 열림',
+      '신대륙에서 만든 물자는 <b>식민지 창고</b>에 쌓이고, 쉬는 여객선이 항로를 오가며 본국으로 실어 옴 (교역 중 작은 침몰 위험)',
+      '신대륙 9곳을 모두 개척하면 왕국 완성']],
+    ['📜 연구명 고증', [
+      '<b>전기 운용 → 증기 기관 보급</b> (1712 뉴커먼 — 전기는 19세기) · <b>종교 개혁 → 종교 관용</b> (종교 개혁 1517은 초기 근대의 시작이라, 계몽 시대 직전엔 1648 베스트팔렌 · 1689 관용법)',
+      '봉건 시대 <b>노동 분업 → 길드 제도</b> (분업론은 1776 애덤 스미스) · <b>상비군 제도 → 봉건 징집</b> (상비군은 17세기) — 효과는 그대로']],
+    ['🔭 계몽 시대 새 연구', [
+      '⏱️ <b>경도 측정 (크로노미터)</b> — 항해 -15% · 침몰 위험 절반 / 🟫 <b>동판 선체</b> — 항해 -25% · 적재 +50%',
+      '⚙️ <b>와트 증기 기관</b> — 공업 시설 생산 +15% / 📜 <b>사회계약론</b> — 15초마다 민심 -1.5']],
+    ['💾 저장', ['v3.9 이전 계몽 시대 저장도 그대로 불러옴 — 신대륙 쪽 건물은 바다 폭만큼 밀려서 옮겨짐']]
+  ] },
   { v: 'v3.9', date: '2026-12-09', title: 'Civilio · 기술 스킬 트리 · 계몽 시대로 가는 길', groups: [
     ['🏷️ 이름', ['게임 이름을 <b>Civilio</b>로 바꿈 (시작 화면 금빛 로고 · 상단 표시 · 탭 제목)']],
     ['🌳 기술 발전도 → 스킬 트리', [

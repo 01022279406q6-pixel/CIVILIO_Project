@@ -125,21 +125,21 @@ function drawBridgeGhost(tool, c, r) {
 }
 
 // ══ v3.9 — 계몽 시대로 가는 연구 · 계몽 시대 연구 · 개축 연구 조건 · 최고급 주택 ══════
-//  초기 근대의 시대 연구(계몽 시대 진입) = 장거리 항해술 운용 · 전기 운용 · 종교 개혁
+//  초기 근대의 시대 연구(계몽 시대 진입) = 장거리 항해술 운용 · 증기 기관 보급 · 종교 관용 (v3.10 고증: 전기·종교 개혁은 시기가 맞지 않아 바꿈)
 //  예전 시대 연구(은행과 신용 · 매뉴팩처 · 과학 혁명)는 그 앞 단계 연구가 됨
 Object.assign(TECH_BY_ID.banking, { era: undefined, minEra: 'early_modern', req: ['fiscal'], cost: { gold: 5000, plank: 120 }, time: 90,
   gives: '장거리 항해술 운용의 바탕 — 원양 항해에 돈을 대는 신용', automates: '금화 보관 → 신용과 투자' });
 Object.assign(TECH_BY_ID.manufactory, { era: undefined, minEra: 'early_modern', req: ['putting_out'], cost: { gold: 5000, gear: 150, wood: 400 }, time: 90,
-  gives: '전기 운용의 바탕 — 한 지붕 아래 분업하는 공장', automates: '공방 → 분업 공장' });
+  gives: '증기 기관 보급의 바탕 — 한 지붕 아래 분업하는 공장', automates: '공방 → 분업 공장' });
 Object.assign(TECH_BY_ID.science, { era: undefined, minEra: 'early_modern', req: ['press'], cost: { gold: 5000, bread: 300 }, time: 90,
-  gives: '전기 운용·종교 개혁의 바탕 — 관찰과 실험', automates: '경험 → 관찰과 실험' });
+  gives: '증기 기관 보급·종교 관용의 바탕 — 관찰과 실험', automates: '경험 → 관찰과 실험' });
 TECHS.push(
   { id: 'longnav', era: 'early_modern', icon: '🛳️', name: '장거리 항해술 운용', cost: { gold: 9000, plank: 300, cloth: 60 }, time: 120, req: ['banking', 'mercantile'],
-    gives: '시대 전환 준비 ① — <b>선박(여객선·함선) 운용·건조</b> (바다 영지에서)', automates: '연안 항해 → 대양을 건너는 정기 항로' },
-  { id: 'electricity', era: 'early_modern', icon: '⚡', name: '전기 운용', cost: { gold: 8500, ore: 400, gear: 200 }, time: 120, req: ['manufactory', 'science'],
-    gives: '시대 전환 준비 ② — 공업 시설 ★3 개축의 바탕', automates: '손 감각 → 측정하고 다루는 힘' },
-  { id: 'reformation', era: 'early_modern', icon: '✝️', name: '종교 개혁', cost: { gold: 8000, plank: 150, bread: 300 }, time: 120, req: ['science'],
-    gives: '시대 전환 준비 ③ — 계몽 시대 <b>성당</b> 건설 (민심 안정)', automates: '라틴어 미사 → 모국어 성경과 교구' },
+    gives: '시대 전환 준비 ① — <b>항구 · 선박(여객선·함선) 건조</b> (계몽 시대 신대륙 개척)', automates: '연안 항해 → 대양을 건너는 정기 항로' },
+  { id: 'electricity', era: 'early_modern', icon: '♨️', name: '증기 기관 보급', cost: { gold: 8500, ore: 400, gear: 200 }, time: 120, req: ['manufactory', 'science'],
+    gives: '시대 전환 준비 ② — 공업 시설 ★3 개축의 바탕', automates: '말·물레방아 → 뉴커먼 증기 기관 (1712 탄광 배수 펌프)' },
+  { id: 'reformation', era: 'early_modern', icon: '🕊️', name: '종교 관용', cost: { gold: 8000, plank: 150, bread: 300 }, time: 120, req: ['science'],
+    gives: '시대 전환 준비 ③ — 계몽 시대 <b>성당</b> 건설 (민심 안정)', automates: '종교 전쟁 → 베스트팔렌 조약(1648)·관용법(1689)으로 교파 공존' },
   // 계몽 시대 기술 (계몽 시대에 들어서면 연구 가능)
   { id: 'civil_eng', minEra: 'enlightenment', icon: '🌉', name: '토목 공학', cost: { gold: 6000, ore: 300, plank: 150 }, time: 90,
     gives: '<b>교량</b> 건설 · 시장·창고·주택류 ★3 개축', automates: '나무 다리 → 측량한 석조 아치교' },
@@ -153,11 +153,11 @@ TECHS.push(
 for (const t of TECHS) TECH_BY_ID[t.id] = t;
 BUILDINGS.church.tech = 'reformation'; BUILDINGS.library.tech = 'encyclopedia'; BUILDINGS.hangar.tech = 'coaching';
 Object.assign(BUILDINGS.bridge_stone, { tech: 'civil_eng', era: 'enlightenment' });
-const TECH_EN = { storage: 'Storage', cart: 'Cart', horsecart: 'Horse Cart', roads: 'Road Network', writing: 'Writing & Ledgers', labor: 'Division of Labor', masonry: 'Masonry',
-  conscription: 'Standing Army', gunpowder: 'Gunpowder', printing: 'Printing', navigation: 'Navigation', banking: 'Banking & Credit', manufactory: 'Manufactory', science: 'Scientific Revolution',
+const TECH_EN = { storage: 'Storage', cart: 'Cart', horsecart: 'Horse Cart', roads: 'Road Network', writing: 'Writing & Ledgers', labor: 'Guilds', masonry: 'Masonry',
+  conscription: 'Feudal Levy', gunpowder: 'Gunpowder', printing: 'Printing', navigation: 'Navigation', banking: 'Banking & Credit', manufactory: 'Manufactory', science: 'Scientific Revolution',
   windsaw: 'Wind Sawmill', powder_works: 'Powder Works', pike_shot: 'Pike & Shot', press: 'Printing House', bastion: 'Bastion Fort', fiscal: 'Fiscal State', potato: 'New World Crops',
-  putting_out: 'Putting-out System', mercantile: 'Mercantilism', drill: 'Dutch Drill', artillery: 'Cannon Founding', longnav: 'Ocean Navigation', electricity: 'Electricity',
-  reformation: 'Reformation', civil_eng: 'Civil Engineering', agri_rev: 'Agricultural Revolution', encyclopedia: 'Encyclopédie', coaching: 'Stagecoach' };
+  putting_out: 'Putting-out System', mercantile: 'Mercantilism', drill: 'Dutch Drill', artillery: 'Cannon Founding', longnav: 'Ocean Navigation', electricity: 'Steam Engine',
+  reformation: 'Religious Toleration', civil_eng: 'Civil Engineering', agri_rev: 'Agricultural Revolution', encyclopedia: 'Encyclopédie', coaching: 'Stagecoach' };
 
 // 선박: 장거리 항해술 운용을 마쳐야 운용·건조 가능 (그리고 바다 영지에서만)
 function canBuildShip() { return hasTech('longnav'); }

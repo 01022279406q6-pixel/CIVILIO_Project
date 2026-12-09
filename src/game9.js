@@ -220,6 +220,7 @@ function drawTopBuilding(type, c, r, opts = {}) {
     const W = s.w * TILE_P, H = s.h * TILE_P, lx = p.x - W / 2, ly = p.y - H, d = 3 + s.w;
     ctx.fillStyle = 'rgba(10,14,4,.28)'; ctx.fillRect(lx + W, ly + d, d, H); ctx.fillRect(lx + d, ly + H, W - d, d * 0.8);
   }
+  if (type === 'port' && !ART.top_port) return drawPortTop(c, r, opts);   // v3.10 항구 (그림 오기 전 코드 그림)
   let ak = topArtKey(type);
   { const bb = !opts.ghost && grid[r] && grid[r][c]; if (bb && bb.type === type && (bb.lvl || 0) >= 3 && remodelArt(type) && sprites[remodelArt(type)]) ak = remodelArt(type); }   // v3.8 계몽 시대 개축 그림
   if (type === 'lordCastle' && !state.starFort && !opts.ghost && siegeActive() && ART.top_castleSiege) ak = 'top_castleSiege';

@@ -6,7 +6,7 @@
 //  · Civilio 방향(창고 중심 저장, 기아 규칙, 인력 회수 우선순위,
 //    단축키 체계, 상위 지도·통계·기술 발전도, 자동화의 자동화)을 접목
 // =====================================================================
-const GAME_VERSION = 'v3.9';
+const GAME_VERSION = 'v3.10';
 const SAVE_KEY_AUTO = 'kingdomBuilder.autosave';
 const SAVE_KEY_SLOT = n => 'kingdomBuilder.slot' + n;
 
@@ -29,13 +29,19 @@ const ESTATE_POSITIONS = [[1,1],[0,1],[2,1],[1,0],[1,2],[0,0],[2,0],[0,2],[2,2],
   [4,1],[4,2],[4,0],[4,3],[1,4],[2,4],[0,4],[3,4],[4,4]];
 const ESTATE_NAMES = ['중앙 영지','서쪽 영지','동쪽 영지','북쪽 영지','남쪽 영지','북서 영지','북동 영지','남서 영지','남동 영지',
   '동부 변경','북동 변경','동남 변경','남부 변경','남서 변경','남쪽 들녘','남동 변경',
-  '먼 동쪽 영지','동쪽 해안','북동 고원','동쪽 습지','먼 남쪽 영지','남쪽 해안','남서 고원','남쪽 습지','땅끝 영지'];
+  '신대륙 영지 1','신대륙 영지 2','신대륙 영지 3','신대륙 영지 4','신대륙 영지 5','신대륙 영지 6','신대륙 영지 7','신대륙 영지 8','신대륙 영지 9'];
+// ── 신대륙 (v3.10) — 계몽 시대의 동쪽·남쪽 영지 9곳(16~24번)은 바다 건너 신대륙. 옛 대륙과 SEA_EXTRA 칸 더 떨어져 있고
+//  다리로는 못 건너며 항구 → 여객선(항로)으로만 오감. 신대륙 영지끼리는 강으로 나뉜 한 대륙 (교량·가교 가능)
+const SEA_EXTRA = 4;            // 영지 사이 1칸 + 4칸 = 바다 폭 5칸
+const NEW_WORLD_FROM = 16;      // 이 번호부터 신대륙 영지
+const NEW_WORLD_G = 4;          // 영지 판 좌표 gx 또는 gy 가 4 이상이면 신대륙
 const TILE_P = 48;   // 탑 뷰: 한 칸 = 투영 48px
 const WORLD_MAX_N = 5;
 let WORLD_N = 3, MAX_ESTATES = 9, ROWS = 0, COLS = 0, WORLD_W = 0, WORLD_H = 0, PROJ_W = 0, PROJ_H = 0;
 function setWorldN(n) {   // 크기 숫자만 바꿈 — 격자 배열은 applyWorldN (game2) 에서 늘림
   WORLD_N = Math.max(3, Math.min(WORLD_MAX_N, n | 0)); MAX_ESTATES = WORLD_N * WORLD_N;
-  ROWS = FIELD_ROWS * WORLD_N + FIELD_GAP * (WORLD_N - 1); COLS = FIELD_COLS * WORLD_N + FIELD_GAP * (WORLD_N - 1);
+  const sea = WORLD_N > NEW_WORLD_G ? SEA_EXTRA : 0;   // 계몽 시대(5×5): 옛 대륙과 신대륙 사이에 바다
+  ROWS = FIELD_ROWS * WORLD_N + FIELD_GAP * (WORLD_N - 1) + sea; COLS = FIELD_COLS * WORLD_N + FIELD_GAP * (WORLD_N - 1) + sea;
   WORLD_W = COLS * TILE_SIZE; WORLD_H = ROWS * TILE_SIZE;
   PROJ_W = COLS * TILE_P; PROJ_H = ROWS * TILE_P;
 }
@@ -87,7 +93,7 @@ const ITEM_COLORS = { wheat: '#f2d36b', ore: '#9fb3c8', bread: '#e39b5a', gear: 
 
 function getEstateOrigin(index) {
   const [gx, gy] = ESTATE_POSITIONS[index] || ESTATE_POSITIONS[0];
-  return { c: gx * ESTATE_STRIDE_X, r: gy * ESTATE_STRIDE_Y };
+  return { c: gx * ESTATE_STRIDE_X + (gx >= NEW_WORLD_G ? SEA_EXTRA : 0), r: gy * ESTATE_STRIDE_Y + (gy >= NEW_WORLD_G ? SEA_EXTRA : 0) };
 }
 function getMaxPopCap() { return MAX_POP_CAP * Math.max(1, Number(state.estates) || 1); }
 function estateIndexAt(c, r) {
@@ -103,10 +109,17 @@ function estateIndexAt(c, r) {
 //  운하(state.canals)는 계몽 시대에 열 예정 — 지금은 데이터 자리와 그리기만 마련해 둠.
 function riverLines() {
   const xs = [], ys = [];
-  for (let k = 1; k < WORLD_N; k++) { xs.push(k * ESTATE_STRIDE_X - FIELD_GAP); ys.push(k * ESTATE_STRIDE_Y - FIELD_GAP); }
+  for (let k = 1; k < Math.min(WORLD_N, NEW_WORLD_G); k++) { xs.push(k * ESTATE_STRIDE_X - FIELD_GAP); ys.push(k * ESTATE_STRIDE_Y - FIELD_GAP); }
   return { xs, ys };
 }
-function isRiverTile(c, r) { return r >= 0 && r < ROWS && c >= 0 && c < COLS && estateIndexAt(c, r) < 0; }
+function isRiverTile(c, r) { return r >= 0 && r < ROWS && c >= 0 && c < COLS && estateIndexAt(c, r) < 0 && !isSeaTile(c, r); }
+// 바다: 옛 대륙(0~15번 영지)과 신대륙 사이 띠. SEA0 ~ SEA0+SEA_W-1 줄/칸
+const SEA0 = NEW_WORLD_G * ESTATE_STRIDE_X - FIELD_GAP, SEA_W = FIELD_GAP + SEA_EXTRA;
+function seaOn() { return WORLD_N > NEW_WORLD_G; }
+function isSeaBand(c, r) { return seaOn() && ((c >= SEA0 && c < SEA0 + SEA_W) || (r >= SEA0 && r < SEA0 + SEA_W)); }
+function isSeaTile(c, r) { return r >= 0 && r < ROWS && c >= 0 && c < COLS && isSeaBand(c, r); }
+function isNewWorldTile(c, r) { return seaOn() && (c >= SEA0 + SEA_W || r >= SEA0 + SEA_W); }
+function isNewWorld(i) { return i >= NEW_WORLD_FROM; }
 function riverFlow(c, r) {   // 흐름 방향 (칸 단위 벡터) — 운하 연결·배 이동에 쓸 예정
   if (!isRiverTile(c, r)) return null;
   const { xs, ys } = riverLines(), v = xs.includes(c), h = ys.includes(r);

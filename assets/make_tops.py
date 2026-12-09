@@ -8,7 +8,7 @@ import numpy as np
 from scipy import ndimage
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_W = 384   # 저장 너비(px) — 4×4 영주성은 더 크게
-BIG = {'br_stone': 256, 'br_pontoon': 256, 'top_church': 576, 'top_library': 576, 'top_sawmill': 576, 'top_starFort': 640, 'top_lordCastle': 640, 'top_castleSiege': 640, 'top_market': 512, 'top_smithy': 512}
+BIG = {'ship_liner': 320, 'ship_liner_sunk': 320, 'ship_war': 320, 'ship_war_sunk': 320, 'br_stone': 256, 'br_pontoon': 256, 'top_church': 576, 'top_library': 576, 'top_sawmill': 576, 'top_starFort': 640, 'top_lordCastle': 640, 'top_castleSiege': 640, 'top_market': 512, 'top_smithy': 512}
 TOPS = {
     'top_farm':       dict(file='top_farm.webp'),
     'top_potatofarm': dict(file='top_potato.webp'),
@@ -48,15 +48,14 @@ TOPS = {
     # 다리 (bridges.webp) — 다리 판만 잘라 강 1칸 + 양쪽 길 반 칸씩 덮음
     'br_stone':        dict(file='bridges.webp', box=(204, 412, 829, 700)),
     'br_pontoon':      dict(file='bridges.webp', box=(1142, 460, 1827, 700)),
+    # v3.10 선박 (ships.webp) — 바다 배경을 파란색 기준으로 걷어냄 (seakey)
+    'ship_liner':      dict(file='ships.webp', box=(99, 99, 932, 873), seakey=True),
+    'ship_liner_sunk': dict(file='ships.webp', box=(1068, 99, 1901, 873), seakey=True),
+    'ship_war':        dict(file='ships.webp', box=(99, 1063, 932, 1836), seakey=True),
+    'ship_war_sunk':   dict(file='ships.webp', box=(1068, 1063, 1901, 1836), seakey=True),
 }
 # 더미: 아직 게임 시스템이 없는 시설 — assets/tops_dummy.js 로만 만들고 빌드에는 넣지 않음
-DUMMY = {   # 시스템 추가 전 그림 보관용 (v3.6: 훈련장·주조소는 TOPS 로 옮김)
-    # v3.8 선박 — 바다로 떨어진 영지(아직 구상 중)에서만 쓸 예정
-    'ship_liner':      dict(file='ships.webp', box=(99, 99, 932, 873)),
-    'ship_liner_sunk': dict(file='ships.webp', box=(1068, 99, 1901, 873)),
-    'ship_war':        dict(file='ships.webp', box=(99, 1063, 932, 1836)),
-    'ship_war_sunk':   dict(file='ships.webp', box=(1068, 1063, 1901, 1836)),
-}
+DUMMY = {}
 def perp_spars(dx, dy, arms):   # 가장 가까운 날개 축까지의 거리
     d = None
     for ax_, ay_ in arms:
@@ -118,6 +117,11 @@ def make(t, key=''):
     im = im.crop((x0, y0, x1, y1)); W, H = im.size
     # 테두리에서 이어진 어두운 배경만 투명하게 (그림 안쪽 검은 외곽선은 유지)
     a = np.array(im); c = a[:, :, :3].astype(int); mx, mn = c.max(axis=2), c.min(axis=2)
+    if t.get('seakey'):   # 파란 바다 배경 → 투명 (돛·연기·나무는 붉은 기가 파랑보다 커서 남음) · 작은 부스러기 점은 버림
+        keep = ndimage.binary_opening(~(c[:, :, 2] > c[:, :, 0] + 18), iterations=2)
+        lab, n = ndimage.label(keep); sz = ndimage.sum(keep, lab, range(1, n + 1))
+        keep = ndimage.binary_fill_holes(ndimage.binary_closing(np.isin(lab, [j + 1 for j, v in enumerate(sz) if v > 400]), iterations=3))
+        a[:, :, 3] = (ndimage.gaussian_filter(keep.astype(float), 1.2) * 255).clip(0, 255).astype(np.uint8)
     dark = (mx <= 38) & (mx - mn <= 6)   # 무채색 배경만 (그림의 갈색·청색 외곽선은 남김)
     lab, n = ndimage.label(dark)
     edge = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}

@@ -108,6 +108,38 @@ async function run(browser, label, url, ctxOpts = {}) {
     return { nodes, lines, eraIds, lockMsg, grand, title: document.title, bridgeLock: (delete state.tech.civil_eng, !!bridgeBlockReason('stone', riverLines().xs[0], 30).includes('토목')) };
   });
   check('v3.9: 스킬 트리 · 계몽 시대 진입 연구 · 개축 연구 조건 · 최고급 주택 · Civilio', tt.nodes >= 16 && tt.lines > 10 && tt.eraIds === 'electricity,longnav,reformation' && tt.lockMsg === true && tt.grand === '최고급 주택' && tt.title.startsWith('Civilio') && tt.bridgeLock, JSON.stringify(tt));
+  const sea = await p.evaluate(() => {
+    const R = {}, rnd = Math.random;
+    R.era = state.era; R.size = `${COLS}x${ROWS}`;
+    R.gap = getEstateOrigin(16).c - (getEstateOrigin(9).c + FIELD_COLS);
+    R.seaTile = isSeaTile(SEA0 + 2, 30) && !isRiverTile(SEA0 + 2, 30) && isRiverTile(riverLines().xs[0], 30);
+    R.bridgeSea = bridgeBlockReason('pontoon', SEA0, 30) !== '';
+    state.estates = 16; ensureCastles(); R.next = colonyNext(); R.noWar = !warEligible();
+    state.tech.longnav = true;
+    const o = getEstateOrigin(9); let port = false;
+    for (let rr = o.r + 12; rr < o.r + 19 && !port; rr++) port = placeBuilding(o.c + FIELD_COLS - 2, rr, 'port', 0, true, true);
+    R.port = port && !!hubPort(); R.inland = !footprintValid(o.c + 8, o.r + 15, 'port');
+    Object.assign(state, { gold: 1e6, plank: 5000, cloth: 500, ore: 5000, powder: 500, bread: 5000, pop: 600, army: 0 });
+    const hp = hubPort(); R.build = buildShip('liner', hp.c, hp.r); seaTick(100); R.liner = fleet().liner;
+    R.elig = colonizeEligible();
+    Math.random = () => 0.99; startColony(); R.sailing = state.voyages.length;
+    seaTick(200); R.estates = state.estates; R.colonyPort = colonyPorts().length; seaTick(200); R.idle = idleShips('liner');
+    const o16 = getEstateOrigin(16); depositGood('wheat', o16.c + 3, o16.r + 3); R.colonyDeposit = state.colonyStock.wheat === 1;
+    state.colonyStock.wheat = 40; const w0 = state.wheat; seaTick(0.1); seaTick(100); seaTick(100); R.traded = Math.round(state.wheat - w0);
+    R.bl = colonyBlockers().join('|'); Math.random = () => 0.01; startColony(); R.v2 = state.voyages.length; seaTick(30); R.fl = JSON.stringify([fleet(), state.wrecks.length, state.estates]); R.sunk = fleet().liner === 0 && state.wrecks.length === 1 && state.estates === 17;
+    Math.random = rnd;
+    openModal('overview'); R.card = document.getElementById('modal-overview').textContent.includes('신대륙 개척'); closeModal();
+    R.names = ESTATE_NAMES[16] + '/' + ESTATE_NAMES[24];
+    R.techs = ['chronometer', 'copper', 'watt', 'social_contract'].every(id => TECH_BY_ID[id] && TECH_BY_ID[id].minEra === 'enlightenment');
+    R.renamed = [TECH_BY_ID.electricity.name, TECH_BY_ID.reformation.name, TECH_BY_ID.labor.name, TECH_BY_ID.conscription.name].join();
+    const g = Array.from({ length: ROWS - SEA_EXTRA }, () => Array(COLS - SEA_EXTRA).fill(null)); g[90][90] = { type: 'farm', dir: 0 }; g[30][87] = { type: 'belt', dir: 0, bridge: 'pontoon' };
+    const pl = { grid: g, items: [], state: {} }; migrateSeaGap(pl);
+    R.migrate = pl.grid.length === ROWS && pl.grid[0].length === COLS && pl.grid[94][94] && pl.grid[94][94].type === 'farm' && !pl.grid[30][87];
+    return R;
+  });
+  check('v3.10: 바다(5칸) · 항구 · 여객선 · 신대륙 개척 · 항로 교역 · 침몰 · 저장 이전 · 연구명', sea.size === '113x113' && sea.gap === 5 && sea.seaTile && sea.bridgeSea && sea.next && sea.noWar && sea.port && sea.inland
+    && sea.build && sea.liner === 1 && sea.elig && sea.sailing === 1 && sea.estates === 17 && sea.colonyPort === 1 && sea.idle === 1 && sea.colonyDeposit && sea.traded >= 40 && sea.sunk && sea.card
+    && sea.names === '신대륙 영지 1/신대륙 영지 9' && sea.techs && sea.renamed === '증기 기관 보급,종교 관용,길드 제도,봉건 징집' && sea.migrate, JSON.stringify(sea));
   check('페이지 오류 없음', errs.length === 0, errs.slice(0, 3).join(' | '));
   await ctx.close();
 }

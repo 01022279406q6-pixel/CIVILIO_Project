@@ -7,7 +7,7 @@ for (const [key, a] of Object.entries(ART)) if (a.rotor) { const img = new Image
 // ── 게임 속도 ──────────────────────────────────────────
 let gameSpeed = 1;
 let paused = false;
-function lvlMult(b) { return (1 + 0.15 * (b.lvl || 0)) * (state.policy && state.policy.tax === 3 ? 0.9 : 1) * ((state.unrest || 0) >= 75 ? 0.9 : 1); }   // 민심 75 이상: 폭동 직전 -10%   // 시대 과제 개량: 단계당 생산 +15% · 높은 세금: 불만으로 -10%
+function lvlMult(b) { return (1 + 0.15 * (b.lvl || 0)) * wattMult(b) * (state.policy && state.policy.tax === 3 ? 0.9 : 1) * ((state.unrest || 0) >= 75 ? 0.9 : 1); }   // 민심 75 이상: 폭동 직전 -10%   // 시대 과제 개량: 단계당 생산 +15% · 높은 세금: 불만으로 -10%
 function setGameSpeed(speed) {
   gameSpeed = [1, 3, 10, 30].includes(speed) ? speed : 1;
   paused = false;
@@ -31,7 +31,7 @@ function defaultState() {
     wave: 1, waveTimer: WAVE_INTERVAL, foodConsumeTimer: 0,
     estates: 1, warOfferDismissed: false, warLosses: 0,
     cavalry: 0, musket: 0,          // 화승총병 수 (병사 army에 포함) — 초기 근대
-    starFort: false, debt: 0, fiscalT: 0, unrest: 20, cannon: 0, hired: null, emStartWave: 0, canals: [],   // v3.7 운하 칸 목록(계몽 시대) · v3.6 민심 · 대포 · 고용 용병 · 초기 근대 시작 웨이브
+    starFort: false, debt: 0, fiscalT: 0, unrest: 20, cannon: 0, hired: null, emStartWave: 0, canals: [], fleet: { liner: 0, warship: 0 }, shipyard: [], voyages: [], colonyStock: {}, wrecks: [],   // v3.10 선박·항해·식민지 창고 · v3.7 운하 칸 목록(계몽 시대) · v3.6 민심 · 대포 · 고용 용병 · 초기 근대 시작 웨이브
       // 능보식 요새 개축 · 국채 잔액 · 세금/상환 타이머
     era: 'feudal',   // 현재 시대 (ERAS 참고)   // 기병 수 (병사 army에 포함, 전투력 2배)
     // v2.2 추가 항목
@@ -137,12 +137,12 @@ const TECHS = [
     gives: '자동 도로 연결 도구 (9) — 두 시설을 클릭하면 최단 도로 자동 부설', automates: '길을 한 칸씩 까는 작업 → 경로 자동 설정' },
   { id: 'writing', icon: '📜', name: '문자와 장부', cost: { gold: 350 }, time: 40,
     gives: '자동 판매 정책 — 보호량 초과분을 시장이 자동 판매', automates: '수동 판매 클릭 → 판매 정책' },
-  { id: 'labor', icon: '👷', name: '노동 분업', cost: { gold: 500, bread: 20 }, time: 50, req: ['writing'],
-    gives: '자동 모집 정책 — 식량 보호량을 지키며 주택 여유만큼 모집', automates: '모집 버튼 연타 → 조건부 자동 모집' },
+  { id: 'labor', icon: '👷', name: '길드 제도', cost: { gold: 500, bread: 20 }, time: 50, req: ['writing'],
+    gives: '자동 모집 정책 — 식량 보호량을 지키며 주택 여유만큼 모집', automates: '모집 버튼 연타 → 길드가 도제를 받아 조건부 자동 모집 (중세 동업 조합)' },
   { id: 'masonry', icon: '🧱', name: '석공술', cost: { gold: 600 }, time: 50,
     gives: '성벽 수리량 2배 (HP +100) · 자동 수리 정책', automates: '성벽 수리 → 금화 보호량 기준 자동 수리' },
-  { id: 'conscription', icon: '🛡️', name: '상비군 제도', cost: { gold: 800, gear: 20 }, time: 60, req: ['labor'],
-    gives: '자동 징집 정책 — 목표 병력 자동 유지 (시설 인력은 보호)', automates: '징집 버튼 → 목표 병력 유지' },
+  { id: 'conscription', icon: '🛡️', name: '봉건 징집', cost: { gold: 800, gear: 20 }, time: 60, req: ['labor'],
+    gives: '자동 징집 정책 — 목표 병력 자동 유지 (시설 인력은 보호)', automates: '징집 버튼 → 봉신의 군역으로 목표 병력 유지' },
   // ── 시대 연구: 그 시대의 영지를 모두 차지하면 나타남. 3종을 모두 마치면 "시대 과제(모든 시설 개량)"가 내려온다 ──
   { id: 'gunpowder', era: 'feudal', icon: '💥', name: '화약 무기', cost: { gold: 4000, gear: 120, ore: 200 }, time: 90,
     gives: '시대 전환 준비 ① — 화승총과 대포의 시작', automates: '창과 활 → 화약 무기 (다음 시대 병과의 바탕)' },
@@ -273,6 +273,7 @@ function nearForest(c, r, type) {
 function footprintValid(c, r, type, ignoreBuilding = null) {
   const s = buildingFootprint(type);
   if (type === 'lumber' && !nearForest(c, r, type)) return false;
+  if (type === 'port' && !nearSea(c, r, type)) return false;   // v3.10 항구는 바닷가에만
   for (let y = r; y < r + s.h; y++) for (let x = c; x < c + s.w; x++) {
     if (!isUnlockedTile(x, y)) return false;
     const o = getBuildingAt(x, y);

@@ -24,6 +24,7 @@ window.addEventListener('keydown', e => {
   if (code === 'KeyQ') { deselectTool(); toast('🔍 조사 모드'); return; }
   if (e.shiftKey && code === 'Digit0') { if (isEarlyModern()) selectTool('weaver'); return; }
   if (e.shiftKey && (code === 'BracketLeft' || code === 'BracketRight' || code === 'Backslash')) { if (isEnlightenment()) selectTool({ BracketLeft: 'church', BracketRight: 'hangar', Backslash: 'library' }[code]); return; }   // v3.8 ⇧[ 성당 · ⇧] 격납고 · ⇧\ 도서관
+  if (e.shiftKey && code === 'Comma') { if (isEnlightenment()) selectTool('port'); return; }   // v3.10 ⇧, 항구
   if (e.shiftKey && (code === 'Semicolon' || code === 'Quote')) { selectTool(code === 'Semicolon' ? 'bridge_stone' : 'bridge_pontoon'); return; }   // ⇧; 교량 · ⇧' 가교
   if (e.shiftKey && (code === 'Minus' || code === 'Equal')) { if (isEarlyModern()) selectTool(code === 'Minus' ? 'drillground' : 'foundry'); return; }   // ⇧- 훈련장 · ⇧= 주조소
   if (e.shiftKey && /^Digit[1-9]$/.test(code)) { const t = ['coop', 'pigsty', 'stable', 'lumber', 'sawmill', 'powdermill', 'printshop', 'potatofarm', 'sheepfarm'][+code.slice(5) - 1]; if (!BUILDINGS[t].era || isEarlyModern()) selectTool(t); return; }   // Shift+1~7: 양계장·돼지 농장·마구간·벌목장·(초기 근대) 제재소·화약 공방·인쇄소
@@ -192,6 +193,10 @@ function refreshInspector() {
       ['③ 자동 판매', m.writing ? '<span class="good">✔ 교역 탭에서 설정</span>' : '🔒 문자와 장부 연구'], ['거래', '판매 · 축산물 구매 · 인력 교환']);
   } else if (b.type === 'house') {
     kv.push(['효과', '인구 한도 +10'], ['현재 한도', `${state.popCap} / ${getMaxPopCap()}`]);
+  } else if (b.type === 'port') {
+    kv.push(...portInspectorRows(sel));   // v3.10
+  } else if ((b.type === 'warehouse' || b.type === 'lordCastle') && isNewWorldTile(sel.c, sel.r)) {
+    kv.push(['식민지 창고', colonyStockText() || '<span class="muted">비어 있음</span>'], ['도움말', '<span class="muted">신대륙 물자는 여기 쌓였다가 🛳️ 여객선이 항로로 본국에 실어 갑니다</span>']);
   } else if (b.type === 'warehouse' || b.type === 'lordCastle') {
     kv.push(['중앙 재고', GOODS.map(k => `${RES[k].icon}${Math.floor(state[k])}`).join(' ')]);
   } else if (b.type === 'belt') {
@@ -248,6 +253,9 @@ function computeAdvice() {
   if (!state.starving && foodTotal() < foodNeed() * 4 && buildingsList.every(e => e.b.type !== 'coop' && e.b.type !== 'pigsty')) out.push('🐔 식량이 빠듯합니다. <b>양계장</b>·<b>돼지 농장</b>을 지어 달걀·고기를 보태세요.');
   if (!state.research && TECHS.some(t => techState(t) === 'available' && canAfford(t.cost))) out.push('🔬 연구할 수 있는 기술이 있습니다. <kbd>T</kbd>');
   if (warEligible()) out.push('⚔️ <b>영지전</b>을 시작할 수 있습니다!');
+  if (colonizeEligible()) out.push('⛵ <b>신대륙 개척</b>을 떠날 수 있습니다! (영지 지도 E)');
+  else if (colonyNext() && hasTech('longnav') && !hubPort()) out.push('⚓ 신대륙으로 가려면 옛 대륙 바닷가에 <b>항구</b>(<kbd>Shift</kbd>+<kbd>,</kbd>)를 지으세요.');
+  else if (colonyNext() && hubPort() && fleet().liner < 1 && !(state.shipyard || []).length) out.push('🛳️ 항구를 눌러 <b>여객선</b>을 건조하세요 — 신대륙 개척에 필요합니다.');
   if (!out.length) out.push(`<span class="good">✔ 영지가 안정적으로 운영 중입니다.</span> 생산을 늘려 ${warCondText()}을 모으세요.`);
   return out.slice(0, 5);
 }
@@ -302,7 +310,8 @@ function updateUI(force) {
     $('research-text').textContent = `${t.icon} ${t.name} ${Math.ceil(t.time - state.research.progress)}초`;
     $('research-bar').style.width = `${state.research.progress / t.time * 100}%`;
   } else { $('research-text').textContent = Object.keys(state.tech).length >= TECHS.length ? '모든 기술 완료' : '연구 없음 (T)'; $('research-bar').style.width = '0%'; }
-  $('btn-war').style.display = warEligible() ? 'flex' : 'none';
+  $('btn-war').style.display = warEligible() || colonizeEligible() ? 'flex' : 'none';
+  { const t = colonyNext() ? '⛵ 신대륙 개척' : '⚔️ 영지전'; if ($('btn-war').textContent !== t) $('btn-war').textContent = t; }   // v3.10
 
   // 건설 버튼 상태
   for (const key of BUILD_ORDER) {

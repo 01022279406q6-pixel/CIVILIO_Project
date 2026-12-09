@@ -101,7 +101,7 @@ function moveItems(dt) {
       continue;
     }
     if (b && PROCESSORS[b.type] && PROCESSORS[b.type].input === it.kind) b.buffer = (b.buffer || 0) + 1;
-    else if (RES[it.kind]) state[it.kind] += 1; // 영주성·창고·기타 → 중앙 재고
+    else if (RES[it.kind]) depositGood(it.kind, c, r); // 영주성·창고·기타 → 중앙 재고 (신대륙은 식민지 창고 → 여객선이 본국으로)
     items.splice(i, 1);
   }
 }
@@ -272,7 +272,7 @@ function update(dt) {
   }
   fiscalTick(dt);
   wallMasonTick(dt);
-  earlyModern2Tick(dt); earlyModern3Tick(dt); bridgeTick(dt);
+  earlyModern2Tick(dt); earlyModern3Tick(dt); bridgeTick(dt); seaTick(dt);
   updateFood(dt);
   updateWeather(dt);
   const staffed = getStaffed();
@@ -540,10 +540,11 @@ const WAR_REQ = [{ pop: 270, gold: 8000 }, { pop: 420, gold: 15000, gear: 80, wo
 function warReq() { return WAR_REQ[Math.min(WAR_REQ.length - 1, eraIndex())]; }
 function warSupplies() { const { pop, gold, ...rest } = warReq(); return rest; }
 function warLoseGold() { return Math.round(WAR.loseGold * (1 + eraIndex() * 0.75)); }
-function warEligible() { const q = warReq(); return state.estates < MAX_ESTATES && Object.entries(q).every(([k, v]) => state[k] >= v); }
+function warEligible() { if (colonyNext()) return false; const q = warReq(); return state.estates < MAX_ESTATES && Object.entries(q).every(([k, v]) => state[k] >= v); }
 function warWinChance() { return Math.min(WAR.max, WAR.base + armyPower() * WAR.perSoldier + Math.min(WAR.lossBonusMax, (state.warLosses || 0) * WAR.lossBonus)); }
 function warCondText() { const q = warReq(); return Object.entries(q).map(([k, v]) => k === 'pop' ? `인구 ${v}` : `${RES[k].icon}${v.toLocaleString()}`).join(' · ') + (Object.keys(warSupplies()).length ? ' (금화 외 자원은 출정 때 소모)' : ''); }
 function openWarModal() {
+  if (colonyNext()) return openColonyModal();   // v3.10 신대륙은 영지전 대신 신대륙 개척
   if (!warEligible()) { toast(`영지전 조건: ${warCondText()}`, 'warn'); return; }
   closeModal();
   const winRate = warWinChance() * 100, bonus = Math.min(WAR.lossBonusMax, (state.warLosses || 0) * WAR.lossBonus);

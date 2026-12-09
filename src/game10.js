@@ -32,6 +32,7 @@ function enemyMods(ri) {
   ri.power = Math.round(ri.power * gm); ri.notes.push(`🔫 화승총 ×${gm.toFixed(2)}${k < 1 ? ' (적응 기간)' : ''}`);
   if (rebels && u > 30) { const m = 1 + (u - 30) / 200; ri.power = Math.round(ri.power * m); ri.notes.push(`😠 민심 ${Math.round(u)} ×${m.toFixed(2)}`); }
   if (!state.starFort) { ri.wallMult = 1 + 0.5 * k; ri.shotOver = 0.1 * k; ri.notes.push(`🧱 능보 없음: 성벽 피해 ×${ri.wallMult.toFixed(2)} · ${Math.round(ri.shotOver * 100)}%가 성벽 너머로 사격`); }
+  { const w = warshipCut(ri.power); if (w) { ri.power -= w; ri.notes.push(`⚓ 함선 ${Math.min(SHIPS.warship.max, fleet().warship)}척 함포 지원 -${w}`); } }   // v3.10
   const sh = cannonShots();
   if (sh) { const cut = Math.min(ri.power - 1, sh * cannonPow()); ri.power -= cut; ri.cannons = sh; ri.notes.push(`💣 포대 ${sh}문 -${cut}`); }
   return ri;

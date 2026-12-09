@@ -284,7 +284,9 @@ function updateTip() {
   if (c < 0) return hideTip();
   if (!isUnlockedTile(c, r)) {
     const i = estateIndexAt(c, r);
+    if (i < 0 && isSeaTile(c, r)) return showTipAt(`<b>🌊 바다</b><br>옛 대륙과 신대륙 사이의 바다 — 다리는 못 놓음<br>⚓ 항구(⇧,) → 🛳️ 여객선 항로로만 건널 수 있음${(state.voyages || []).length ? `<br>항해 중인 배 ${state.voyages.length}척` : ''}`, mouse.x, mouse.y);   // v3.10
     if (i < 0) { const bb = grid[r] && grid[r][c]; if (bb && bb.bridge) { const B = BRIDGES[bb.bridge]; return showTipAt(`<b>${B.icon} ${B.name}</b><br>${bb.buildLeft > 0 ? `🚧 공사 중 — ${Math.ceil(bb.buildLeft)}초 남음` : '완공 — 양쪽 길이 이어짐'}${B.speed < 1 ? '<br>건널 때 운송 속도 -50%' : ''}`, mouse.x, mouse.y); } return isRiverTile(c, r) ? showTipAt('<b>🌊 강</b><br>영지 사이를 흐르는 강 — 🌉 교량(⇧;)·🛶 가교(⇧\') 로 길을 이을 수 있음', mouse.x, mouse.y) : hideTip(); }
+    if (isNewWorld(i)) return showTipAt(`<b>🌎 ${ESTATE_NAMES[i]}</b><br>${i === state.estates ? '다음 <b>신대륙 개척</b> 대상 — 항구에서 여객선을 보내 얻는 땅입니다.' : '바다 건너 아직 개척되지 않은 신대륙입니다.'}`, mouse.x, mouse.y);   // v3.10
     return showTipAt(`<b>🌲 ${ESTATE_NAMES[i]}</b><br>${i === state.estates ? '다음 영지전으로 획득할 수 있는 땅입니다.<br><span class="muted">조건: ${warCondText()}</span>' : '아직 개척되지 않은 땅입니다.'}`, mouse.x, mouse.y);
   }
   const h = getBuildingAt(c, r);

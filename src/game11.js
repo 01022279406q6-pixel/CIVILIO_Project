@@ -67,6 +67,7 @@ function unrestFactors() {
   if (state.starving) f.push(['🍞 굶주림', 5]);
   const pr = Math.min(3, staffedCount('printshop')); if (pr) f.push([`📰 인쇄소 ${pr}곳 (소책자·공고문)`, -1.5 * pr]);
   if (uniformActive()) f.push(['🧥 군복 지급', -0.5]);
+  if (hasTech('social_contract')) f.push(['📜 사회계약론', -1.5]);   // v3.10
   const ch = churchCount(); if (ch) f.push([`⛪ 성당 ${ch}곳 (위로·구호)`, -CHURCH.per * ch]);   // v3.8
   return f;
 }

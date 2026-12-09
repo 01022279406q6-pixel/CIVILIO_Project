@@ -386,6 +386,7 @@ function bakeRivers(g, P) {
       g.fillStyle = '#6b4a28'; g.fillRect(X, Y - 7, 1, 2);
     } else { g.fillStyle = '#6e6a5e'; g.fillRect(X - 1, Y - 1, 3, 2); g.fillStyle = '#9a958a'; g.fillRect(X - 1, Y - 1, 2, 1); }
   }
+  bakeSea(g, P);   // v3.10 옛 대륙과 신대륙 사이 바다 (강 위를 덮음)
   // 운하 (계몽 시대) — 돌로 쌓은 네모 물길. 데이터가 생기면 바로 그려짐
   for (const cn of (state.canals || [])) {
     const q = [P(cn.c, cn.r), P(cn.c + 1, cn.r), P(cn.c + 1, cn.r + 1), P(cn.c, cn.r + 1)];
@@ -408,6 +409,7 @@ function drawRiverFlow(vx0, vy0, vx1, vy1) {   // 흐르는 물결 — 화면 �
       const lat = 0.32 + h * 0.36, L = 0.14 + hash2(k, i, 52) * 0.14;
       const tt = t + hash2(k, i, 53) * 0.3;
       if (tt < 0 || tt + L > len) continue;
+      if (seaOn() && tt + L > SEA0 && tt < SEA0 + SEA_W) continue;   // 바다에 닿은 강 하구 — 물결은 바다가 그림
       const p = vt ? iso(k + lat, tt) : iso(tt, k + lat), q = vt ? iso(k + lat, tt + L) : iso(tt + L, k + lat);
       ctx.strokeStyle = h > 0.8 ? 'rgba(230,245,255,.55)' : 'rgba(160,205,225,.38)';
       ctx.lineWidth = h > 0.8 ? 2 : 1.5;
@@ -636,14 +638,14 @@ function draw() {
   // 화면 안쪽만 그리기
   const vx0 = -camera.x / camera.zoom - 160, vy0 = -camera.y / camera.zoom - 200;
   const vx1 = vx0 + viewW / camera.zoom + 320, vy1 = vy0 + viewH / camera.zoom + 400;
-  drawRiverFlow(vx0, vy0, vx1, vy1);
+  drawRiverFlow(vx0, vy0, vx1, vy1); drawSeaWaves(vx0, vy0, vx1, vy1);   // v3.10 바다 물결
   const visible = (c, r, w = 1, h = 1) => { const a = iso(c, r + h), b = iso(c + w, r), t = iso(c, r), f = iso(c + w, r + h); return b.x >= vx0 && a.x <= vx1 && f.y >= vy0 && t.y - 200 <= vy1; };
 
   // 잠긴 영지 이름
   if (camera.zoom < 0.6) {
     for (let i = state.estates; i < MAX_ESTATES; i++) {
       const o = getEstateOrigin(i), p = iso(o.c + FIELD_COLS / 2, o.r + FIELD_ROWS / 2);
-      const t = `🌲 ${ESTATE_NAMES[i]}${i === state.estates ? ' (다음 영지전)' : ''}`;
+      const t = `${isNewWorld(i) ? '🌎' : '🌲'} ${ESTATE_NAMES[i]}${i === state.estates ? (isNewWorld(i) ? ' (다음 신대륙 개척)' : ' (다음 영지전)') : ''}`;
       const [x, y] = toScr(p.x, p.y);
       screenSpace(() => {
         ctx.font = 'bold 13px "Galmuri11", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -670,6 +672,7 @@ function draw() {
   // 길
   drawRoads(buildingsList.filter(e => e.b.type === 'belt' && !e.b.bridge && visible(e.c, e.r)).map(e => ({ c: e.c, r: e.r, tier: roadOf(e.b) })));
   drawBridges(visible);   // v3.8 교량·가교
+  drawShips();            // v3.10 항로·배·난파선
   // 선택한 시설 바닥 표시 (건물 아래)
   const sel = state.selectedBuilding;
   const selB = sel ? grid[sel.r]?.[sel.c] : null;
@@ -845,7 +848,7 @@ function drawMinimap() {
     const o = getEstateOrigin(i);
     dia(o.c, o.r, FIELD_COLS, FIELD_ROWS, i < state.estates ? '#536b2b' : (i === state.estates ? '#34481f' : '#22311a'));
   }
-  { const { xs, ys } = riverLines(); for (const k of xs) dia(k, 0, 1, ROWS, '#2f5f7a'); for (const k of ys) dia(0, k, COLS, 1, '#2f5f7a'); }   // 강
+  { const { xs, ys } = riverLines(); for (const k of xs) dia(k, 0, 1, ROWS, '#2f5f7a'); for (const k of ys) dia(0, k, COLS, 1, '#2f5f7a'); if (seaOn()) { dia(SEA0, 0, SEA_W, ROWS, '#24557a'); dia(0, SEA0, COLS, SEA_W, '#24557a'); } }   // 강 · 바다
   const col = { belt: '#c9a978', farm: '#e6c84a', bakery: '#e3874a', mine: '#9fb3c8', smithy: '#d46a6a', market: '#4fd18b', house: '#c08a5c', warehouse: '#a37a4a', lordCastle: '#ffe28a', coop: '#efe3b0', pigsty: '#e9a0a0', stable: '#a8744a', lumber: '#6b8a3a', sawmill: '#d9b27a', powdermill: '#5a5a62', printshop: '#9a86b8', potatofarm: '#7a9a3a', sheepfarm: '#efece2', weaver: '#b84a3a', townhouse: '#d8a060', drillground: '#7a6a4a', foundry: '#5a4a3a', church: '#d8d0c0', hangar: '#8a6a3a', library: '#e0c890' };
   for (const e of buildingsList) {
     const s = buildingFootprint(e.b.type);
