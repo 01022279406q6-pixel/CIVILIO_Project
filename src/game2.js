@@ -23,7 +23,7 @@ function refreshSpeedUI() {
 // ── 상태 ───────────────────────────────────────────────
 function defaultState() {
   return {
-    gold: 300, wheat: 20, bread: 10, ore: 20, gear: 10, egg: 0, meat: 0, horse: 0, wood: 60, plank: 0, powder: 0, potato: 0, wool: 0, cloth: 0, stone: 40, flour: 0, foodCredit: 0, rentSnap: null, lastRent: 0,   // v3.11 돌·밀가루 · 장원 지대
+    gold: 600, wheat: 20, bread: 10, ore: 20, gear: 10, egg: 0, meat: 0, horse: 0, wood: 60, plank: 0, powder: 0, potato: 0, wool: 0, cloth: 0, stone: 40, flour: 0, foodCredit: 0, rentSnap: null, lastRent: 0, rival: null,   // v3.11 돌·밀가루 · 장원 지대 · v3.12 시작 금화 300 → 600
     contract: null, contractT: 40, putoutAcc: 0, tradeT: 0,   // 중상주의 수출 계약 · 선대제 진행도
     pop: 15, popCap: 30, army: 5, wallHp: WALL_BASE,
     gameOver: false, kingdomEnded: false,

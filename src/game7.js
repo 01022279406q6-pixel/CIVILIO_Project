@@ -35,6 +35,7 @@ function renderOverview() {
     if (i < state.estates) cells.push(`<div class="estate" onclick="closeModal();focusEstate(${i})"><h5>${isNewWorld(i) ? '🌎' : '🏰'} ${ESTATE_NAMES[i]}</h5>
       <div>🏭 생산 시설 ${k.fac} (가동 ${k.run})<br>🏠 주택 ${k.house} · 📦 창고 ${k.wh}<br>🛤️ 길 ${k.road}칸</div>
       <div class="muted" style="margin-top:4px">클릭: 이 영지로 이동</div></div>`);
+    else if (rivalAlive() && rival().idx === i) cells.push(`<div class="estate locked ${i === state.estates ? 'next' : ''}" style="border-color:#a3473b"><h5>🏴 ${ESTATE_NAMES[i]}</h5><div><b class="bad">라이벌 ${rivalDef().name}</b><br>전투력 ${rivalPow()} · 우리 ${fmtPow(armyPower())}<br>${i === state.estates ? '<b class="amber">다음 영지전 = 결전</b>' : `다음 침공 Wave ${nextRivalWave() ?? '—'}`}</div></div>`);
     else cells.push(`<div class="estate locked ${i === state.estates ? 'next' : ''}"><h5>${isNewWorld(i) ? '🌊' : '🌲'} ${ESTATE_NAMES[i]}</h5><div>${i === state.estates ? (isNewWorld(i) ? '<b class="amber">다음 신대륙 개척 대상</b><br>여객선이 도착하면 이 땅을 얻습니다.' : '<b class="amber">다음 영지전 대상</b><br>승리 시 이 땅을 얻습니다.') : isNewWorld(i) ? '바다 건너 신대륙 (항로로만)' : `미개척 (${i + 1}번째 영지)`}</div></div>`);
   }
   const req = warReq(), reqRows = Object.entries(req).map(([k, v]) => {
@@ -47,7 +48,7 @@ function renderOverview() {
       <div style="display:grid;grid-template-columns:90px 1fr 110px;gap:6px 10px;align-items:center;font-size:12px">
         ${reqRows}
       </div>
-      <button class="btn2 red" style="width:100%;margin-top:10px" ${warEligible() ? '' : 'disabled'} onclick="openWarModal()">⚔️ 영지전 시작 (승리 확률 ${(warWinChance() * 100).toFixed(2)}%)</button>
+      <button class="btn2 red" style="width:100%;margin-top:10px" ${warEligible() ? '' : 'disabled'} onclick="openWarModal()">${rivalFinalNext() ? `⚔️ 결전 — ${rivalDef().name} (승리 가능성 약 ${Math.round(rivalBattleChance() * 100)}%)` : `⚔️ 영지전 시작 (승리 확률 ${(warWinChance() * 100).toFixed(2)}%)`}</button>
     </div>`}`;
 }
 
@@ -151,6 +152,7 @@ function renderHelp() {
     • <b>계절</b>: 하루 30초, 계절 5일. 밀 농장은 🌸봄 ×1.0 · 🌞여름 ×1.1 · 🍂가을 ×1.25 · ⛄겨울 ×0.8 (겨울엔 식량 소비도 +20%). <b>날씨</b>: 기본은 ☀️ 맑음, 가끔 🌧️ 비(밀 농장 +20% · 흙길 운반 ×0.8)나 겨울엔 ❄️ 눈(밀 농장 −25% · 운반 ×0.85, 흙길 ×0.7)이 잠시 내립니다. 돌길·포장도로는 궂은 날씨에 강합니다. 설정에서 끌 수 있습니다.<br>
     • <b>🐎 기병</b>: 말 1 · 무구 3 · 식량 6 · 금화(기본 200, <b>마구간·철광산·대장간 1곳마다 -10</b>, 최저 40)로 징집하는 병사로, 습격 방어와 영지전에서 <b>전투력 2배</b>로 계산됩니다. 모집·징집 비용의 식량은 달걀·빵·고기 아무거나 식량 가치로 냅니다.<br>
     • <b>⚓ 초기 근대</b>: 판자·화약·화승총병·세금·국채, <b>⭐ 별 모양 요새</b>(능보식 요새 연구 후 <b>영주성 클릭 → ⬆️ 업그레이드</b>)에 더해 🥔 <b>감자 농장</b>(겨울에 강한 식량) · 🐑 <b>양 목장</b>과 🧶 <b>선대제</b>(유휴 영지민이 양모 → 직물, 겨울 2배) · <b>직조 공방</b> · <b>고급 주택</b>(인구 +25, 직물 10) · 🚢 <b>중상주의</b>(교역 탭: 수출 계약 · 수입 관세). <b>😊 민심</b>(높을수록 좋음 · 세금·빚·굶주림↓ · 인쇄소·성당↑)이 50 이하면 <b>반란군</b>, 75를 넘으면 <b>용병단</b>이 화승총을 들고 오며, 🎯 <b>군사 훈련장</b>(전투력 +10%/곳) · 💣 <b>대포 주조소</b>(영주성 포대가 먼저 쏨) · 🎩 <b>용병 고용</b> · 🧥 <b>군복</b>(직물)으로 맞섭니다. 별 모양 요새가 없으면 성벽 피해가 1.5배입니다. 적의 약 25%는 기병이라 창병 1명이 적 기병 전투력 0.5를 막습니다.<br>
+    • <b>🏴 라이벌 영주</b> (v3.12): 봉건 시대엔 <b>남동 영지</b>에 흑기사 볼드윈 경, 초기 근대엔 <b>남동 변경</b>에 철혈 백작 레오폴트가 있습니다. 시대 초반엔 나보다 강하지만 교차점(봉건 Wave 22) 뒤로는 내 성장의 65%만큼만 자랍니다. <b>15·25·35… 웨이브</b>(대습격과 엇갈려 10웨이브마다)엔 도적단 대신 라이벌이 쳐들어오고(봉건 기사단은 보병이 많을수록 유리), 막으면 라이벌 -6% · 못 막으면 +5%. <b>기습 원정</b>(시대 시작 + 20웨이브부터, 5웨이브마다)은 무작위 없이 우리 전투력 ≥ 상대 출격 병력(라이벌 ×0.8)이면 승리합니다. 그 시대 <b>마지막 영지전은 결전</b> — 전투력 대결(라이벌 ×1.1 성 방어, 전장 변수 ±15%)과 전투 장면으로 치릅니다. 영지 탭의 '라이벌 영주' 칸에서 상황을 봅니다.<br>
     • <b>시장 단가</b>는 일하는 시장이 2곳 이상이면 1곳당 +5% (최대 +15%) 오릅니다.<br>
     • ${warCondText()}을 모으면 <b>영지전</b>으로 새 영지를 얻습니다. 그 시대 영지를 모두 얻으면 <b>시대 연구</b> → <b>모든 시설 개량</b> → 다음 시대로 넘어갑니다 (봉건 3×3 → 초기 근대 4×4 → 계몽 5×5).<br>
     • <b>🌉 강과 다리</b>: 영지 사이의 강에는 🛶 가교(흙길 가능·느림)나 🌉 교량(포장도로·토목 공학)을 놓아 길을 이을 수 있습니다.<br>
@@ -528,7 +530,7 @@ function openSaveLoad(mode) {
   const fileRow = mode === 'save'
     ? `<div class="slot"><div class="nm"><b>📄 파일로 내보내기</b><small>JSON 파일로 내려받아 다른 기기에서 이어할 수 있습니다.</small></div></div>
        <div style="display:flex;gap:8px"><input type="text" id="save-name" value="kingdom_save_${stamp}"><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="exportFile()">내보내기</button></div>`
-    : `<div class="slot"><div class="nm"><b>📄 파일에서 불러오기</b><small>v2.1 ~ v3.11 저장 파일(.json) 모두 지원합니다.</small></div><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="document.getElementById('save-file-input').click()">파일 선택</button></div>`;
+    : `<div class="slot"><div class="nm"><b>📄 파일에서 불러오기</b><small>v2.1 ~ v3.12 저장 파일(.json) 모두 지원합니다.</small></div><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="document.getElementById('save-file-input').click()">파일 선택</button></div>`;
   el.innerHTML = `<h2>${mode === 'save' ? '💾 저장' : '📂 불러오기'} ${xBtn}</h2><div class="sub">브라우저 슬롯은 이 기기·브라우저에만 남습니다.</div>${rows}<div style="margin-top:12px">${fileRow}</div>`;
   openModal('saveload');
 }
@@ -741,7 +743,7 @@ function loopFrame(now) {
   draw();
 }
 // 확인 창·저장 창이 열려 있는 동안만 시간 정지 (통계·기술·지도 창은 실시간 진행)
-function openModalIsBlocking() { return openModalId === 'confirm' || openModalId === 'saveload' || openModalId === 'help' || openModalId === 'settings' || openModalId === 'eraintro'; }   // 설정창이 열려 있는 동안 게임 일시정지
+function openModalIsBlocking() { return battleOn || openModalId === 'confirm' || openModalId === 'saveload' || openModalId === 'help' || openModalId === 'settings' || openModalId === 'eraintro'; }   // 설정창이 열려 있는 동안 게임 일시정지
 window.addEventListener('beforeunload', autosave);
 document.addEventListener('visibilitychange', () => { if (document.hidden) autosave(); });
 
@@ -822,6 +824,20 @@ function drawTutorialMarks() {
 
 // ── 패치노트 (시작 화면) ─────────────────────────────
 const PATCH_NOTES = [
+  { v: 'v3.12', date: '2026-12-13', title: '라이벌 영주 — 침공 · 기습 원정 · 결전', groups: [
+    ['🏴 라이벌 영주', [
+      '시대마다 <b>마지막으로 열리는 영지</b>에 라이벌이 자리 잡음: 봉건 <b>흑기사 볼드윈 경</b>(남동 영지) · 초기 근대 <b>철혈 백작 레오폴트</b>(남동 변경)',
+      '잠긴 라이벌 영지에 <b>라이벌 성 · 깃발 · 보초</b>가 보이고, 시간이 갈수록 마을 시설이 늘어남',
+      '성장: 시대 초반엔 보통 플레이어의 <b>1.5배</b> → 교차점(봉건 Wave 22)에서 1배 → 그 뒤로는 <b>내 성장의 65%</b>만 성장 (최소 성장 보장). 시대가 바뀌면 새 라이벌이 다시 1.5배로 시작',
+      '영지 탭에 <b>라이벌 영주</b> 칸: 라이벌·우리 전투력 비교 막대 · 다음 침공 웨이브 · 결전 안내']],
+    ['⚔️ 침공 · 기습 · 결전', [
+      '<b>침공</b>: 봉건 Wave 15부터 <b>10웨이브마다</b>(15·25·35… — 대습격 10·20·30과 엇갈림) 도적단 대신 라이벌이 옴. 대습격처럼 일부가 성벽을 넘어옴 · 한 웨이브 전 예고',
+      '봉건 라이벌은 <b>기사단</b> — 보병(창병) 1명이 기사 돌격 0.5를 꺾음 (넘어온 적의 30%까지). 초기 근대 라이벌은 화승총 위주라 별 모양 요새가 유리',
+      '침공을 막으면 라이벌 전투력 -6%, 못 막으면 +5%',
+      '<b>기습 원정</b>: 시대 시작 + 20웨이브부터 버튼이 켜짐 · 5웨이브마다 1번 · <b>무작위 없이 전투력만으로</b> 승패 (상대 출격 병력 = 라이벌 ×0.8). 승리 시 전리품 · 라이벌 -15%',
+      '<b>결전</b>: 시대의 마지막 영지전은 동전 대신 라이벌과의 <b>전투력 대결</b>(라이벌 ×1.1 성 방어 · 전장 변수 ±15%) — 약 11초 <b>전투 장면</b> 뒤 승패. 승리 시 영지 + 전리품, 패배 시 금화·병사 30% 손실 · 라이벌 +10%']],
+    ['💰 시작 금화', [
+      '새 게임 <b>시작 금화 300 → 600</b> — 봉건 초반에 지을 시설이 늘어난 만큼 (자동 플레이 시험: 300은 첫 10분 건설 순서를 다 못 채움, 600은 약 5분 반에 완료 · 예전 저장 파일은 그대로)']]]},
   { v: 'v3.11', date: '2026-12-13', title: '봉건 시대 개편 — 돌 · 방앗간 · 수도원 · 장원 지대', groups: [
     ['🪨 채석장과 돌', [
       '<b>채석장</b> (G · 2×2): 5초마다 <b>돌</b> 1 → 영주성·창고. 새 게임은 돌 40으로 시작 (예전 저장도 40)',

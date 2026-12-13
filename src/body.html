@@ -4,7 +4,7 @@
   <div class="start-panel">
     <div class="start-emblem">🏰</div><img class="start-hero" id="start-hero" alt="">
     <h1 class="civ-logo">Civilio</h1>
-    <div class="start-subtitle">KINGDOM BUILDER · v3.11 픽셀 영지</div>
+    <div class="start-subtitle">KINGDOM BUILDER · v3.12 픽셀 영지</div>
     <div class="start-divider"></div>
     <p class="start-description">황무지에서 시작해 영지를 발전시키고,<br>생산과 물류를 연결해 강력한 왕국을 건설하세요.</p>
     <div class="start-buttons">
@@ -18,13 +18,15 @@
       <div><b>🔬 자동화의 자동화</b>기술을 연구하면 판매·모집·수리 같은 반복 작업이 자동화됩니다.</div>
     </div>
     <div class="start-footnote">처음이라면 <kbd>H</kbd> 키로 조작법을 확인하세요 · 당신의 통치가 시작됩니다</div>
+    <div class="start-footnote" id="win-dl"><a href="https://github.com/01022279406q6-pixel/CIVILIO_Project/releases/latest/download/Civilio-windows.zip" target="_blank" rel="noopener" style="color:var(--gold)">🪟 Windows 버전 받기 (.zip · 설치 없이 실행)</a></div>
+    <script>if (/[?&]app=win/.test(location.search)) document.getElementById('win-dl').style.display = 'none';</script>
   </div>
   <div class="patch-panel" id="patch-panel"></div>
 </div>
 
 <div id="topbar">
   <button class="icon-btn" id="btn-drawer" onclick="setDrawer()" title="메뉴">☰</button>
-  <div class="brand"><span class="logo">🏰</span><div><h1 class="civ">Civilio</h1><small id="era-label">v3.11 · 🏰 봉건 시대</small></div></div>
+  <div class="brand"><span class="logo">🏰</span><div><h1 class="civ">Civilio</h1><small id="era-label">v3.12 · 🏰 봉건 시대</small></div></div>
   <div id="resources">
     <div class="chip" id="chip-gold" data-tip="gold"><span class="ico">💰</span><div><span class="v" id="res-gold">0</span><span class="s" id="rate-gold">—</span></div></div>
     <div class="chip" id="chip-wheat" data-tip="wheat"><span class="ico">🌾</span><div><span class="v" id="res-wheat">0</span><span class="s" id="rate-wheat">—</span></div></div>
@@ -138,6 +140,7 @@
           <button class="btn2 blue" onclick="recruitCavalryMany(9999)" title="유휴 영지민·말·무구가 허락하는 만큼">최대</button>
         </div>
       </div>
+      <div class="sec" id="rival-panel" style="display:none"></div>
       <div class="sec" id="em-panel" style="display:none"></div>
       <div class="sec" id="em3-panel" style="display:none"></div>
       <div class="sec" id="putout-panel" style="display:none"></div>

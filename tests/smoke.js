@@ -82,6 +82,17 @@ async function run(browser, label, url, ctxOpts = {}) {
   });
   check('v3.11: 물레방아(강가) · 수도원(영지당 1) · 채석장 · 방앗간 사용료 · 밀가루 빵 · 장원 지대 · 기병 금화 · 돌길·수리 · 검색 · 말 목사리',
     fe.river && fe.inland && fe.chBlocked && fe.wm && fe.flip && fe.mon1 && fe.mon2 && fe.quarry && fe.fee === 1 && fe.flour === 2 && fe.bread && fe.rent === 100 && fe.cav[0] === 10 && fe.cav[1] && fe.road === 1 && fe.repair && fe.search === 'quarry' && fe.closed && fe.collar === '말 목사리' && fe.monMult, JSON.stringify(fe));
+  const rvl = await p.evaluate(() => {   // v3.12 라이벌 영주
+    const R = {}, w0 = state.wave, army0 = state.army, est0 = state.estates;
+    R.def = rivalDef().idx === 8 && rivalAlive();
+    state.wave = 14; R.notRaid = !isRivalWave(14) && isRivalWave(15) && !isRivalWave(20) && isRivalWave(25);
+    state.wave = 15; const ri = raidInfo(); R.raid = ri.rival && ri.name.includes('볼드윈') && ri.power >= Math.round(48 * 1.3 * 0.7);
+    state.wave = 10; R.exp1 = !!expBlock(); state.wave = 20; state.army = 400; const p0 = rivalPow(); R.exp2 = expBlock() === ''; launchExpedition(); R.expWin = rivalPow() < p0; R.expCD = !!expBlock();
+    state.estates = 8; R.final = rivalFinalNext(); R.chance = rivalBattleChance(1e6) === 1 && rivalBattleChance(1) === 0;
+    state.estates = est0; state.wave = w0; state.army = army0; state.rival = null; rival();
+    return R;
+  });
+  check('v3.12: 라이벌 영주 — 침공 웨이브 · 라이벌 습격 · 기습 원정(전투력) · 결전 판정', rvl.def && rvl.notRaid && rvl.raid && rvl.exp1 && rvl.exp2 && rvl.expWin && rvl.expCD && rvl.final && rvl.chance, JSON.stringify(rvl));
   const era = await p.evaluate(() => { const r0 = [WORLD_N, eraStage()]; settings.cheat = true; cheatNextEra(); const r1 = [state.era, WORLD_N, grid.length, MAX_ESTATES];
     writeSlot(SAVE_KEY_AUTO); settings.cheat = false; saveSettings(); return { r0, r1 }; });
   check('시대 전환 (봉건 3×3 → 초기 근대 4×4)', era.r0[0] === 3 && era.r1[0] === 'early_modern' && era.r1[1] === 4 && era.r1[2] === 87 && era.r1[3] === 16, JSON.stringify(era));

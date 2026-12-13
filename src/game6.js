@@ -261,7 +261,8 @@ function computeAdvice() {
   if (!hasMarket()) out.push(marketConditions().built ? '💰 시장에 영지민이 배정되지 않아 교역할 수 없습니다.' : '💰 시장이 없습니다. 시장을 지어야 교역할 수 있습니다.');
   if (!state.starving && foodTotal() < foodNeed() * 4 && buildingsList.every(e => e.b.type !== 'coop' && e.b.type !== 'pigsty')) out.push('🐔 식량이 빠듯합니다. <b>양계장</b>·<b>돼지 농장</b>을 지어 달걀·고기를 보태세요.');
   if (!state.research && TECHS.some(t => techState(t) === 'available' && canAfford(t.cost))) out.push('🔬 연구할 수 있는 기술이 있습니다. <kbd>T</kbd>');
-  if (warEligible()) out.push('⚔️ <b>영지전</b>을 시작할 수 있습니다!');
+  if (warEligible()) out.push(rivalFinalNext() ? `⚔️ <b>결전</b>을 치를 수 있습니다 — ${rivalDef().name}의 영지 (승리 가능성 약 ${Math.round(rivalBattleChance() * 100)}%)` : '⚔️ <b>영지전</b>을 시작할 수 있습니다!');
+  if (rivalAlive() && !expBlock() && armyPower() >= expTarget()) out.push(`🗡️ <b>기습 원정</b>으로 ${rivalDef().short}을 약하게 만들 수 있습니다 (영지 탭 · 승리 확정)`);   // v3.12
   if (colonizeEligible()) out.push('⛵ <b>신대륙 개척</b>을 떠날 수 있습니다! (영지 지도 E)');
   else if (colonyNext() && hasTech('longnav') && !hubPort()) out.push('⚓ 신대륙으로 가려면 옛 대륙 바닷가에 <b>항구</b>(<kbd>Shift</kbd>+<kbd>,</kbd>)를 지으세요.');
   else if (colonyNext() && hubPort() && fleet().liner < 1 && !(state.shipyard || []).length) out.push('🛳️ 항구를 눌러 <b>여객선</b>을 건조하세요 — 신대륙 개척에 필요합니다.');
@@ -286,7 +287,7 @@ function updateUI(force) {
     $('rate-gear').innerHTML = `${POWDER_ICON}화약 ${Math.floor(state.powder)}`; $('rate-gear').className = 's';
   }
   renderEarlyModern();
-  renderEM2(); renderEM3();
+  renderEM2(); renderEM3(); renderRivalPanel();
   $('res-pop').textContent = state.pop;
   $('res-pop-cap').textContent = ` / ${state.popCap}`;
   $('res-workers').textContent = `유휴 ${unassignedWorkers()} · 필요 ${workerDemand()}`;
@@ -305,7 +306,7 @@ function updateUI(force) {
   // 상태 줄
   if (state.raidsEnabled) {
     const ri = raidInfo();
-    $('wave-info').textContent = inGrace() ? `🕊️ 유예 Wave ${state.wave}/${GRACE_WAVES} · ${Math.ceil(state.waveTimer)}초` : `${ri.strong ? '⚠️ 대습격' : '⚔️'} Wave ${state.wave}${ri.icon ? ` · ${ri.icon} ${ri.name}` : ''} · ${Math.ceil(state.waveTimer)}초`;
+    $('wave-info').textContent = inGrace() ? `🕊️ 유예 Wave ${state.wave}/${GRACE_WAVES} · ${Math.ceil(state.waveTimer)}초` : `${ri.rival ? '🏴 라이벌 침공' : ri.strong ? '⚠️ 대습격' : '⚔️'} Wave ${state.wave}${ri.icon ? ` · ${ri.icon} ${ri.name}` : ''} · ${Math.ceil(state.waveTimer)}초`;
     $('wave-pill').classList.toggle('strong', !inGrace() && ri.strong);
     $('wave-pill').title = inGrace() ? `초반 유예 — Wave ${GRACE_WAVES + 1}부터 습격` : `다음 습격 전투력 약 ${ri.power} (기본 ${ri.base}${ri.notes.length ? ' · ' + ri.notes.join(' · ') : ''})\n우리 전투력 ${armyPower()} · 성벽 ${Math.max(0, state.wallHp)}/${wallMax()}\n${STRONG_EVERY}웨이브마다 대습격(×${STRONG_MULT}, ${STRONG_BYPASS * 100}%는 성벽을 넘어옴, 전리품 2배) · 눈 오는 날 ×0.7 · 비 오는 날 ×0.85`;
     $('wave-bar').style.width = `${(1 - state.waveTimer / WAVE_INTERVAL) * 100}%`;
@@ -320,7 +321,7 @@ function updateUI(force) {
     $('research-bar').style.width = `${state.research.progress / t.time * 100}%`;
   } else { $('research-text').textContent = Object.keys(state.tech).length >= TECHS.length ? '모든 기술 완료' : '연구 없음 (T)'; $('research-bar').style.width = '0%'; }
   $('btn-war').style.display = warEligible() || colonizeEligible() ? 'flex' : 'none';
-  { const t = colonyNext() ? '⛵ 신대륙 개척' : '⚔️ 영지전'; if ($('btn-war').textContent !== t) $('btn-war').textContent = t; }   // v3.10
+  { const t = colonyNext() ? '⛵ 신대륙 개척' : rivalFinalNext() ? '⚔️ 결전' : '⚔️ 영지전'; if ($('btn-war').textContent !== t) $('btn-war').textContent = t; }   // v3.10
 
   // 건설 버튼 상태
   for (const key of BUILD_ORDER) {

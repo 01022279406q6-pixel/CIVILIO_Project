@@ -40,6 +40,11 @@ UNITS = {
     'u_cuir2':    dict(src='top_set8.webp', box=(1453, 252, 1827, 702), outline=True),
     'u_drag':     dict(src='top_set8.webp', box=(203, 1207, 512, 1652), outline=True),
     'u_drag2':    dict(src='top_set8.webp', box=(518, 1237, 878, 1652), outline=True),
+    # v3.12 라이벌 영주 (top_set14.webp): 창병 · 검병 · 깃발 기사 · 돌격 기사
+    'u_rinf':     dict(src='top_set14.webp', box=(1126, 478, 1247, 668), outline=True, wipe=[(1126, 478, 1131, 668), (1145, 478, 1205, 506)]),
+    'u_rinf2':    dict(src='top_set14.webp', box=(1247, 556, 1368, 716), outline=True),
+    'u_rcav':     dict(src='top_set14.webp', box=(1543, 296, 1718, 612), outline=True, bg=29),
+    'u_rcav2':    dict(src='top_set14.webp', box=(1706, 481, 1925, 684), outline=True, bg=29),
 }
 
 def is_bg(p): r, g, b = p; return 18 <= min(p) and max(p) <= 36 and max(p) - min(p) <= 5
@@ -57,11 +62,17 @@ def cut_outline(u):
     from scipy import ndimage
     a = np.array(Image.open(SRC(u['src'])).convert('RGB').crop(u['box'])).astype(int)
     passable = ~ndimage.binary_dilation(a.max(axis=2) <= 60, iterations=1)
+    if u.get('bg') is not None:   # 검은 배경(정해진 색)은 테두리에서 이어진 것만 지나갈 수 있게
+        bgm = (np.abs(a - u['bg']).max(axis=2) <= 3) & (a.max(axis=2) - a.min(axis=2) <= 2)
+        lb, _ = ndimage.label(bgm); eb = set(np.unique(np.concatenate([lb[0], lb[-1], lb[:, 0], lb[:, -1]]))) - {0}
+        passable |= np.isin(lb, list(eb))
     lab, n = ndimage.label(passable)
     edge = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}
     obj = ~np.isin(lab, list(edge))
     lab2, n2 = ndimage.label(obj); sz = ndimage.sum(obj, lab2, range(1, n2 + 1))
     obj = ndimage.binary_fill_holes(lab2 == 1 + int(np.argmax(sz)))
+    x0, y0 = u['box'][:2]
+    for p, q, r_, s_ in u.get('wipe', []): obj[max(0, q - y0):max(0, s_ - y0), max(0, p - x0):max(0, r_ - x0)] = False
     return Image.fromarray(np.dstack([a, obj * 255]).astype(np.uint8), 'RGBA')
 
 def cut(name, u, prev=None):

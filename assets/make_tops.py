@@ -8,7 +8,7 @@ import numpy as np
 from scipy import ndimage
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_W = 384   # 저장 너비(px) — 4×4 영주성은 더 크게
-BIG = {'ship_liner': 320, 'ship_liner_sunk': 320, 'ship_war': 320, 'ship_war_sunk': 320, 'br_stone': 256, 'br_pontoon': 256, 'top_church': 576, 'top_library': 576, 'top_sawmill': 576, 'top_starFort': 640, 'top_lordCastle': 640, 'top_castleSiege': 640, 'top_market': 512, 'top_smithy': 512, 'top_monastery': 576}
+BIG = {'ship_liner': 320, 'ship_liner_sunk': 320, 'ship_war': 320, 'ship_war_sunk': 320, 'br_stone': 256, 'br_pontoon': 256, 'top_church': 576, 'top_library': 576, 'top_sawmill': 576, 'top_starFort': 640, 'top_lordCastle': 640, 'top_castleSiege': 640, 'top_market': 512, 'top_smithy': 512, 'top_monastery': 576, 'top_rivalCastle': 576}
 TOPS = {
     'top_farm':       dict(file='top_farm.webp'),
     'top_potatofarm': dict(file='top_potato.webp'),
@@ -50,6 +50,9 @@ TOPS = {
     'top_monastery':   dict(file='top_set12.webp', box=(181, 261, 1824, 1720)),
     'top_watermill':   dict(file='top_set13.webp', box=(133, 109, 932, 969)),
     'top_windmill':    dict(file='top_set13.webp', box=(1070, 110, 1868, 969)),
+    # v3.12 라이벌 영주 — top_set14: 라이벌 영주성 · 깃발 (글자 아래 띠는 뺌)
+    'top_rivalCastle': dict(file='top_set14.webp', box=(60, 210, 552, 792), bg=29),
+    'top_rivalBanner': dict(file='top_set14.webp', box=(612, 255, 985, 792), bg=29),
     # 다리 (bridges.webp) — 다리 판만 잘라 강 1칸 + 양쪽 길 반 칸씩 덮음
     'br_stone':        dict(file='bridges.webp', box=(204, 412, 829, 700)),
     'br_pontoon':      dict(file='bridges.webp', box=(1142, 460, 1827, 700)),
@@ -128,9 +131,13 @@ def make(t, key=''):
         keep = ndimage.binary_fill_holes(ndimage.binary_closing(np.isin(lab, [j + 1 for j, v in enumerate(sz) if v > 400]), iterations=3))
         a[:, :, 3] = (ndimage.gaussian_filter(keep.astype(float), 1.2) * 255).clip(0, 255).astype(np.uint8)
     dark = (mx <= 38) & (mx - mn <= 6)   # 무채색 배경만 (그림의 갈색·청색 외곽선은 남김)
+    if t.get('bg') is not None: dark = (np.abs(c - t['bg']).max(axis=2) <= 4) & (mx - mn <= 2)   # 배경색이 정해진 그림 (어두운 돌벽은 남김)
     lab, n = ndimage.label(dark)
     edge = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}
     a[np.isin(lab, list(edge))] = 0
+    if t.get('bg') is not None:   # 떠 있는 잡티(작은 점) 제거
+        op = a[:, :, 3] > 0; lb, n = ndimage.label(op); sz = ndimage.sum(op, lb, range(1, n + 1))
+        if n: a[op & ~np.isin(lb, [j + 1 for j, v in enumerate(sz) if v >= sz.max() * 0.004])] = 0
     if rotor and rotor[3] is not None:   # 날개를 걷어낸 자리 중 건물 실루엣 밖(하늘)은 투명하게
         hole = rotor[3][y0:y1, x0:x1]
         op = (a[:, :, 3] > 0) & ~hole

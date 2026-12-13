@@ -145,7 +145,8 @@ function renderEM2() {
 function sellPrice(k) { const m = typeof staffedCount === 'function' ? Math.min(4, staffedCount('market')) : 1; return Math.round(SELL_PRICE[k] * (1 + 0.05 * Math.max(0, m - 1))); }
 // 창병 방진: 적의 약 25%는 기병 — 창병 1명당 적 기병 전투력 0.5를 막음 (초기 근대)
 const ENEMY_CAV_SHARE = 0.25;
-function pikeVsCav(enemy) { return isEarlyModern() ? Math.min(pikeCount() * 0.5, Math.max(0, enemy) * ENEMY_CAV_SHARE) : 0; }
+function pikeVsCav(enemy) { if (!isEarlyModern() && isRivalWave()) return rivalKnightCut(enemy);   // v3.12 봉건 라이벌 기사단
+  return isEarlyModern() ? Math.min(pikeCount() * 0.5, Math.max(0, enemy) * ENEMY_CAV_SHARE) : 0; }
 // 성벽 석공: 성벽이 서 있는 동안 저절로 조금씩 보수 (초당 0.4, 웨이브당 약 18) — 누적 피해로 갑자기 무너지는 구간 완화
 const MASON_RATE = 0.4;
 function wallMasonTick(dt) {

@@ -162,9 +162,11 @@ function endWave() {
   if (inGrace()) {
     const left = GRACE_WAVES - state.wave;
     notify(left > 0 ? `🕊️ 초반 유예 — Wave ${state.wave} 습격 없음 (유예 ${left}웨이브 남음)` : `🕊️ 초반 유예가 끝났습니다. 다음 웨이브부터 도적단이 습격합니다! 성벽과 병사를 준비하세요.`, left > 0 ? '' : 'warn', left === 0);
-  } else { triggerRaid(); afterRaidEM(); }
+  } else { triggerRaid(); afterRaidEM(); rivalAfterRaid(state.wave); }
   collectRent();   // v3.11 장원 지대
+  rivalGrow();     // v3.12 라이벌 영주 성장
   state.wave += 1; state.waveTimer = WAVE_INTERVAL;
+  rivalWaveNotes();
   if (state.raidsEnabled && !inGrace() && !state.gameOver) {
     if (isStrongWave()) notify(`⚠️ 대습격 예고 — 이번 Wave ${state.wave}에는 도적단이 ${STRONG_MULT}배로 몰려옵니다! (${WAVE_INTERVAL}초 후)`, 'warn', true);
     else if (isStrongWave(state.wave + 1)) notify(`📯 척후병 보고: 다음 Wave ${state.wave + 1}에 대습격이 올 것입니다.`, 'warn', true);
@@ -183,6 +185,7 @@ function strongBypass(w = state.wave) { return (w <= STRONG_EVERY ? FIRST_STRONG
 const RAID_WEATHER = { clear: 1, rain: 0.85, snow: 0.7 };
 function isStrongWave(w = state.wave) { return w % STRONG_EVERY === 0; }
 function raidInfo(w = state.wave) {
+  if (isRivalWave(w)) return rivalRaidInfo(w, w * 3 + Math.floor(state.pop / 15), weatherKind());   // v3.12 라이벌 침공 (도적단 대신)
   const base = w * 3 + Math.floor(state.pop / 15), strong = isStrongWave(w), wk = weatherKind();
   const power = Math.max(1, Math.round(base * (strong ? STRONG_MULT : 1) * RAID_WEATHER[wk]));
   const notes = [];
@@ -193,12 +196,12 @@ function raidInfo(w = state.wave) {
 // 대습격 예고: 대습격 웨이브가 시작될 때와 15초 남았을 때
 let strongWarnedAt = -1;
 function strongRaidWarnings() {
-  if (!state.raidsEnabled || inGrace() || !isStrongWave()) return;
+  if (!state.raidsEnabled || inGrace() || (!isStrongWave() && !isRivalWave())) return;
   if (state.waveTimer <= 15 && strongWarnedAt !== state.wave) {
     strongWarnedAt = state.wave;
     const ri = raidInfo();
     const over = Math.round(ri.power * strongBypass()), ap = fmtPow(armyPower() + pikeVsCav(over));
-    notify(`⚠️ 대습격 15초 전! ${ri.name} 전투력 약 ${ri.power} (${ri.notes.join(' · ')}) — 성벽을 넘어올 적 약 ${over}, 우리 군 전투력 ${ap}${ap >= over ? ' ✅' : ' ❌ 병력을 더 모으세요'}.`, 'warn', true);
+    notify(`${ri.rival ? '🏴 라이벌 침공' : '⚠️ 대습격'} 15초 전! ${ri.name} 전투력 약 ${ri.power} (${ri.notes.join(' · ')}) — 성벽을 넘어올 적 약 ${over}, 우리 군 전투력 ${ap}${ap >= over ? ' ✅' : ' ❌ 병력을 더 모으세요'}.`, 'warn', true);
   }
 }
 function triggerRaid() {
@@ -225,7 +228,7 @@ function triggerRaid() {
       }
     }
     setRaidResult(over > 0 ? (fight.startsWith('성벽을 넘은') && fight.includes('격퇴') ? 'win' : 'lose') : 'wall', damage);
-    notify(`${ri.strong ? '⚠️ 대습격! ' : ''}${ri.name}(전투력 ${enemyPower})${tag} 습격! 성벽 -${damage} (HP ${state.wallHp}/${wallMax()}). ${fight}`, state.wallHp > 0 && !over ? '' : 'warn', state.wallHp <= 300 || over > 0);
+    notify(`${ri.rival ? '🏴 라이벌 침공! ' : ri.strong ? '⚠️ 대습격! ' : ''}${ri.name}(전투력 ${enemyPower})${tag} 습격! 성벽 -${damage} (HP ${state.wallHp}/${wallMax()}). ${fight}`, state.wallHp > 0 && !over ? '' : 'warn', state.wallHp <= 300 || over > 0);
     if (state.wallHp <= 0) {
       notify('성벽이 파괴되었습니다! 수리 전까지 병사가 직접 피해를 받습니다.', 'warn', true);
       if (state.army <= 0) triggerGameOver();
@@ -240,7 +243,7 @@ function triggerRaid() {
     const dead = loseTroops(baseCasualties);
     state.pop = Math.max(MIN_POP, state.pop - dead);
     setRaidResult('win', 0);
-    notify(`${ri.strong ? '⚠️ 대습격 ' : ''}${ri.name}(전투력 ${enemyPower})${tag} 격퇴! 전리품 💰${loot}${dead ? ` · 병사 ${dead}명 전사` : ' · 피해 없음'}`, 'good', true);
+    notify(`${ri.rival ? '🏴 라이벌 ' : ri.strong ? '⚠️ 대습격 ' : ''}${ri.name}(전투력 ${enemyPower})${tag} 격퇴! 전리품 💰${loot}${dead ? ` · 병사 ${dead}명 전사` : ' · 피해 없음'}`, 'good', true);
   } else {
     const lossGold = Math.min(state.gold, state.wave * 25);
     state.gold -= lossGold; state.counters.consumed.gold += lossGold;
@@ -561,6 +564,7 @@ function warWinChance() { return Math.min(WAR.max, WAR.base + armyPower() * WAR.
 function warCondText() { const q = warReq(); return Object.entries(q).map(([k, v]) => k === 'pop' ? `인구 ${v}` : `${RES[k].icon}${v.toLocaleString()}`).join(' · ') + (Object.keys(warSupplies()).length ? ' (금화 외 자원은 출정 때 소모)' : ''); }
 function openWarModal() {
   if (colonyNext()) return openColonyModal();   // v3.10 신대륙은 영지전 대신 신대륙 개척
+  if (rivalFinalNext()) return openRivalBattleModal();   // v3.12 시대의 마지막 영지전 = 라이벌과의 결전
   if (!warEligible()) { toast(`영지전 조건: ${warCondText()}`, 'warn'); return; }
   closeModal();
   const winRate = warWinChance() * 100, bonus = Math.min(WAR.lossBonusMax, (state.warLosses || 0) * WAR.lossBonus);
@@ -584,28 +588,36 @@ function startEstateWar() {
   document.getElementById('war-actions').innerHTML = '<button disabled>동전 던지는 중…</button>';
   setTimeout(() => resolveEstateWar(winChance), 1400);
 }
+// 영지 획득 (영지전 승리 · v3.12 결전 승리 공통): 병사 20% 전사 · 새 영지 시작 시설
+function claimEstate() {
+  const idx = state.estates;
+  const fallen = loseTroops(Math.floor(state.army * WAR.winLoss));
+  state.warLosses = 0;
+  state.pop = Math.max(0, state.pop - fallen);
+  state.estates = Math.min(MAX_ESTATES, state.estates + 1);
+  setupInitialFactory(idx);
+  recalcPopCap();
+  return { idx, fallen };
+}
+function finishEraIfAll() {
+  focusEstate(state.estates - 1);
+  if (state.estates >= MAX_ESTATES) {
+    if (eraIndex() >= ERAS.length - 1) {
+      state.kingdomEnded = true; state.gameOver = true; state.waveTimer = 0;
+      document.getElementById('kingdom-ending').style.display = 'flex';
+    } else notify(`👑 ${currentEra().name}의 영지를 모두 차지했습니다! 🔬 기술(T)에 <b>시대 연구 3종</b>이 나타났습니다.`, 'good', true);
+  }
+}
 function resolveEstateWar(winChance) {
   const victory = Math.random() < winChance;
   const coin = document.getElementById('war-coin');
   coin.textContent = victory ? '앞면' : '뒷면'; coin.classList.remove('flipping');
   if (victory) {
-    const idx = state.estates;
-    const fallen = loseTroops(Math.floor(state.army * WAR.winLoss));
-    state.warLosses = 0;
-    state.pop = Math.max(0, state.pop - fallen);
-    state.estates = Math.min(MAX_ESTATES, state.estates + 1);
-    setupInitialFactory(idx);
-    recalcPopCap();
+    const { idx, fallen } = claimEstate();
     notify(`영지전 승리! ${ESTATE_NAMES[idx]} 획득. 병사 ${fallen}명 전사. 영지 ${state.estates}/${MAX_ESTATES}`, 'good', true);
     document.getElementById('war-title').textContent = '🏆 영지전 승리!';
     document.getElementById('war-message').textContent = `${ESTATE_NAMES[idx]}를 획득했습니다! 병사 ${fallen}명이 전사했고 같은 수만큼 인구가 줄었습니다.\n이제 영지 ${state.estates}/${MAX_ESTATES}개를 보유합니다.`;
-    focusEstate(idx);
-    if (state.estates >= MAX_ESTATES) {
-      if (eraIndex() >= ERAS.length - 1) {
-        state.kingdomEnded = true; state.gameOver = true; state.waveTimer = 0;
-        document.getElementById('kingdom-ending').style.display = 'flex';
-      } else notify(`👑 ${currentEra().name}의 영지를 모두 차지했습니다! 🔬 기술(T)에 <b>시대 연구 3종</b>이 나타났습니다.`, 'good', true);
-    }
+    finishEraIfAll();
   } else {
     state.gold = Math.max(0, state.gold - warLoseGold());
     const fallen = loseTroops(Math.floor(state.army * WAR.loseArmy));

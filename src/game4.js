@@ -645,7 +645,8 @@ function draw() {
   if (camera.zoom < 0.6) {
     for (let i = state.estates; i < MAX_ESTATES; i++) {
       const o = getEstateOrigin(i), p = iso(o.c + FIELD_COLS / 2, o.r + FIELD_ROWS / 2);
-      const t = `${isNewWorld(i) ? '🌎' : '🌲'} ${ESTATE_NAMES[i]}${i === state.estates ? (isNewWorld(i) ? ' (다음 신대륙 개척)' : ' (다음 영지전)') : ''}`;
+      const rv = rivalAlive() && rival().idx === i;
+      const t = rv ? `🏴 ${ESTATE_NAMES[i]} — 라이벌 ${rivalDef().name}${i === state.estates ? ' (다음: 결전)' : ''}` : `${isNewWorld(i) ? '🌎' : '🌲'} ${ESTATE_NAMES[i]}${i === state.estates ? (isNewWorld(i) ? ' (다음 신대륙 개척)' : ' (다음 영지전)') : ''}`;
       const [x, y] = toScr(p.x, p.y);
       screenSpace(() => {
         ctx.font = 'bold 13px "Galmuri11", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -673,6 +674,7 @@ function draw() {
   drawRoads(buildingsList.filter(e => e.b.type === 'belt' && !e.b.bridge && visible(e.c, e.r)).map(e => ({ c: e.c, r: e.r, tier: roadOf(e.b) })));
   drawBridges(visible);   // v3.8 교량·가교
   drawShips();            // v3.10 항로·배·난파선
+  drawRivalEstate(visible);   // v3.12 라이벌 영주 마을
   // 선택한 시설 바닥 표시 (건물 아래)
   const sel = state.selectedBuilding;
   const selB = sel ? grid[sel.r]?.[sel.c] : null;
@@ -846,7 +848,7 @@ function drawMinimap() {
   const dia = (u, v, w, h, col) => { const a = miniP(u, v), b = miniP(u + w, v), c = miniP(u + w, v + h), d = miniP(u, v + h); mctx.fillStyle = col; mctx.beginPath(); mctx.moveTo(...a); mctx.lineTo(...b); mctx.lineTo(...c); mctx.lineTo(...d); mctx.closePath(); mctx.fill(); };
   for (let i = 0; i < MAX_ESTATES; i++) {
     const o = getEstateOrigin(i);
-    dia(o.c, o.r, FIELD_COLS, FIELD_ROWS, i < state.estates ? '#536b2b' : (i === state.estates ? '#34481f' : '#22311a'));
+    dia(o.c, o.r, FIELD_COLS, FIELD_ROWS, i < state.estates ? '#536b2b' : rivalAlive() && rival().idx === i ? '#4a2420' : (i === state.estates ? '#34481f' : '#22311a'));
   }
   { const { xs, ys } = riverLines(); for (const k of xs) dia(k, 0, 1, ROWS, '#2f5f7a'); for (const k of ys) dia(0, k, COLS, 1, '#2f5f7a'); if (seaOn()) { dia(SEA0, 0, SEA_W, ROWS, '#24557a'); dia(0, SEA0, COLS, SEA_W, '#24557a'); } }   // 강 · 바다
   const col = { belt: '#c9a978', farm: '#e6c84a', bakery: '#e3874a', mine: '#9fb3c8', smithy: '#d46a6a', market: '#4fd18b', house: '#c08a5c', warehouse: '#a37a4a', lordCastle: '#ffe28a', coop: '#efe3b0', pigsty: '#e9a0a0', stable: '#a8744a', lumber: '#6b8a3a', sawmill: '#d9b27a', powdermill: '#5a5a62', printshop: '#9a86b8', potatofarm: '#7a9a3a', sheepfarm: '#efece2', weaver: '#b84a3a', townhouse: '#d8a060', drillground: '#7a6a4a', foundry: '#5a4a3a', church: '#d8d0c0', hangar: '#8a6a3a', library: '#e0c890' };
@@ -1007,15 +1009,16 @@ function spawnRaidFx() {
   const o = getEstateOrigin(cs.b.estateIndex || 0), ri = raidInfo();
   const n = Math.max(4, Math.min(28, Math.round(ri.power / 4)));
   const gate = { c: cs.c + 2, r: cs.r + 4.6 };   // 영주성 앞(아래쪽) 문
-  raidFx.wave = state.wave; raidFx.enemy = ri.name; raidFx.result = null; raidFx.bandits = []; raidFx.defenders = [];
-  const side = Math.floor(Math.random() * 4);
+  raidFx.wave = state.wave; raidFx.enemy = ri.name; raidFx.rival = !!ri.rival; raidFx.result = null; raidFx.bandits = []; raidFx.defenders = [];
+  let side = Math.floor(Math.random() * 4);
+  if (ri.rival) { const [gx, gy] = ESTATE_POSITIONS[rival().idx], [hx, hy] = ESTATE_POSITIONS[cs.b.estateIndex || 0], dx = gx - hx, dy = gy - hy; side = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0); }   // 라이벌 영지 쪽에서 옴
   for (let i = 0; i < n; i++) {
     const t = Math.random(), s = (side + (Math.random() < 0.25 ? 1 : 0)) % 4;
     const st = s === 0 ? { c: o.c + t * FIELD_COLS, r: o.r - 0.6 } : s === 1 ? { c: o.c + FIELD_COLS + 0.6, r: o.r + t * FIELD_ROWS }
              : s === 2 ? { c: o.c + t * FIELD_COLS, r: o.r + FIELD_ROWS + 0.6 } : { c: o.c - 0.6, r: o.r + t * FIELD_ROWS };
     // 성 둘레에 고르게 둘러섬
     const a = (i / n) * Math.PI * 2, tgt = { c: cs.c + 2 + Math.cos(a) * 3.1, r: cs.r + 2 + Math.sin(a) * 3.1 };
-    raidFx.bandits.push({ st, tgt, ph: Math.random() * 6, dly: Math.random() * 0.25, strong: ri.strong && i % 4 === 0 });
+    raidFx.bandits.push({ st, tgt, ph: Math.random() * 6, dly: Math.random() * 0.25, strong: !ri.rival && ri.strong && i % 4 === 0, rk: ri.rival ? ((i * 0.618) % 1 < rivalDef().cavShare ? 'rcav' : 'rinf') : null });
   }
   const nd = Math.min(16, Math.ceil(state.army / 3)), nc = Math.min(6, Math.ceil((state.cavalry || 0) / 2));
   for (let i = 0; i < nd + nc; i++) {
@@ -1053,7 +1056,7 @@ function raidUnits() {
       else { mode = 'flee'; c = lerp(b.tgt.c, b.st.c, k); r = lerp(b.tgt.r, b.st.r, k); alpha = 1 - Math.max(0, k - 0.7) / 0.3; }
     } else if (fight) mode = 'fight';
     const dir = Math.sign(iso(b.tgt.c, b.tgt.r).x - iso(b.st.c, b.st.r).x) || 1;
-    out.push({ c, r, kind: isEarlyModern() ? (raidFx.enemy === '반란군' ? 'rebel' : 'merc') : 'bandit', mode, ph: b.ph, alpha, strong: b.strong, dir: mode === 'flee' ? -dir : dir });
+    out.push({ c, r, kind: b.rk || (isEarlyModern() ? (raidFx.enemy === '반란군' ? 'rebel' : 'merc') : 'bandit'), mode, ph: b.ph, alpha, strong: b.strong, dir: mode === 'flee' ? -dir : dir });
   }
   // 수비병: 습격 순간부터 성문에서 나와 맞섬 (성벽이 막아내면 성벽 위에서만 버팀)
   if (after >= 0 && raidFx.result !== 'wall') {
@@ -1070,8 +1073,8 @@ function raidUnits() {
 // 사용자 제공 픽셀 아트 유닛 (assets/make_units.py) — 종류별 변형은 개체마다 고정
 const UNIT_ART = { bandit: ['u_bandit', 'u_bandit3', 'u_bandit2', 'u_archer'], soldier: ['u_soldier', 'u_soldier2', 'u_soldier3'], cavalry: ['u_knight', 'u_rider'],
   pike: ['u_pike', 'u_pike2', 'u_pike3'], musket: ['u_inf', 'u_inf2'], emcav: ['u_cuir', 'u_cuir2', 'u_drag', 'u_drag2'],   // 아군 화승총병 · 흉갑 기병/용기병 — [짝수] 행군 · [홀수] 교전
-  merc: ['u_merc', 'u_merc2'], rebel: ['u_rebel', 'u_rebel2'] };   // 초기 근대 습격: 용병단 · 반란군 — [0] 행군(총을 든 자세) · [1] 교전(조준 사격)   // 초기 근대: 창병 · 화승총병
-const UNIT_H = { emcav: 38, merc: 28, rebel: 28, bandit: 28, soldier: 28, cavalry: 38, pike: 28, musket: 28 };
+  merc: ['u_merc', 'u_merc2'], rebel: ['u_rebel', 'u_rebel2'], rinf: ['u_rinf', 'u_rinf2'], rcav: ['u_rcav', 'u_rcav2'] };   // v3.12 라이벌 영주: 보병 · 기사   // 초기 근대 습격: 용병단 · 반란군 — [0] 행군(총을 든 자세) · [1] 교전(조준 사격)   // 초기 근대: 창병 · 화승총병
+const UNIT_H = { rinf: 28, rcav: 38, emcav: 38, merc: 28, rebel: 28, bandit: 28, soldier: 28, cavalry: 38, pike: 28, musket: 28 };
 const POSED_UNITS = new Set(['merc', 'rebel', 'musket', 'emcav']);
 const GUN_Y = { u_merc2: 0.7, u_rebel2: 0.7, u_inf2: 0.72, u_drag2: 0.8 };   // 조준 자세 그림의 총구 높이 (발에서 위로, 키 대비)
 function drawRaidUnit(u) {
@@ -1080,11 +1083,11 @@ function drawRaidUnit(u) {
   const list = UNIT_ART[u.kind], key = posed ? list[(u.kind === 'emcav' ? (Math.floor(Math.abs(u.ph) * 1000) % 2) * 2 : 0) + (act ? 1 : 0)] : list[Math.floor(Math.abs(u.ph) * 1000) % list.length], img = sprites[key];
   const aim = act && GUN_Y[key] != null;
   ctx.save(); ctx.globalAlpha = Math.max(0, u.alpha);
-  ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(x, y0, u.kind === 'cavalry' || u.kind === 'emcav' ? 10 : 5.5, 2.6, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(x, y0, u.kind === 'cavalry' || u.kind === 'emcav' || u.kind === 'rcav' ? 10 : 5.5, 2.6, 0, 0, Math.PI * 2); ctx.fill();
   if (img) {
     const a = ART[key], h = UNIT_H[u.kind] * (u.strong ? 1.2 : 1), k = h / a.ay, w = img.width * k, dir = u.dir || 1;
-    const walk = u.mode === 'walk' || u.mode === 'flee', ph = t * (u.kind === 'cavalry' || u.kind === 'emcav' ? 11 : 9) + u.ph;
-    const bob = walk ? Math.abs(Math.sin(ph)) * (u.kind === 'cavalry' || u.kind === 'emcav' ? 2 : 1.4) : 0;
+    const walk = u.mode === 'walk' || u.mode === 'flee', ph = t * (u.kind === 'cavalry' || u.kind === 'emcav' || u.kind === 'rcav' ? 11 : 9) + u.ph;
+    const bob = walk ? Math.abs(Math.sin(ph)) * (u.kind === 'cavalry' || u.kind === 'emcav' || u.kind === 'rcav' ? 2 : 1.4) : 0;
     const lunge = u.mode === 'fight' ? Math.max(0, Math.sin(t * 12 + u.ph)) * 3 : 0;
     ctx.save(); ctx.imageSmoothingEnabled = true;
     ctx.translate(x + lunge * dir, y0 - bob);

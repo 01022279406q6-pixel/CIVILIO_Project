@@ -6,7 +6,7 @@
 //  · Civilio 방향(창고 중심 저장, 기아 규칙, 인력 회수 우선순위,
 //    단축키 체계, 상위 지도·통계·기술 발전도, 자동화의 자동화)을 접목
 // =====================================================================
-const GAME_VERSION = 'v3.11';
+const GAME_VERSION = 'v3.12';
 const SAVE_KEY_AUTO = 'kingdomBuilder.autosave';
 const SAVE_KEY_SLOT = n => 'kingdomBuilder.slot' + n;
 
@@ -46,6 +46,16 @@ function setWorldN(n) {   // 크기 숫자만 바꿈 — 격자 배열은 applyW
   PROJ_W = COLS * TILE_P; PROJ_H = ROWS * TILE_P;
 }
 setWorldN(3);
+// v3.12 라이벌 영주 상수 (game15 의 함수가 첫 화면 그리기 때부터 쓰므로 맨 앞 파일에 둠)
+const RIVALS = [
+  { era: 'feudal', idx: 8, name: '흑기사 볼드윈 경', short: '볼드윈 경', troop: '기사단', cross: 22, from: 15, units: ['rinf', 'rcav'], cavShare: 0.5 },
+  { era: 'early_modern', idx: 15, name: '철혈 백작 레오폴트', short: '레오폴트 백작', troop: '용병 연대', cross: 20, from: 8, units: ['rinf', 'rcav'], cavShare: 0.3 }
+];
+const RIVAL = { every: 10, offset: 5, start: 1.5, lateK: 0.65, minG: 0.6, raidLo: 1.3, raidHi: 2.2, beat: 0.94, lost: 1.05, home: 1.1, rnd: 0.15,
+  expFrom: 20, expCD: 5, expShare: 0.8, expCut: 0.85, expFail: 1.05, expLoss: 0.1, expLossFail: 0.25, expLoot: 8, winLoot: 25, battleLoss: 0.3 };
+const RIVAL_PROPS = [   // [그림, 열, 행, 너비(칸)] — 영지 원점 기준 · 성은 (8,6) 6칸 · 깃발 (14,10) 3칸
+  ['top_house', 3, 3, 2], ['top_farm', 1, 14, 4], ['top_house', 16, 3, 2], ['top_stable', 16, 14, 3], ['top_smithy', 3, 8, 3],
+  ['top_house', 10, 16, 2], ['top_lumber', 17, 7, 3], ['top_house', 13, 17, 2], ['top_mine', 6, 15, 3], ['top_market', 11, 1, 3], ['top_house', 6, 2, 2], ['top_pigsty', 17, 18, 3]];
 const MAX_POP_CAP = 300;
 const MIN_POP = 5;              // 최소 인구 보장 (원본 규칙 유지)
 const FOOD_INTERVAL = 15;       // 15초마다 식량 소비 (원본)
