@@ -16,11 +16,11 @@ BUILD_ORDER.push('port');
 Object.assign(SHIPS.liner, { cost: { gold: 3000, plank: 150, cloth: 40 }, time: 60, max: 4, desc: '개척민과 물자를 실어 나름 — 신대륙 개척 · 항로 교역' });
 Object.assign(SHIPS.warship, { cost: { gold: 5000, plank: 200, ore: 120, powder: 40 }, time: 90, max: 3, desc: '개척선 호위(침몰 위험 절반) · 항로 순찰 · 습격 때 함포 지원' });
 const COLONY = {
-  needPop: 450,                                         // 조건: 인구
+  needPop: 600,   // v3.10.2 450 → 600: 계몽 시대 영지전 조건과 맞춤 (450은 진입 시점에 이미 넘어 의미가 없었음)
   cost: { gold: 10000, plank: 200, bread: 150 },        // 출항 때 소모 (빵 = 항해 식량)
   colonists: 40,                                        // 배에 타는 개척민 (도착하면 신대륙에 정착)
   speed: 0.45, minT: 25, risk: 0.15,                    // 개척선: 초당 칸 · 최소 항해 시간(초) · 기본 침몰 위험 — 항해 시간은 항구 사이 거리에 비례
-  tradeSpeed: 0.7, tradeMinT: 15, tradeRisk: 0.03, cargo: 60, minLoad: 10   // 항로 교역: 초당 칸 · 최소 편도 시간 · 왕복 침몰 위험 · 한 번에 싣는 양
+  tradeSpeed: 0.7, tradeMinT: 15, tradeRisk: 0.01,   /* v3.10.2 3% → 1%: 여객선 4척이면 3~4분마다 1척씩 가라앉던 것 */ cargo: 60, minLoad: 10   // 항로 교역: 초당 칸 · 최소 편도 시간 · 왕복 침몰 위험 · 한 번에 싣는 양
 };
 
 // ── 지리 ──
@@ -388,3 +388,33 @@ TECHS.push(
 for (const t of TECHS) TECH_BY_ID[t.id] = t;
 Object.assign(TECH_EN, { chronometer: 'Marine Chronometer', copper: 'Copper Sheathing', watt: 'Watt Steam Engine', social_contract: 'The Social Contract' });
 ERAS[2].desc = '바다 건너 신대륙 9곳 — 항구를 짓고 여객선으로 신대륙을 개척한다 (영지 판 5×5)';
+
+// ── v3.10.2 인구 상한 — 고급·최고급 주택이 후반에도 의미 있게 ──
+//  예전: 주택으로 늘리는 한도가 300에서 멈추고(영지 1곳 분), 나머지 영지는 자동으로 +300 → 영지가 늘면 주택·고급 주택이 아무 효과 없음
+//  이제: 고급 주택은 영지 인구 상한(300×영지 수) 자체를 +15, 최고급 주택은 +40 늘림 (주택 한도와 별도)
+var TOWN_BONUS = { town: 15, grand: 40 };   // var: 앞 파일의 시작 코드가 recalcPopCap 을 먼저 부름 (let·const 는 아직 초기화 전)
+var townBonusKey = -1, townBonusVal = 0;
+function townBonus() {
+  if (townBonusKey === gridVersion) return townBonusVal;
+  let n = 0; for (const e of buildingsList) if (e.b.type === 'townhouse') n += isGrandHouse(e.b) ? TOWN_BONUS.grand : TOWN_BONUS.town;
+  townBonusKey = gridVersion; townBonusVal = n; return n;
+}
+function getMaxPopCap() { return MAX_POP_CAP * Math.max(1, Number(state.estates) || 1) + townBonus(); }
+function recalcPopCap() {
+  let houses = 0;
+  for (const e of buildingsList) if (e.b.type === 'house') houses++; else if (e.b.type === 'townhouse') houses += isGrandHouse(e.b) ? 4 : 2.5;
+  townBonusKey = -1;   // 개축(★3) 직후엔 gridVersion 이 그대로라 다시 셈
+  const housingCap = Math.min(MAX_POP_CAP, 10 + Math.round(houses * 10));
+  state.popCap = Math.min(getMaxPopCap(), housingCap + (Math.max(1, state.estates) - 1) * MAX_POP_CAP + townBonus());
+}
+
+// ── v3.10.2 계몽 시대 과제 칸: 신대륙 개척 단계 안내 (예전엔 '아직 만드는 중' 문구만 있었음) ──
+function colonyQuestSig() { return [!!hubPort(), fleet().liner, (state.voyages || []).length, (state.shipyard || []).length, state.estates].join(); }
+function colonyQuestHTML() {
+  const step = (ok, on, t) => `<div class="eq-step ${ok ? 'ok' : on ? 'on' : ''}">${ok ? '✔' : on ? '▶' : '·'} ${t}</div>`;
+  const port = !!hubPort(), ship = fleet().liner > 0 || (state.voyages || []).length > 0, done = Math.max(0, state.estates - NEW_WORLD_FROM), all = MAX_ESTATES - NEW_WORLD_FROM;
+  const sail = (state.voyages || []).find(v => v.kind === 'colonize');
+  return step(port, !port, '⚓ 옛 대륙 바닷가에 항구 (⇧,)')
+    + step(ship, port && !ship, `🛳️ 항구에서 여객선 건조${(state.shipyard || []).length ? ' — 건조 중' : ''}`)
+    + step(done >= all, port && ship && done < all, `⛵ 신대륙 개척 (${done}/${all}) — 영지 지도(E)에서 출항${sail ? ` · 항해 중 ${Math.ceil(sail.T - sail.t)}초` : ''} · 모두 차지하면 왕국 완성`);
+}

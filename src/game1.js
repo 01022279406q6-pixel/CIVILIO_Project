@@ -6,7 +6,7 @@
 //  · Civilio 방향(창고 중심 저장, 기아 규칙, 인력 회수 우선순위,
 //    단축키 체계, 상위 지도·통계·기술 발전도, 자동화의 자동화)을 접목
 // =====================================================================
-const GAME_VERSION = 'v3.10.1';
+const GAME_VERSION = 'v3.10.2';
 const SAVE_KEY_AUTO = 'kingdomBuilder.autosave';
 const SAVE_KEY_SLOT = n => 'kingdomBuilder.slot' + n;
 
@@ -95,7 +95,7 @@ function getEstateOrigin(index) {
   const [gx, gy] = ESTATE_POSITIONS[index] || ESTATE_POSITIONS[0];
   return { c: gx * ESTATE_STRIDE_X + (gx >= NEW_WORLD_G ? SEA_EXTRA : 0), r: gy * ESTATE_STRIDE_Y + (gy >= NEW_WORLD_G ? SEA_EXTRA : 0) };
 }
-function getMaxPopCap() { return MAX_POP_CAP * Math.max(1, Number(state.estates) || 1); }
+function getMaxPopCap() { return MAX_POP_CAP * Math.max(1, Number(state.estates) || 1); }   // v3.10.2: game13 에서 다시 정의 (고급 주택 상한 보너스)
 function estateIndexAt(c, r) {
   for (let i = 0; i < MAX_ESTATES; i++) {
     const o = getEstateOrigin(i);

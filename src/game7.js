@@ -128,6 +128,7 @@ function renderHelp() {
     ['Q', '선택·건설 모드 해제 → 조사 모드'], ['1 (길 선택 중)', '길 등급 전환: 흙길 → 돌길 → 포장도로 (속도 ×1.0 / ×1.4 / ×1.8) · 기존 길 위로 끌면 업그레이드'], ['1 (자동 도로 중)', '자동 도로가 까는 길 등급 전환 (기본 흙길)'], ['Esc', '창 닫기 · 건설 모드 해제'], ['B', '전체 소리 켜기/끄기 (설정에서 배경음·환경음 따로 조절)'],
     ['E', '영지 지도 (상위 지도)'], ['R', '생산 통계'], ['T', '기술 발전도'], ['H / F1', '도움말'],
     ['Z / C', '커서 위치 시설 배정 우선순위 ▲ / ▼ (최저 = 가동 중지)'], ['Shift + Z / C', '가공·축산 시설의 원료(밀·철광석) 받는 우선순위 ▲ / ▼'], ['X', '커서 위치 시설 철거'],
+    ['Shift + [ · ] · \\', '(계몽 시대) 성당 · 격납고 · 도서관'], ['Shift + ; · \'', '교량 · 가교 (강 위)'], ['Shift + ,', '(계몽 시대) 항구 — 바닷가'],
     ['M', '선택한 시설 이동'], ['L', '물류 경로 표시'], ['F / Home', '선택 시설로 / 처음 화면으로'],
     ['W A S D · 방향키', '지도 이동'], ['마우스 휠', '확대 / 축소'], ['📱 터치', '한 손가락 이동·탭 선택 · 두 손가락 확대 · 시설은 같은 자리 두 번 탭 · ☰ 메뉴'], ['좌클릭 드래그', '지도 이동 (길·철거 도구는 연속 설치)'],
     ['우클릭', '도구 취소 → 선택 해제'], ['Space / P', '일시정지'], ['N', '즉시 습격'], ['Ctrl + S', '빠른 저장 (브라우저)']
@@ -147,7 +148,9 @@ function renderHelp() {
     • <b>🐎 기병</b>: 말 1 · 무구 1 · 식량 3으로 징집하는 병사로, 습격 방어와 영지전에서 <b>전투력 2배</b>로 계산됩니다. 모집·징집 비용의 식량은 달걀·빵·고기 아무거나 식량 가치로 냅니다.<br>
     • <b>⚓ 초기 근대</b>: 판자·화약·화승총병·세금·국채, <b>⭐ 별 모양 요새</b>(능보식 요새 연구 후 <b>영주성 클릭 → ⬆️ 업그레이드</b>)에 더해 🥔 <b>감자 농장</b>(겨울에 강한 식량) · 🐑 <b>양 목장</b>과 🧶 <b>선대제</b>(유휴 영지민이 양모 → 직물, 겨울 2배) · <b>직조 공방</b> · <b>고급 주택</b>(인구 +25, 직물 10) · 🚢 <b>중상주의</b>(교역 탭: 수출 계약 · 수입 관세). <b>😠 민심</b>(세금·빚·굶주림↑ · 인쇄소↓)이 50을 넘으면 <b>반란군</b>, 25 미만이면 <b>용병단</b>이 화승총을 들고 오며, 🎯 <b>군사 훈련장</b>(전투력 +10%/곳) · 💣 <b>대포 주조소</b>(영주성 포대가 먼저 쏨) · 🎩 <b>용병 고용</b> · 🧥 <b>군복</b>(직물)으로 맞섭니다. 별 모양 요새가 없으면 성벽 피해가 1.5배입니다. 적의 약 25%는 기병이라 창병 1명이 적 기병 전투력 0.5를 막습니다.<br>
     • <b>시장 단가</b>는 일하는 시장이 2곳 이상이면 1곳당 +5% (최대 +15%) 오릅니다.<br>
-    • ${warCondText()}을 모으면 <b>영지전</b>으로 새 영지를 얻습니다. 아홉 영지를 모두 얻으면 왕국이 완성됩니다.</div>`;
+    • ${warCondText()}을 모으면 <b>영지전</b>으로 새 영지를 얻습니다. 그 시대 영지를 모두 얻으면 <b>시대 연구</b> → <b>모든 시설 개량</b> → 다음 시대로 넘어갑니다 (봉건 3×3 → 초기 근대 4×4 → 계몽 5×5).<br>
+    • <b>🌉 강과 다리</b>: 영지 사이의 강에는 🛶 가교(흙길 가능·느림)나 🌉 교량(포장도로·토목 공학)을 놓아 길을 이을 수 있습니다.<br>
+    • <b>🌎 신대륙 (계몽 시대)</b>: 바다 건너 신대륙 9곳은 영지전이 아니라 <b>신대륙 개척</b>으로 얻습니다 — 옛 대륙 바닷가에 ⚓ 항구 → 🛳️ 여객선 건조 → 영지 지도(E)에서 출항. 신대륙 물자는 식민지 창고에 쌓였다가 여객선이 본국으로 실어 옵니다. 신대륙까지 모두 차지하면 왕국이 완성됩니다.</div>`;
 }
 
 function renderSettings() {
@@ -300,11 +303,11 @@ let eraQuestSig = '';
 function renderEraQuest(force = false) {
   const el = document.getElementById('era-quest'); if (!el) return;
   const st = eraStage(), next = ERAS[eraIndex() + 1], techs = eraTechs(), left = upgradeTargets();
-  const sig = [st, state.era, state.estates, MAX_ESTATES, techs.map(t => techState(t)).join(), left.length, Math.floor(state.gold / 500), Math.floor(state.wood / 50), Object.keys(state.tech || {}).length].join('|');
+  const sig = [st, state.era, state.estates, MAX_ESTATES, techs.map(t => techState(t)).join(), left.length, Math.floor(state.gold / 500), Math.floor(state.wood / 50), Object.keys(state.tech || {}).length, typeof colonyQuestSig === 'function' ? colonyQuestSig() : ''].join('|');
   if (!force && sig === eraQuestSig) return; eraQuestSig = sig;
   const cur = currentEra();
   let body;
-  if (st === 'last') { const tot = buildingsList.filter(e => !UPGRADE_SKIP.has(e.b.type)).length; body = `<div class="muted">계몽 시대는 아직 만드는 중입니다. 남은 영지를 모두 차지하면 왕국이 완성됩니다.</div>` + `<div class="eq-step ${left.length ? 'on' : 'ok'}">${left.length ? '▶' : '✔'} 🏛️ 계몽 시대 개축 ★3 (${tot - left.length}/${tot}) — 밀·감자 농장·창고는 벽돌 건물로, 고급 주택은 <b>최고급 주택</b>으로</div>` + (() => { const lk = [...new Set(left.map(e => upgradeTechMissing(e.b)).filter(Boolean))]; return lk.length ? `<div class="muted" style="margin-top:4px">🔒 연구가 필요한 시설: ${lk.map(t => `${t.icon}${t.name}`).join(' · ')}</div>` : ''; })() + (left.length ? `<button class="btn2" style="width:100%;margin-top:6px" onclick="upgradeAll()">🏛️ 가능한 시설 모두 개축</button>` : ''); }
+  if (st === 'last') { const tot = buildingsList.filter(e => !UPGRADE_SKIP.has(e.b.type)).length; body = colonyQuestHTML() + `<div class="eq-step ${left.length ? 'on' : 'ok'}">${left.length ? '▶' : '✔'} 🏛️ 계몽 시대 개축 ★3 (${tot - left.length}/${tot}) — 밀·감자 농장·창고는 벽돌 건물로, 고급 주택은 <b>최고급 주택</b>으로</div>` + (() => { const lk = [...new Set(left.map(e => upgradeTechMissing(e.b)).filter(Boolean))]; return lk.length ? `<div class="muted" style="margin-top:4px">🔒 연구가 필요한 시설: ${lk.map(t => `${t.icon}${t.name}`).join(' · ')}</div>` : ''; })() + (left.length ? `<button class="btn2" style="width:100%;margin-top:6px" onclick="upgradeAll()">🏛️ 가능한 시설 모두 개축</button>` : ''); }
   else {
     const step = (ok, on, t) => `<div class="eq-step ${ok ? 'ok' : on ? 'on' : ''}">${ok ? '✔' : on ? '▶' : '·'} ${t}</div>`;
     const tDone = techs.filter(t => hasTech(t.id)).length, total = buildingsList.filter(e => !UPGRADE_SKIP.has(e.b.type)).length;
@@ -521,7 +524,7 @@ function openSaveLoad(mode) {
   const fileRow = mode === 'save'
     ? `<div class="slot"><div class="nm"><b>📄 파일로 내보내기</b><small>JSON 파일로 내려받아 다른 기기에서 이어할 수 있습니다.</small></div></div>
        <div style="display:flex;gap:8px"><input type="text" id="save-name" value="kingdom_save_${stamp}"><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="exportFile()">내보내기</button></div>`
-    : `<div class="slot"><div class="nm"><b>📄 파일에서 불러오기</b><small>v2.1 ~ v3.10.1 저장 파일(.json) 모두 지원합니다.</small></div><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="document.getElementById('save-file-input').click()">파일 선택</button></div>`;
+    : `<div class="slot"><div class="nm"><b>📄 파일에서 불러오기</b><small>v2.1 ~ v3.10.2 저장 파일(.json) 모두 지원합니다.</small></div><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="document.getElementById('save-file-input').click()">파일 선택</button></div>`;
   el.innerHTML = `<h2>${mode === 'save' ? '💾 저장' : '📂 불러오기'} ${xBtn}</h2><div class="sub">브라우저 슬롯은 이 기기·브라우저에만 남습니다.</div>${rows}<div style="margin-top:12px">${fileRow}</div>`;
   openModal('saveload');
 }
@@ -815,6 +818,16 @@ function drawTutorialMarks() {
 
 // ── 패치노트 (시작 화면) ─────────────────────────────
 const PATCH_NOTES = [
+  { v: 'v3.10.2', date: '2026-12-13', title: '플레이 테스트 수정 · 밸런스 조정', groups: [
+    ['⚖️ 밸런스', [
+      '<b>고급 주택 · 최고급 주택</b>이 후반에도 쓸모 있게 — 이제 영지 인구 상한(300×영지 수) 자체를 고급 주택 +15 · 최고급 주택 +40 늘림 (예전엔 주택 한도가 300에서 멈춰 영지가 늘면 효과가 없었음) · 상한이 꽉 차도 고급 주택은 지을 수 있음',
+      '신대륙 개척 인구 조건 450 → <b>600</b> (계몽 시대 영지전 조건과 맞춤 — 450은 계몽 시대 진입 때 이미 넘어 있어 의미가 없었음)',
+      '항로 교역 침몰 위험 왕복 3% → <b>1%</b> (여객선 4척이면 몇 분마다 한 척씩 가라앉던 것)']],
+    ['🧭 안내', [
+      '계몽 시대 과제 칸: "아직 만드는 중" 문구 대신 ⚓ 항구 → 🛳️ 여객선 → ⛵ 신대륙 개척 (n/9) 단계 표시',
+      '도움말: 계몽 시대 단축키(⇧[ ⇧] ⇧\\ 성당·격납고·도서관 · ⇧; ⇧\' 교량·가교 · ⇧, 항구)와 시대 진행 · 강과 다리 · 신대륙 규칙 추가 (예전 "아홉 영지를 얻으면 완성" 문구 정정)',
+      '고급 주택 정보창에 인구 효과 표시']]
+  ] },
   { v: 'v3.10.1', date: '2026-12-13', title: '가교 설치 중 게임 멈춤 수정', groups: [
     ['🐞 버그 수정', [
       '<b>가교·교량</b>을 고른 채 놓을 수 없는 칸(이미 다리가 있는 칸·길이 없는 칸 등) 위에 마우스를 올리면 화면이 멈추던 문제 수정 — 가교를 놓은 직후 같은 칸을 가리키면 바로 멈췄음',

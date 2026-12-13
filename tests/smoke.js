@@ -129,6 +129,8 @@ async function run(browser, label, url, ctxOpts = {}) {
     R.bl = colonyBlockers().join('|'); Math.random = () => 0.01; startColony(); R.v2 = state.voyages.length; seaTick(30); R.fl = JSON.stringify([fleet(), state.wrecks.length, state.estates]); R.sunk = fleet().liner === 0 && state.wrecks.length === 1 && state.estates === 17;
     Math.random = rnd;
     openModal('overview'); R.card = document.getElementById('modal-overview').textContent.includes('신대륙 개척'); closeModal();
+    { const m0 = getMaxPopCap(), s = findFreeSpot(0, 'townhouse'); placeBuilding(s.c, s.r, 'townhouse', 0, true, true); recalcPopCap(); const m1 = getMaxPopCap(); grid[s.r][s.c].lvl = 3; recalcPopCap(); R.townCap = [m1 - m0, getMaxPopCap() - m0].join(); }   // v3.10.2
+    renderEraQuest(true); R.quest = document.getElementById('era-quest').textContent.includes('신대륙 개척');
     R.names = ESTATE_NAMES[16] + '/' + ESTATE_NAMES[24];
     try { for (const t of ['bridge_pontoon', 'bridge_stone']) drawBridgeGhost(t, 5, 5); R.ghost = true; } catch (e) { R.ghost = e.message; }   // v3.10.1 가교 미리보기 멈춤
     R.techs = ['chronometer', 'copper', 'watt', 'social_contract'].every(id => TECH_BY_ID[id] && TECH_BY_ID[id].minEra === 'enlightenment');
@@ -140,7 +142,7 @@ async function run(browser, label, url, ctxOpts = {}) {
   });
   check('v3.10: 바다(5칸) · 항구 · 여객선 · 신대륙 개척 · 항로 교역 · 침몰 · 저장 이전 · 연구명', sea.size === '113x113' && sea.gap === 5 && sea.seaTile && sea.bridgeSea && sea.next && sea.noWar && sea.port && sea.inland
     && sea.build && sea.liner === 1 && sea.elig && sea.sailing === 1 && sea.estates === 17 && sea.colonyPort === 1 && sea.idle === 1 && sea.colonyDeposit && sea.traded >= 40 && sea.sunk && sea.card
-    && sea.ghost === true && sea.names === '신대륙 영지 1/신대륙 영지 9' && sea.techs && sea.renamed === '증기 기관 보급,종교 관용,길드 제도,봉건 징집' && sea.migrate, JSON.stringify(sea));
+    && sea.ghost === true && sea.townCap === '15,40' && sea.quest && sea.names === '신대륙 영지 1/신대륙 영지 9' && sea.techs && sea.renamed === '증기 기관 보급,종교 관용,길드 제도,봉건 징집' && sea.migrate, JSON.stringify(sea));
   check('페이지 오류 없음', errs.length === 0, errs.slice(0, 3).join(' | '));
   await ctx.close();
 }

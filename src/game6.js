@@ -193,6 +193,8 @@ function refreshInspector() {
       ['③ 자동 판매', m.writing ? '<span class="good">✔ 교역 탭에서 설정</span>' : '🔒 문자와 장부 연구'], ['거래', '판매 · 축산물 구매 · 인력 교환']);
   } else if (b.type === 'house') {
     kv.push(['효과', '인구 한도 +10'], ['현재 한도', `${state.popCap} / ${getMaxPopCap()}`]);
+  } else if (b.type === 'townhouse') {
+    kv.push(['효과', `인구 한도 +${isGrandHouse(b) ? 40 : 25} · 영지 인구 상한 +${isGrandHouse(b) ? TOWN_BONUS.grand : TOWN_BONUS.town}`], ['현재 한도', `${state.popCap} / ${getMaxPopCap()}`]);   // v3.10.2
   } else if (b.type === 'port') {
     kv.push(...portInspectorRows(sel));   // v3.10
   } else if ((b.type === 'warehouse' || b.type === 'lordCastle') && isNewWorldTile(sel.c, sel.r)) {

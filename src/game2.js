@@ -73,7 +73,7 @@ const BUILDINGS = {
   potatofarm:{ name: '감자 농장',   cost: 120, wood: 20, color: '#6a7a3a', icon: '🥔', key: '⇧8', era: 'early_modern', tech: 'potato', desc: '영지민 1 · 4초마다 감자 1 → 영주성·창고 (가공 없이 식량 1.2) · 겨울에도 생산이 덜 줄어듦' },
   sheepfarm: { name: '양 목장',     cost: 140, plank: 15, color: '#cfcab8', icon: '🐑', key: '⇧9', era: 'early_modern', tech: 'putting_out', desc: '영지민 1 · 6초마다 양모 1 → 영주성·창고 · 선대제로 유휴 영지민이 직물로 짬' },
   weaver:    { name: '직조 공방',   cost: 180, plank: 20, color: '#8a3a2a', icon: '🧶', key: '⇧0', era: 'early_modern', tech: 'putting_out', desc: '영지민 1 · 양모 2 → 직물 2 (5초) · 선대제보다 빠르지만 일손이 붙어 있어야 함' },
-  townhouse: { name: '고급 주택',   cost: 250, plank: 15, cloth: 10, color: '#a87040', icon: '🏘️', key: '·', era: 'early_modern', tech: 'putting_out', desc: '인구 한도 +25 (영지 주택 10) · 판자 15 · 직물 10 — 커튼·침구를 갖춘 상인 집' }
+  townhouse: { name: '고급 주택',   cost: 250, plank: 15, cloth: 10, color: '#a87040', icon: '🏘️', key: '·', era: 'early_modern', tech: 'putting_out', desc: '인구 한도 +25 · 영지 인구 상한도 +15 (주택이 꽉 찬 뒤에도 늘어남) · 판자 15 · 직물 10 — 커튼·침구를 갖춘 상인 집' }
 };
 // ── 길 등급 ── speed: 등급별 운반 속도 배율 (흙길 1.0 · 돌길 1.4 · 포장도로 1.8)
 const ROAD_TIERS = {
@@ -285,7 +285,7 @@ function buildBlockReason(type) {
   const info = BUILDINGS[type];
   if (!info) return '';
   if (info.tech && !hasTech(info.tech)) return `🔒 ${TECH_BY_ID[info.tech].name} 연구 필요`;
-  if ((type === 'house' || type === 'townhouse') && state.popCap >= getMaxPopCap()) return '인구 한도 최대치';
+  if (type === 'house' && state.popCap >= getMaxPopCap()) return '인구 한도 최대치 — 고급 주택은 상한을 늘림';   // v3.10.2 고급 주택은 상한 자체를 늘리므로 막지 않음
   if (WORKER_BUILDING_TYPES.has(type) && unassignedWorkers() < 1) return '유휴 영지민 부족';
   if (state.gold < info.cost) return '금화 부족';
   if (info.wood && state.wood < info.wood) return `목재 부족 (필요 ${info.wood})`;
@@ -361,7 +361,7 @@ function moveSelectedBuilding(c, r) {
   selectBuilding({ c, r });
   notify(`${BUILDINGS[building.type].name} 이동 완료!`, 'good');
 }
-function recalcPopCap() {
+function recalcPopCap() {   // v3.10.2: game13 에서 다시 정의 (고급 주택 상한 보너스) — 아래는 예전 규칙
   let houses = 0;
   for (const e of buildingsList) if (e.b.type === 'house') houses++; else if (e.b.type === 'townhouse') houses += (e.b.lvl || 0) >= 3 ? 4 : 2.5;   // 최고급 주택(★3) = 주택 4채   // 고급 주택 = 주택 2.5채
   const housingCap = Math.min(MAX_POP_CAP, 10 + Math.round(houses * 10));
