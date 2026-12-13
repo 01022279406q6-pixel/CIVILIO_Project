@@ -130,6 +130,7 @@ async function run(browser, label, url, ctxOpts = {}) {
     Math.random = rnd;
     openModal('overview'); R.card = document.getElementById('modal-overview').textContent.includes('신대륙 개척'); closeModal();
     R.names = ESTATE_NAMES[16] + '/' + ESTATE_NAMES[24];
+    try { for (const t of ['bridge_pontoon', 'bridge_stone']) drawBridgeGhost(t, 5, 5); R.ghost = true; } catch (e) { R.ghost = e.message; }   // v3.10.1 가교 미리보기 멈춤
     R.techs = ['chronometer', 'copper', 'watt', 'social_contract'].every(id => TECH_BY_ID[id] && TECH_BY_ID[id].minEra === 'enlightenment');
     R.renamed = [TECH_BY_ID.electricity.name, TECH_BY_ID.reformation.name, TECH_BY_ID.labor.name, TECH_BY_ID.conscription.name].join();
     const g = Array.from({ length: ROWS - SEA_EXTRA }, () => Array(COLS - SEA_EXTRA).fill(null)); g[90][90] = { type: 'farm', dir: 0 }; g[30][87] = { type: 'belt', dir: 0, bridge: 'pontoon' };
@@ -139,7 +140,7 @@ async function run(browser, label, url, ctxOpts = {}) {
   });
   check('v3.10: 바다(5칸) · 항구 · 여객선 · 신대륙 개척 · 항로 교역 · 침몰 · 저장 이전 · 연구명', sea.size === '113x113' && sea.gap === 5 && sea.seaTile && sea.bridgeSea && sea.next && sea.noWar && sea.port && sea.inland
     && sea.build && sea.liner === 1 && sea.elig && sea.sailing === 1 && sea.estates === 17 && sea.colonyPort === 1 && sea.idle === 1 && sea.colonyDeposit && sea.traded >= 40 && sea.sunk && sea.card
-    && sea.names === '신대륙 영지 1/신대륙 영지 9' && sea.techs && sea.renamed === '증기 기관 보급,종교 관용,길드 제도,봉건 징집' && sea.migrate, JSON.stringify(sea));
+    && sea.ghost === true && sea.names === '신대륙 영지 1/신대륙 영지 9' && sea.techs && sea.renamed === '증기 기관 보급,종교 관용,길드 제도,봉건 징집' && sea.migrate, JSON.stringify(sea));
   check('페이지 오류 없음', errs.length === 0, errs.slice(0, 3).join(' | '));
   await ctx.close();
 }

@@ -121,7 +121,7 @@ function drawBridgeGhost(tool, c, r) {
     const w = TILE_P * 2, h = w * img.height / img.width; ctx.drawImage(img, -w / 2, -h / 2, w, h); ctx.restore();
   }
   outlineDiamond(c, r, { w: 1, h: 1 }, why ? 'rgba(255,60,50,.25)' : 'rgba(120,220,140,.25)', why ? '#ff5d4d' : '#7be08a', 2.5);
-  if (why) badgeAt(c, r, 1, why, '#ff6b5e');
+  if (why) { const p = iso(c + 0.5, r); drawBadgeW(p.x, p.y - 40, why, '#ff6b5e'); }   // v3.10.1: game4 의 지역 함수 badgeAt 을 부르다 그리기가 멈추던 버그
 }
 
 // ══ v3.9 — 계몽 시대로 가는 연구 · 계몽 시대 연구 · 개축 연구 조건 · 최고급 주택 ══════

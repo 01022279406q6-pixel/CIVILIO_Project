@@ -521,7 +521,7 @@ function openSaveLoad(mode) {
   const fileRow = mode === 'save'
     ? `<div class="slot"><div class="nm"><b>📄 파일로 내보내기</b><small>JSON 파일로 내려받아 다른 기기에서 이어할 수 있습니다.</small></div></div>
        <div style="display:flex;gap:8px"><input type="text" id="save-name" value="kingdom_save_${stamp}"><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="exportFile()">내보내기</button></div>`
-    : `<div class="slot"><div class="nm"><b>📄 파일에서 불러오기</b><small>v2.1 ~ v3.10 저장 파일(.json) 모두 지원합니다.</small></div><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="document.getElementById('save-file-input').click()">파일 선택</button></div>`;
+    : `<div class="slot"><div class="nm"><b>📄 파일에서 불러오기</b><small>v2.1 ~ v3.10.1 저장 파일(.json) 모두 지원합니다.</small></div><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="document.getElementById('save-file-input').click()">파일 선택</button></div>`;
   el.innerHTML = `<h2>${mode === 'save' ? '💾 저장' : '📂 불러오기'} ${xBtn}</h2><div class="sub">브라우저 슬롯은 이 기기·브라우저에만 남습니다.</div>${rows}<div style="margin-top:12px">${fileRow}</div>`;
   openModal('saveload');
 }
@@ -704,7 +704,18 @@ function restartGame() {
 }
 
 let lastTime = performance.now(), uiTimer = 0, miniTimer = 0, saveTimer = 0;
+// v3.10.1: 한 프레임에서 오류가 나도 게임 루프가 멈추지 않게 (다음 프레임을 먼저 예약하고, 같은 오류는 한 번만 기록)
+let loopErrMsg = '';
 function loop(now) {
+  requestAnimationFrame(loop);
+  try { loopFrame(now); }
+  catch (err) {
+    try { ctx.restore(); } catch (e2) {}
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.filter = 'none';
+    if (err && err.message !== loopErrMsg) { loopErrMsg = err && err.message; console.error('프레임 오류 (게임은 계속 진행):', err); }
+  }
+}
+function loopFrame(now) {
   soundSync(Math.min(0.25, (now - lastTime) / 1000));
   const realDt = Math.min(0.25, (now - lastTime) / 1000);
   lastTime = now;
@@ -721,7 +732,6 @@ function loop(now) {
     if (saveTimer >= 30) { saveTimer = 0; autosave(); }
   }
   draw();
-  requestAnimationFrame(loop);
 }
 // 확인 창·저장 창이 열려 있는 동안만 시간 정지 (통계·기술·지도 창은 실시간 진행)
 function openModalIsBlocking() { return openModalId === 'confirm' || openModalId === 'saveload' || openModalId === 'help' || openModalId === 'settings' || openModalId === 'eraintro'; }   // 설정창이 열려 있는 동안 게임 일시정지
@@ -805,6 +815,11 @@ function drawTutorialMarks() {
 
 // ── 패치노트 (시작 화면) ─────────────────────────────
 const PATCH_NOTES = [
+  { v: 'v3.10.1', date: '2026-12-13', title: '가교 설치 중 게임 멈춤 수정', groups: [
+    ['🐞 버그 수정', [
+      '<b>가교·교량</b>을 고른 채 놓을 수 없는 칸(이미 다리가 있는 칸·길이 없는 칸 등) 위에 마우스를 올리면 화면이 멈추던 문제 수정 — 가교를 놓은 직후 같은 칸을 가리키면 바로 멈췄음',
+      '한 프레임에서 그리기 오류가 나도 게임이 멈추지 않고 계속 진행되도록 안전장치 추가']]
+  ] },
   { v: 'v3.10', date: '2026-12-09', title: '신대륙 개척 · 바다와 항로 · 연구명 고증', groups: [
     ['🌊 바다와 신대륙', [
       '계몽 시대 5×5 판의 동쪽·남쪽 영지 9곳이 <b>신대륙 영지 1~9</b>로 바뀜 — 옛 대륙과 <b>바다(폭 5칸)</b>로 떨어져 있음 (예전 영지 사이 1칸 → 5칸)',
