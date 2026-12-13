@@ -93,7 +93,7 @@ function applyBuildSearch() {
   const inp = document.getElementById('build-search'); if (!inp) return;
   const on = inp.style.display !== 'none', q = on ? inp.value : '';
   let n = 0; const btns = document.querySelectorAll('#build-buttons .bbtn');
-  btns.forEach(btn => { const hit = !q.trim() || buildMatches(q, btn.dataset.tool); btn.classList.toggle('sfound', !hit); if (hit) n++; });
+  btns.forEach(btn => { const hit = !q.trim() || (!btn.classList.contains('slot-empty') && buildMatches(q, btn.dataset.tool)); btn.classList.toggle('sfound', !hit); if (hit) n++; });
   const nEl = document.getElementById('bsearch-n'); if (nEl) nEl.textContent = on && q.trim() ? (n ? `${n}곳` : '없음') : '';
 }
 function openBuildSearch() {

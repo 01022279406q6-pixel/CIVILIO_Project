@@ -6,7 +6,7 @@
 //  · Civilio 방향(창고 중심 저장, 기아 규칙, 인력 회수 우선순위,
 //    단축키 체계, 상위 지도·통계·기술 발전도, 자동화의 자동화)을 접목
 // =====================================================================
-const GAME_VERSION = 'v3.12';
+const GAME_VERSION = 'v3.13';
 const SAVE_KEY_AUTO = 'kingdomBuilder.autosave';
 const SAVE_KEY_SLOT = n => 'kingdomBuilder.slot' + n;
 
@@ -56,6 +56,13 @@ const RIVAL = { every: 10, offset: 5, start: 1.5, lateK: 0.65, minG: 0.6, raidLo
 const RIVAL_PROPS = [   // [그림, 열, 행, 너비(칸)] — 영지 원점 기준 · 성은 (8,6) 6칸 · 깃발 (14,10) 3칸
   ['top_house', 3, 3, 2], ['top_farm', 1, 14, 4], ['top_house', 16, 3, 2], ['top_stable', 16, 14, 3], ['top_smithy', 3, 8, 3],
   ['top_house', 10, 16, 2], ['top_lumber', 17, 7, 3], ['top_house', 13, 17, 2], ['top_mine', 6, 15, 3], ['top_market', 11, 1, 3], ['top_house', 6, 2, 2], ['top_pigsty', 17, 18, 3]];
+// v3.13 봉건 시대 단계 해금 — 처음엔 기본 시설만, 조건을 채우면 다음 시설이 건설 칸에 나타남 (초기 근대부터는 모두 열림)
+//  need: [종류, 개수, 이름] ('mill' = 물레방아·풍차) · tech: 모두 마쳐야 하는 연구
+const UNLOCK_TIERS = [
+  { id: 'livestock', icon: '🐖', name: '축산', types: ['coop', 'pigsty', 'stable'], need: [['farm', 3, '밀 농장'], ['mill', 1, '방앗간(물레방아·풍차)'], ['bakery', 1, '빵집']] },
+  { id: 'stonework', icon: '🪨', name: '석재', types: ['quarry'], need: [['lumber', 1, '벌목장'], ['house', 4, '주택']] },
+  { id: 'monastic', icon: '✝️', name: '신앙', types: ['monastery'], tech: ['storage', 'writing'] }
+];
 const MAX_POP_CAP = 300;
 const MIN_POP = 5;              // 최소 인구 보장 (원본 규칙 유지)
 const FOOD_INTERVAL = 15;       // 15초마다 식량 소비 (원본)

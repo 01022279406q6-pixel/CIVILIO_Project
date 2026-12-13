@@ -71,6 +71,14 @@ function initBuildMenu() {
     btn.className = 'bbtn'; btn.dataset.tool = key; btn.id = 'tool-' + key;
     const locked = b.tech && !hasTech(b.tech);
     if (locked) btn.classList.add('locked');
+    if (locked || !buildingUnlocked(key)) {   // v3.13 아직 열리지 않은 시설: 이름·그림 없이 빈칸
+      const T = tierOf(key);
+      btn.classList.add('locked', 'slot-empty');
+      btn.innerHTML = `<span class="q">？</span><span class="d">🔒 ${T && !tierOpen(T) ? `${T.icon} ${T.name} 단계` : TECH_BY_ID[b.tech].name + ' 연구'}</span>`;
+      btn.title = T && !tierOpen(T) ? `해금 조건: ${tierLockText(T)}` : `${TECH_BY_ID[b.tech].name} 연구를 마치면 나타납니다`;
+      btn.onclick = () => toast(`🔒 ${btn.title}`, 'warn');
+      box.appendChild(btn); continue;
+    }
     const ic = key === 'belt' ? ART['t_' + roadTier].src : buildIcon(key); const icon = ic ? `<img src="${ic}" alt="">` : `<span>${b.icon}</span>`;
     btn.innerHTML = `<kbd>${b.key}</kbd><span class="t">${icon}${b.name}</span><span class="cost">${locked ? '🔒 ' + TECH_BY_ID[b.tech].name : '💰 ' + b.cost + (b.wood ? ' · ' + WOOD_ICON + b.wood : '') + (b.plank ? ' · ' + PLANK_ICON + b.plank : '') + (b.cloth ? ' · 🧶' + b.cloth : '') + (b.stone ? ' · ' + STONE_ICON + b.stone : '') + (key === 'belt' && ROAD_TIERS[roadTier].rock ? ' · ' + STONE_ICON + ROAD_TIERS[roadTier].rock : '')}</span><span class="d">${b.desc}</span><span class="fp">${s.w}×${s.h}</span>`;
     btn.onclick = () => selectTool(key);

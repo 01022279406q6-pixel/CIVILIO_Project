@@ -23,7 +23,7 @@ function refreshSpeedUI() {
 // ── 상태 ───────────────────────────────────────────────
 function defaultState() {
   return {
-    gold: 600, wheat: 20, bread: 10, ore: 20, gear: 10, egg: 0, meat: 0, horse: 0, wood: 60, plank: 0, powder: 0, potato: 0, wool: 0, cloth: 0, stone: 40, flour: 0, foodCredit: 0, rentSnap: null, lastRent: 0, rival: null,   // v3.11 돌·밀가루 · 장원 지대 · v3.12 시작 금화 300 → 600
+    gold: 600, wheat: 20, bread: 10, ore: 20, gear: 10, egg: 0, meat: 0, horse: 0, wood: 60, plank: 0, powder: 0, potato: 0, wool: 0, cloth: 0, stone: 40, flour: 0, foodCredit: 0, rentSnap: null, lastRent: 0, rival: null, unlocks: {},   // v3.11 돌·밀가루 · 장원 지대 · v3.12 시작 금화 300 → 600
     contract: null, contractT: 40, putoutAcc: 0, tradeT: 0,   // 중상주의 수출 계약 · 선대제 진행도
     pop: 15, popCap: 30, army: 5, wallHp: WALL_BASE,
     gameOver: false, kingdomEnded: false,
@@ -293,6 +293,7 @@ function buildBlockReason(type) {
   const info = BUILDINGS[type];
   if (!info) return '';
   if (info.tech && !hasTech(info.tech)) return `🔒 ${TECH_BY_ID[info.tech].name} 연구 필요`;
+  if (!buildingUnlocked(type)) return `🔒 ${tierOf(type).icon} ${tierOf(type).name} 단계 해금 필요 (${tierLockText(tierOf(type))})`;   // v3.13
   if (type === 'church' && !buildingsList.some(e => e.b.type === 'monastery')) return '수도원이 먼저 있어야 함 (성당은 수도원의 다음 단계)';   // v3.11
   if (type === 'house' && state.popCap >= getMaxPopCap()) return '인구 한도 최대치 — 고급 주택은 상한을 늘림';   // v3.10.2 고급 주택은 상한 자체를 늘리므로 막지 않음
   if (WORKER_BUILDING_TYPES.has(type) && unassignedWorkers() < 1) return '유휴 영지민 부족';

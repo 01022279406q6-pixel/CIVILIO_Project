@@ -64,6 +64,7 @@ function handleAutoRoadClick(c, r) {
 // ── 선택 · 도구 ────────────────────────────────────────
 function setTool(key) {
   if (key && BUILDINGS[key] && BUILDINGS[key].tech && !hasTech(BUILDINGS[key].tech)) { toast(`🔒 ${TECH_BY_ID[BUILDINGS[key].tech].name} 연구가 필요합니다.`, 'warn'); return; }
+  if (key && BUILDINGS[key] && !buildingUnlocked(key)) { const T = tierOf(key); toast(`🔒 아직 열리지 않은 시설입니다 — 해금 조건: ${tierLockText(T)}`, 'warn'); return; }   // v3.13
   if (key === 'autoroad' && !hasTech('roads')) { toast('🔒 도로망 연구가 필요합니다.', 'warn'); return; }
   state.selectedTool = key || null;
   autoRoadSource = null;

@@ -14,7 +14,7 @@
    "0409": {
     "identity": {
      "name": "Civilio",
-     "version": "3.12.0.0"
+     "version": "3.13.0.0"
     },
     "description": "Civilio",
     "minimum-os": "win10",
@@ -38,15 +38,15 @@
   "#1": {
    "0000": {
     "fixed": {
-     "file_version": "3.12.0.0",
-     "product_version": "3.12.0.0"
+     "file_version": "3.13.0.0",
+     "product_version": "3.13.0.0"
     },
     "info": {
      "0412": {
       "FileDescription": "Civilio — 픽셀 영지",
       "ProductName": "Civilio",
-      "ProductVersion": "3.12",
-      "FileVersion": "3.12",
+      "ProductVersion": "3.13",
+      "FileVersion": "3.13",
       "OriginalFilename": "Civilio.exe",
       "LegalCopyright": ""
      }

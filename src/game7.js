@@ -152,6 +152,7 @@ function renderHelp() {
     • <b>계절</b>: 하루 30초, 계절 5일. 밀 농장은 🌸봄 ×1.0 · 🌞여름 ×1.1 · 🍂가을 ×1.25 · ⛄겨울 ×0.8 (겨울엔 식량 소비도 +20%). <b>날씨</b>: 기본은 ☀️ 맑음, 가끔 🌧️ 비(밀 농장 +20% · 흙길 운반 ×0.8)나 겨울엔 ❄️ 눈(밀 농장 −25% · 운반 ×0.85, 흙길 ×0.7)이 잠시 내립니다. 돌길·포장도로는 궂은 날씨에 강합니다. 설정에서 끌 수 있습니다.<br>
     • <b>🐎 기병</b>: 말 1 · 무구 3 · 식량 6 · 금화(기본 200, <b>마구간·철광산·대장간 1곳마다 -10</b>, 최저 40)로 징집하는 병사로, 습격 방어와 영지전에서 <b>전투력 2배</b>로 계산됩니다. 모집·징집 비용의 식량은 달걀·빵·고기 아무거나 식량 가치로 냅니다.<br>
     • <b>⚓ 초기 근대</b>: 판자·화약·화승총병·세금·국채, <b>⭐ 별 모양 요새</b>(능보식 요새 연구 후 <b>영주성 클릭 → ⬆️ 업그레이드</b>)에 더해 🥔 <b>감자 농장</b>(겨울에 강한 식량) · 🐑 <b>양 목장</b>과 🧶 <b>선대제</b>(유휴 영지민이 양모 → 직물, 겨울 2배) · <b>직조 공방</b> · <b>고급 주택</b>(인구 +25, 직물 10) · 🚢 <b>중상주의</b>(교역 탭: 수출 계약 · 수입 관세). <b>😊 민심</b>(높을수록 좋음 · 세금·빚·굶주림↓ · 인쇄소·성당↑)이 50 이하면 <b>반란군</b>, 75를 넘으면 <b>용병단</b>이 화승총을 들고 오며, 🎯 <b>군사 훈련장</b>(전투력 +10%/곳) · 💣 <b>대포 주조소</b>(영주성 포대가 먼저 쏨) · 🎩 <b>용병 고용</b> · 🧥 <b>군복</b>(직물)으로 맞섭니다. 별 모양 요새가 없으면 성벽 피해가 1.5배입니다. 적의 약 25%는 기병이라 창병 1명이 적 기병 전투력 0.5를 막습니다.<br>
+    • <b>🔓 단계 해금</b> (v3.13, 봉건 시대): 처음엔 기본 시설(길·밀 농장·빵집·철광산·대장간·시장·주택·벌목장·물레방아·풍차)만 건설 칸에 보이고, 나머지는 빈칸(？)입니다. <b>🐖 축산</b>(양계장·돼지 농장·마구간): 밀 농장 3 · 방앗간 1 · 빵집 1 / <b>🪨 석재</b>(채석장): 벌목장 1 · 주택 4 / <b>✝️ 신앙</b>(수도원): 저장시설 · 문자와 장부 연구. 창고 등은 연구로 열립니다. 한 번 열린 단계는 닫히지 않고, 초기 근대부터는 모두 열려 있습니다. 건설 칸 위 '🔓 다음 해금' 카드에서 진행을 봅니다.<br>
     • <b>🏴 라이벌 영주</b> (v3.12): 봉건 시대엔 <b>남동 영지</b>에 흑기사 볼드윈 경, 초기 근대엔 <b>남동 변경</b>에 철혈 백작 레오폴트가 있습니다. 시대 초반엔 나보다 강하지만 교차점(봉건 Wave 22) 뒤로는 내 성장의 65%만큼만 자랍니다. <b>15·25·35… 웨이브</b>(대습격과 엇갈려 10웨이브마다)엔 도적단 대신 라이벌이 쳐들어오고(봉건 기사단은 보병이 많을수록 유리), 막으면 라이벌 -6% · 못 막으면 +5%. <b>기습 원정</b>(시대 시작 + 20웨이브부터, 5웨이브마다)은 무작위 없이 우리 전투력 ≥ 상대 출격 병력(라이벌 ×0.8)이면 승리합니다. 그 시대 <b>마지막 영지전은 결전</b> — 전투력 대결(라이벌 ×1.1 성 방어, 전장 변수 ±15%)과 전투 장면으로 치릅니다. 영지 탭의 '라이벌 영주' 칸에서 상황을 봅니다.<br>
     • <b>시장 단가</b>는 일하는 시장이 2곳 이상이면 1곳당 +5% (최대 +15%) 오릅니다.<br>
     • ${warCondText()}을 모으면 <b>영지전</b>으로 새 영지를 얻습니다. 그 시대 영지를 모두 얻으면 <b>시대 연구</b> → <b>모든 시설 개량</b> → 다음 시대로 넘어갑니다 (봉건 3×3 → 초기 근대 4×4 → 계몽 5×5).<br>
@@ -171,6 +172,7 @@ function renderSettings() {
     ${soundRow('ambOn', 'ambVol', '🌾', '환경음', '일하는 대장간 망치질 · 밀 농장 낫질 · 빵집 오븐 · 광산 광차 — 화면 가운데·확대할수록 크게 · 빗소리·눈바람')}
     ${soundRow('uiOn', 'uiVol', '🔔', '효과음', '버튼 클릭 · 시설 건설/철거 등 조작음')}
     <h4 style="color:var(--gold);margin:14px 0 6px">🧪 테스트</h4>
+    <button class="btn2" style="width:100%;margin:4px 0 8px" onclick="closeModal();clearTutGlow();startTutorial()" ${gameStarted ? '' : 'disabled'}>📘 튜토리얼 다시 보기 <small class="muted">(이미 해 둔 단계는 바로 넘어감)</small></button>
     <label class="toggle"><input type="checkbox" ${cheatOn() ? 'checked' : ''} onchange="setCheat(this.checked)"><div>🧪 치트 모드<small>새 시대 테스트용 — 자원이 줄지 않음(소모량 0) · 성벽 고정 · 습격 무적. 켜면 자원 99,999로 채움.</small></div></label>
     ${cheatOn() ? `<div class="cheat-btns">
       <button class="btn2" onclick="cheatFill()">💰 자원 가득</button>
@@ -530,7 +532,7 @@ function openSaveLoad(mode) {
   const fileRow = mode === 'save'
     ? `<div class="slot"><div class="nm"><b>📄 파일로 내보내기</b><small>JSON 파일로 내려받아 다른 기기에서 이어할 수 있습니다.</small></div></div>
        <div style="display:flex;gap:8px"><input type="text" id="save-name" value="kingdom_save_${stamp}"><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="exportFile()">내보내기</button></div>`
-    : `<div class="slot"><div class="nm"><b>📄 파일에서 불러오기</b><small>v2.1 ~ v3.12 저장 파일(.json) 모두 지원합니다.</small></div><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="document.getElementById('save-file-input').click()">파일 선택</button></div>`;
+    : `<div class="slot"><div class="nm"><b>📄 파일에서 불러오기</b><small>v2.1 ~ v3.13 저장 파일(.json) 모두 지원합니다.</small></div><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="document.getElementById('save-file-input').click()">파일 선택</button></div>`;
   el.innerHTML = `<h2>${mode === 'save' ? '💾 저장' : '📂 불러오기'} ${xBtn}</h2><div class="sub">브라우저 슬롯은 이 기기·브라우저에만 남습니다.</div>${rows}<div style="margin-top:12px">${fileRow}</div>`;
   openModal('saveload');
 }
@@ -736,7 +738,7 @@ function loopFrame(now) {
       while (total > 0) { const step = Math.min(0.1, total); update(step); total -= step; }
     }
     uiTimer += realDt; miniTimer += realDt; saveTimer += realDt;
-    if (uiTimer >= 0.2) { uiTimer = 0; updateUI(); tutorialTick(); if (mouse.inCanvas && mouse.down === null) updateTip(); }
+    if (uiTimer >= 0.2) { uiTimer = 0; updateUI(); unlockTick(); tutorialTick(); sparkleTick(); if (mouse.inCanvas && mouse.down === null) updateTip(); }
     if (miniTimer >= 0.25) { miniTimer = 0; drawMinimap(); }
     if (saveTimer >= 30) { saveTimer = 0; autosave(); }
   }
@@ -769,19 +771,29 @@ newWorld();
 refreshSpeedUI();
 requestAnimationFrame(loop);
 
-// ── 첫 플레이 튜토리얼 (4단계, 조건을 채우면 자동으로 다음 단계) ──────────
+// ── 첫 플레이 튜토리얼 (조건을 채우면 자동으로 다음 단계) ──────────
+//  v3.13: 지을 시설은 건설 칸 버튼이 반짝이고(✦), 지도에는 '여기에 짓기' 자리가 깜빡임
+const tutBtn = k => state.selectedTool === k ? null : document.getElementById('tool-' + k);
 const TUT_STEPS = [
-  { title: '길 도구 고르기', text: '영지를 위에서 내려다봅니다 (휠로 확대, 끌어서 이동). 물자는 <b>길</b>을 따라 옮겨집니다. 오른쪽 <b>흙길</b> 버튼을 누르거나 <kbd>1</kbd> 키를 누르세요.',
+  { title: '길 도구 고르기', text: '영지를 위에서 내려다봅니다 (휠로 확대, 끌어서 이동). 물자는 <b>길</b>을 따라 옮겨집니다. 오른쪽 건설 칸에서 반짝이는 <b>흙길</b> 버튼을 누르거나 <kbd>1</kbd> 키를 누르세요.',
     el: () => document.getElementById('tool-belt'), done: () => state.selectedTool === 'belt' || anyBakeryLinked() },
   { title: '빵집 → 영주성 잇기', text: '빛나는 <b>빵집</b>에서 <b>영주성</b>까지 마우스로 끌어 길을 까세요. 빵이 영주성 창고로 모이면 영지민이 먹을 수 있습니다.',
     world: () => ['bakery', 'lordCastle'], done: () => anyBakeryLinked() },
   { title: '영지민 모집', text: '<b>👑 영지</b> 탭에서 <b>영지민 모집</b>을 누르세요. 영지민은 시설에서 일하고, 식량 3과 금화 10이 듭니다.',
     el: () => document.querySelector('.tabs button[data-tab="estate"]').classList.contains('active') ? document.getElementById('btn-peasant') : document.querySelector('.tabs button[data-tab="estate"]'),
     done: () => state.pop > tut.pop0 },
-  { title: '기술 연구', text: '위쪽 <b>🔬 연구</b> 칸(또는 <kbd>T</kbd>)에서 기술을 하나 연구하세요. 기술은 창고·수레·자동화를 열어 줍니다.',
+  { title: '밀 농장 늘리기', text: () => `처음엔 건설 칸에 <b>기본 시설만</b> 보입니다. 반짝이는 <b>🌾 밀 농장</b>(<kbd>2</kbd>)을 골라 지도에서 <b>깜빡이는 자리</b>에 지으세요. 밀 농장 <b>3곳</b>이 필요합니다 — 지금 <b>${tierCount('farm')}/3</b>`,
+    tab: 'build', el: () => tutBtn('farm'), spot: 'farm', done: () => tierCount('farm') >= 3 },
+  { title: '방앗간 짓기', text: () => `밀은 방앗간에서 <b>밀가루</b>가 되고, 빵집은 밀가루 1로 빵 1을 굽습니다 (밀을 그대로 쓰면 밀 2 → 빵 1). <b>💧 물레방아</b>(<kbd>U</kbd> · 영지 사이 <b>강가에만</b> · 빠름)나 <b>🌬️ 풍차</b>(<kbd>I</kbd> · 어디든 · 느림)를 1곳 지으세요. 깜빡이는 강가 자리를 추천합니다.`,
+    tab: 'build', el: () => [tutBtn('watermill'), tutBtn('windmill')], spot: 'watermill', done: () => tierCount('mill') >= 1 },
+  { title: '밀 → 방앗간 → 빵집 잇기', text: '흙길로 <b>밀 농장 → 방앗간</b>, <b>방앗간 → 빵집</b>을 이으세요 (빛나는 시설들). 첫 밀가루가 나오면 다음으로 넘어갑니다.',
+    world: () => ['farm', 'watermill', 'windmill', 'bakery'], el: () => tutBtn('belt'), done: () => (state.counters.produced.flour || 0) >= 1 },
+  { title: '새 시설 해금!', text: () => `밀 농장 3 · 방앗간 1 · 빵집 1을 갖추면 <b>🐖 축산</b> 단계(양계장 · 돼지 농장 · 마구간)가 열립니다${tierOpen(UNLOCK_TIERS[0]) ? ' — <b class="good">열렸습니다!</b> 건설 칸에서 반짝이는 새 시설을 확인하세요' : ''}. 건설 칸 맨 위 <b>🔓 다음 해금</b> 카드에서 다음 조건을 볼 수 있습니다 (🪨 석재: 벌목장 1 · 주택 4 → 채석장).`,
+    tab: 'build', el: () => document.getElementById('unlock-card'), ack: true, done: () => tut.ack && tierOpen(UNLOCK_TIERS[0]) },
+  { title: '기술 연구', text: '위쪽 <b>🔬 연구</b> 칸(또는 <kbd>T</kbd>)에서 기술을 하나 연구하세요. 기술은 창고·수레·자동화를 열어 줍니다. <b>저장시설</b>과 <b>문자와 장부</b>를 모두 마치면 <b>✝️ 수도원</b>이 열립니다.',
     el: () => document.getElementById('research-pill'), done: () => !!state.research || Object.keys(state.tech).length > 0 }
 ];
-const tut = { step: -1, pop0: 0, glow: null };
+const tut = { step: -1, pop0: 0, glow: [], ack: false, spotAt: null, spotKey: '' };
 function anyBakeryLinked() { return buildingsList.some(e => e.b.type === 'bakery' && storageRoute(e.b, e.c, e.r)); }
 function startTutorial() {
   tut.step = 0; tut.pop0 = state.pop;
@@ -789,41 +801,80 @@ function startTutorial() {
   if (!box) { box = document.createElement('div'); box.id = 'tutorial'; document.body.appendChild(box); }
   renderTutorial();
 }
+function clearTutGlow() { for (const el of tut.glow) el.classList.remove('tut-glow', 'sparkle'); tut.glow = []; }
 function endTutorial(done) {
   tut.step = -1; settings.tutorialDone = true; saveSettings();
-  if (tut.glow) { tut.glow.classList.remove('tut-glow'); tut.glow = null; }
+  clearTutGlow();
   const box = document.getElementById('tutorial'); if (box) box.remove();
-  if (done) toast('📘 튜토리얼 완료! 이제 "다음에 할 일"을 따라 영지를 키워 보세요.', 'good');
+  if (done) toast('📘 튜토리얼 완료! 이제 "다음에 할 일"과 "🔓 다음 해금"을 따라 영지를 키워 보세요.', 'good');
 }
+var tutTextSig = '';
 function renderTutorial() {
   const box = document.getElementById('tutorial'), s = TUT_STEPS[tut.step]; if (!box || !s) return;
-  box.innerHTML = `<div class="tut-h">📘 튜토리얼 <b>${tut.step + 1}/${TUT_STEPS.length}</b> · ${s.title}</div><div class="tut-t">${s.text}</div>
-    <div class="tut-b"><span class="tut-dots">${TUT_STEPS.map((_, i) => `<i class="${i < tut.step ? 'ok' : i === tut.step ? 'on' : ''}"></i>`).join('')}</span><button class="btn2" onclick="endTutorial(false)">건너뛰기</button></div>`;
+  const txt = typeof s.text === 'function' ? s.text() : s.text; tutTextSig = tut.step + txt;
+  box.innerHTML = `<div class="tut-h">📘 튜토리얼 <b>${tut.step + 1}/${TUT_STEPS.length}</b> · ${s.title}</div><div class="tut-t">${txt}</div>
+    <div class="tut-b"><span class="tut-dots">${TUT_STEPS.map((_, i) => `<i class="${i < tut.step ? 'ok' : i === tut.step ? 'on' : ''}"></i>`).join('')}</span><span>${s.ack ? `<button class="btn2 gold" onclick="tut.ack=true;tutorialTick()" ${tierOpen(UNLOCK_TIERS[0]) ? '' : 'disabled'}>다음 ▶</button> ` : ''}<button class="btn2" onclick="endTutorial(false)">건너뛰기</button></span></div>`;
 }
 function tutorialTick() {
   if (tut.step < 0 || !gameStarted) return;
   const s = TUT_STEPS[tut.step];
   if (s.done()) {
-    tut.step++;
+    tut.step++; tut.ack = false; tut.spotAt = null;
     if (tut.step >= TUT_STEPS.length) { endTutorial(true); return; }
     if (TUT_STEPS[tut.step].title === '영지민 모집') tut.pop0 = state.pop;
     renderTutorial(); playSfx('click', 0.6);
     return tutorialTick();
   }
-  const el = s.el ? s.el() : null;
-  if (el !== tut.glow) { if (tut.glow) tut.glow.classList.remove('tut-glow'); tut.glow = el; if (el) el.classList.add('tut-glow'); }
+  if (typeof s.text === 'function' && tutTextSig !== tut.step + s.text()) renderTutorial();   // 진행 숫자 갱신
+  if (s.tab && typeof setTab === 'function' && !document.getElementById('tab-' + s.tab).classList.contains('active') && !tut.tabbed) { tut.tabbed = true; setTab(s.tab); }
+  if (!s.tab) tut.tabbed = false;
+  const want = [].concat(s.el ? s.el() : []).filter(Boolean);
+  if (want.length !== tut.glow.length || want.some((e, i) => e !== tut.glow[i])) { clearTutGlow(); tut.glow = want; for (const el of want) el.classList.add('tut-glow', ...(el.classList.contains('bbtn') ? ['sparkle'] : [])); }
 }
-// 캔버스 위 강조 (빵집·영주성)
+// 지을 자리 추천: 영주성에서 가까운 빈자리 (물레방아는 강가)
+function tutSpot(type) {
+  const key = type + ':' + buildingsList.length;
+  if (tut.spotKey === key) return tut.spotAt;
+  tut.spotKey = key; tut.spotAt = null;
+  const cs = buildingsList.find(e => e.b.type === 'lordCastle' && (e.b.estateIndex || 0) === 0); if (!cs) return null;
+  const o = getEstateOrigin(0), cand = [];
+  if (type === 'watermill') { for (let r = o.r; r < o.r + FIELD_ROWS - 1; r++) for (const c of [o.c - 1, o.c + FIELD_COLS - 1]) if (footprintValid(c, r, 'watermill')) cand.push({ c, r }); }
+  else for (let r = o.r; r < o.r + FIELD_ROWS - 1; r++) for (let c = o.c; c < o.c + FIELD_COLS - 1; c++) if (footprintValid(c, r, type)) {
+    const s = buildingFootprint(type); let gap = true;   // 둘레 1칸은 비워 둠 (길 낼 자리)
+    for (let dy = -1; dy <= s.h && gap; dy++) for (let dx = -1; dx <= s.w && gap; dx++) { const g = grid[r + dy] && grid[r + dy][c + dx]; if (g && g.type !== 'belt') gap = false; }
+    if (gap) cand.push({ c, r });
+  }
+  let best = null, bd = 1e9;
+  for (const p of cand) { const d = Math.hypot(p.c - cs.c - 2, p.r - cs.r - 2) + (type === 'farm' ? Math.abs(p.r - cs.r) * 0.3 : 0); if (d < bd) { bd = d; best = p; } }
+  return tut.spotAt = best;
+}
+// 캔버스 위 강조 (시설 테두리 · 추천 자리)
 function drawTutorialMarks() {
   if (tut.step < 0) return;
-  const s = TUT_STEPS[tut.step]; if (!s.world) return;
-  const types = s.world(), pulse = 2 + Math.sin(performance.now() / 180) * 1.2;
-  for (const e of buildingsList) if (types.includes(e.b.type) && estateIndexAt(e.c, e.r) === 0)
-    outlineDiamond(e.c, e.r, buildingFootprint(e.b.type), null, '#ffe27a', pulse);
+  const s = TUT_STEPS[tut.step], now = performance.now(), pulse = 2 + Math.sin(now / 180) * 1.2;
+  if (s.world) { const types = s.world(); for (const e of buildingsList) if (types.includes(e.b.type) && estateIndexAt(e.c, e.r) === 0) outlineDiamond(e.c, e.r, buildingFootprint(e.b.type), null, '#ffe27a', pulse); }
+  if (s.spot) {
+    const p = tutSpot(s.spot); if (!p) return;
+    const fp = buildingFootprint(s.spot), a = 0.12 + 0.1 * (1 + Math.sin(now / 220));
+    outlineDiamond(p.c, p.r, fp, `rgba(255,226,122,${a})`, '#ffe27a', pulse + 0.5);
+    const q = iso(p.c + fp.w / 2, p.r); drawBadgeW(q.x, q.y - 10 - Math.abs(Math.sin(now / 260)) * 6, `✨ 여기에 ${BUILDINGS[s.spot].name}`, '#ffd98a');
+  }
 }
 
 // ── 패치노트 (시작 화면) ─────────────────────────────
 const PATCH_NOTES = [
+  { v: 'v3.13', date: '2026-12-13', title: '단계 해금 · 보이는 튜토리얼', groups: [
+    ['🔓 봉건 시대 단계 해금', [
+      '처음 건설 칸에는 <b>기본 시설만</b>: 길 · 밀 농장 · 빵집 · 철광산 · 대장간 · 시장 · 주택 · 벌목장 · 물레방아 · 풍차. 아직 열리지 않은 시설은 이름·그림 없는 <b>빈칸(？)</b>',
+      '<b>🐖 축산</b> (양계장 · 돼지 농장 · 마구간): 밀 농장 3 · 방앗간(물레방아 또는 풍차) 1 · 빵집 1',
+      '<b>🪨 석재</b> (채석장): 벌목장 1 · 주택 4',
+      '<b>✝️ 신앙</b> (수도원): 첫 기초 연구 <b>저장시설 · 문자와 장부</b>를 모두 마치면',
+      '건설 칸 위 <b>🔓 다음 해금</b> 카드에 진행 표시 · 새로 열린 시설은 건설 칸에서 <b>반짝임(✦)</b>',
+      '한 번 열린 단계는 시설을 헐어도 닫히지 않음 · 예전 저장 파일은 이미 지은 시설의 단계가 열린 채로 · 초기 근대부터는 모두 열림']],
+    ['📘 튜토리얼', [
+      '4단계 → <b>8단계</b>: 길 → 빵집 잇기 → 영지민 모집 → <b>밀 농장 3곳</b> → <b>방앗간</b> → <b>밀 → 방앗간 → 빵집 길</b> → <b>새 시설 해금</b> → 연구',
+      '지을 시설의 <b>건설 칸 버튼이 반짝이고</b>, 지도에는 <b>"✨ 여기에 ○○" 추천 자리</b>가 깜빡임 (물레방아는 강가 자리)',
+      '이미 튜토리얼을 마친 분은 설정 → 튜토리얼 다시 보기로 볼 수 있음']]]},
   { v: 'v3.12', date: '2026-12-13', title: '라이벌 영주 — 침공 · 기습 원정 · 결전', groups: [
     ['🏴 라이벌 영주', [
       '시대마다 <b>마지막으로 열리는 영지</b>에 라이벌이 자리 잡음: 봉건 <b>흑기사 볼드윈 경</b>(남동 영지) · 초기 근대 <b>철혈 백작 레오폴트</b>(남동 변경)',
