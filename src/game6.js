@@ -33,6 +33,8 @@ window.addEventListener('keydown', e => {
   if (/^Digit[1-8]$/.test(code)) { selectTool(BUILD_ORDER[+code.slice(5) - 1]); return; }
   if (code === 'Digit9') { selectTool('autoroad'); return; }
   if (code === 'Digit0') { selectTool('demolish'); return; }
+  if (!e.shiftKey && ({ KeyG: 'quarry', KeyU: 'watermill', KeyI: 'windmill', KeyO: 'monastery' })[code]) { selectTool({ KeyG: 'quarry', KeyU: 'watermill', KeyI: 'windmill', KeyO: 'monastery' }[code]); return; }   // v3.11 봉건 시설
+  if (code === 'Slash' && !e.shiftKey) { e.preventDefault(); openBuildSearch(); return; }   // v3.11 건설 검색
   if (e.shiftKey && (code === 'KeyZ' || code === 'KeyC')) { const h = hoverOrSelected(); if (h && setFeedPrio(h.c, h.r, feedPrioOf(h.building) + (code === 'KeyZ' ? 1 : -1))) renderInspector(); return; }
   if (code === 'KeyZ' || code === 'KeyC') { const h = hoverOrSelected(); if (changePriority(h, code === 'KeyZ' ? 1 : -1)) { renderInspector(); updateUI(true); } return; }
   if (code === 'KeyX') { const h = getBuildingAt(hoverTile.c, hoverTile.r); if (h && mouse.inCanvas) { removeBuilding(h.c, h.r); updateUI(true); } return; }
@@ -70,7 +72,7 @@ function initBuildMenu() {
     const locked = b.tech && !hasTech(b.tech);
     if (locked) btn.classList.add('locked');
     const ic = key === 'belt' ? ART['t_' + roadTier].src : buildIcon(key); const icon = ic ? `<img src="${ic}" alt="">` : `<span>${b.icon}</span>`;
-    btn.innerHTML = `<kbd>${b.key}</kbd><span class="t">${icon}${b.name}</span><span class="cost">${locked ? '🔒 ' + TECH_BY_ID[b.tech].name : '💰 ' + b.cost + (b.wood ? ' · ' + WOOD_ICON + b.wood : '') + (b.plank ? ' · ' + PLANK_ICON + b.plank : '') + (b.cloth ? ' · 🧶' + b.cloth : '')}</span><span class="d">${b.desc}</span><span class="fp">${s.w}×${s.h}</span>`;
+    btn.innerHTML = `<kbd>${b.key}</kbd><span class="t">${icon}${b.name}</span><span class="cost">${locked ? '🔒 ' + TECH_BY_ID[b.tech].name : '💰 ' + b.cost + (b.wood ? ' · ' + WOOD_ICON + b.wood : '') + (b.plank ? ' · ' + PLANK_ICON + b.plank : '') + (b.cloth ? ' · 🧶' + b.cloth : '') + (b.stone ? ' · ' + STONE_ICON + b.stone : '') + (key === 'belt' && ROAD_TIERS[roadTier].rock ? ' · ' + STONE_ICON + ROAD_TIERS[roadTier].rock : '')}</span><span class="d">${b.desc}</span><span class="fp">${s.w}×${s.h}</span>`;
     btn.onclick = () => selectTool(key);
     box.appendChild(btn);
   }
@@ -187,10 +189,14 @@ function refreshInspector() {
       ['누적 생산', `${b.cycle || 0}개`], ['저장소 연결', routeTxt(sr, '저장소')],
       ['원료 우선순위', [1, 0, -1].map(v => `<button class="btn2${feedPrioOf(b) === v ? ' gold' : ''}" style="padding:2px 7px;margin:1px 2px" onclick="setFeedPrio(${sel.c},${sel.r},${v});renderInspector()">${FEED_LABEL[v]}</button>`).join('') + '<br><span class="muted">여러 시설이 같은 농장·광산과 이어져 있을 때 원료를 먼저 받는 순서 · <kbd>Shift</kbd>+<kbd>Z</kbd>/<kbd>C</kbd></span>']);
     if (hasTech('storage')) kv.push(['원료 반출', sr ? '<span class="good">창고 재고 사용 가능</span>' : '<span class="muted">저장소 연결 시 가능</span>']);
+    if (PROCESSORS[b.type].alt) { const A = PROCESSORS[b.type].alt; kv.push(['밀가루', `${RES[A.input].icon} ${Math.floor(b.altBuf || 0)} — 있으면 밀가루 ${A.need} → 빵 1 (${A.t}초)`]); }   // v3.11
+    if (PROCESSORS[b.type].fee) { const fr = flourRoute(b, sel.c, sel.r); kv.push(['밀가루 운반', fr ? routeTxt(fr, '빵집') : routeTxt(sr, '저장소')], ['사용료', `빻을 때마다 금화 +${PROCESSORS[b.type].fee} (영주의 방앗간 독점권)`]); }
   } else if (b.type === 'market') {
     const m = marketConditions(), ck = v => v ? '<span class="good">✔</span>' : '<span class="warn">✖</span>';
     kv.push(['활성화', hasMarket() ? '<span class="good">거래 가능</span>' : '<span class="warn">비활성</span>'], ['① 시장 건설', ck(m.built)], ['② 영지민 배정', ck(m.staffed) + (m.staffed ? '' : ' <span class="muted">유휴 인력·우선순위</span>')],
       ['③ 자동 판매', m.writing ? '<span class="good">✔ 교역 탭에서 설정</span>' : '🔒 문자와 장부 연구'], ['거래', '판매 · 축산물 구매 · 인력 교환']);
+  } else if (b.type === 'monastery') {   // v3.11
+    kv.push(['효과', `연구 속도 +5% · 민심 +0.5 (15초마다, 초기 근대부터)`], ['지금', `수도원 ${monasteryCount()}곳 → 연구 ×${monasteryMult().toFixed(2)}`], ['제한', '영지마다 1곳 · 성당의 전 단계']);
   } else if (b.type === 'house') {
     kv.push(['효과', '인구 한도 +10'], ['현재 한도', `${state.popCap} / ${getMaxPopCap()}`]);
   } else if (b.type === 'townhouse') {
@@ -205,7 +211,7 @@ function refreshInspector() {
     const cur = roadOf(b), sp = state.selectedBuilding;
     const ups = ROAD_ORDER.filter(k => ROAD_ORDER.indexOf(k) > ROAD_ORDER.indexOf(cur));
     kv.push(['종류', ROAD_TIERS[cur].name], ['운반 속도', `×${ROAD_TIERS[cur].speed.toFixed(1)}`], ['역할', '운송 경로 (방향 무관)']);
-    if (ups.length && sp) kv.push(['업그레이드', ups.map(k => `<button class="btn2 gold" style="padding:2px 8px;margin:2px 0 2px 4px" onclick="upgradeRoad(${sp.c},${sp.r},'${k}')">${ROAD_TIERS[k].name} 💰${ROAD_TIERS[k].cost - ROAD_TIERS[cur].cost}</button>`).join('')]);
+    if (ups.length && sp) kv.push(['업그레이드', ups.map(k => `<button class="btn2 gold" style="padding:2px 8px;margin:2px 0 2px 4px" onclick="upgradeRoad(${sp.c},${sp.r},'${k}')">${ROAD_TIERS[k].name} ${roadCostText(k, cur, true)}</button>`).join('')]);
   }
   const fe = document.getElementById('insp-fort');
   if (fe) { const sg = fortUpgradeSig(); if (sg !== fortSig) { fortSig = sg; fe.innerHTML = fortUpgradeHtml(); } }
@@ -251,6 +257,7 @@ function computeAdvice() {
   if (nostaff) out.push(`👤 인력이 부족한 시설 ${nostaff}곳 — 영지민을 모집하거나 시설을 <kbd>C</kbd>로 중지하세요.`);
   if (state.pop >= state.popCap && state.popCap < getMaxPopCap()) out.push('🏠 인구가 한도에 찼습니다. 주택을 지으세요.');
   if (state.raidsEnabled && state.wallHp < 400) out.push('🧱 성벽이 약합니다. 수리하거나 병사를 늘리세요.');
+  if ((state.stone || 0) < REPAIR_STONE && !buildingsList.some(e => e.b.type === 'quarry') && (state.wave >= 3 || state.wallHp < wallMax())) out.push(`${STONE_ICON} 돌이 모자랍니다. <b>채석장</b>(G)을 지으세요 — 성벽 수리·돌길에 돌이 듭니다.`);   // v3.11
   if (!hasMarket()) out.push(marketConditions().built ? '💰 시장에 영지민이 배정되지 않아 교역할 수 없습니다.' : '💰 시장이 없습니다. 시장을 지어야 교역할 수 있습니다.');
   if (!state.starving && foodTotal() < foodNeed() * 4 && buildingsList.every(e => e.b.type !== 'coop' && e.b.type !== 'pigsty')) out.push('🐔 식량이 빠듯합니다. <b>양계장</b>·<b>돼지 농장</b>을 지어 달걀·고기를 보태세요.');
   if (!state.research && TECHS.some(t => techState(t) === 'available' && canAfford(t.cost))) out.push('🔬 연구할 수 있는 기술이 있습니다. <kbd>T</kbd>');
@@ -286,10 +293,10 @@ function updateUI(force) {
   $('res-army').textContent = state.musket ? `${state.army}·🔫${state.musket}` : state.cavalry ? `${state.army}·🐎${state.cavalry}` : state.army;
   $('res-wall-hp').textContent = Math.max(0, state.wallHp);
   $('wall-bar').style.width = `${state.wallHp / wallMax() * 100}%`;
-  const canRepair = state.wallHp < wallMax() && state.gold >= REPAIR_COST && state.wood >= REPAIR_WOOD && !state.gameOver;
-  $('btn-repair-wall').disabled = !canRepair; $('btn-repair-wall').title = `금화 ${REPAIR_COST} · 목재 ${REPAIR_WOOD} → HP +${repairAmount()}`;
+  const canRepair = state.wallHp < wallMax() && state.gold >= REPAIR_COST && (state.stone || 0) >= REPAIR_STONE && !state.gameOver;
+  $('btn-repair-wall').disabled = !canRepair; $('btn-repair-wall').title = `금화 ${REPAIR_COST} · 돌 ${REPAIR_STONE} → HP +${repairAmount()}`;
   $('btn-repair-wall2').disabled = !canRepair;
-  $('wall-sub').innerHTML = `💰 ${REPAIR_COST} ${WOOD_ICON}${REPAIR_WOOD} → HP +${repairAmount()}`;
+  $('wall-sub').innerHTML = `💰 ${REPAIR_COST} ${STONE_ICON}${REPAIR_STONE} → HP +${repairAmount()}`;
   $('res-food').textContent = Math.floor(foodTotal()).toLocaleString();
   $('food-mix').textContent = FOOD_ORDER.slice().sort((a, b) => ['bread', 'egg', 'meat'].indexOf(a) - ['bread', 'egg', 'meat'].indexOf(b)).map(k => `${RES[k].icon}${Math.floor(state[k])}`).join(' ');
   $('chip-food').classList.toggle('alert', state.starving);
@@ -326,7 +333,7 @@ function updateUI(force) {
   // 영지 탭
   $('st-pop').textContent = `${state.pop} / ${state.popCap}`;
   $('st-army').textContent = state.cavalry || state.musket ? `${state.army} (${armyMixText()})` : state.army;
-  if ($('btn-cav')) { const cc = canRecruitCavalry() && unassignedWorkers() >= 1; $('btn-cav').disabled = !cc; $('btn-cav5').disabled = !cc; $('cav-power').textContent = fmtPow(armyPower()); }
+  if ($('btn-cav')) { const cc = canRecruitCavalry() && unassignedWorkers() >= 1; $('btn-cav').disabled = !cc; $('btn-cav5').disabled = !cc; $('cav-power').textContent = fmtPow(armyPower()); if ($('cav-cost')) $('cav-cost').textContent = `🐴 ${CAVALRY.horse} · ⚔️ ${CAVALRY.gear} · 🍽️ ${CAVALRY.food} · 💰 ${cavGold()} / 명`; }
   $('st-staff').textContent = `${Math.min(availableWorkers(), workerDemand())} / ${workerDemand()}`;
   $('st-idle').textContent = unassignedWorkers();
   const cp = canRecruitPeasant(), cs = canRecruitSoldier();

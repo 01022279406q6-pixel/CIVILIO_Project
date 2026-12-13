@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Civilio v3.10.3 — 픽셀 영지</title>
+<title>Civilio v3.11 — 픽셀 영지</title>
 <meta name="claude:search" content="중세 영지를 위에서 내려다보는 탑 뷰 픽셀 아트로 경영하는 브라우저 자동화 건설 게임. 농장·제빵소·광산·대장간을 도로로 잇고 창고에 자원을 모아 습격을 막고 영지를 넓힌다. 캐릭터 없이 공장형 물류 라인과 인력 우선순위, 기술 발전도로 자동화를 키우는 팩토리오풍 타일 게임.">
 <style>
 :root{
@@ -158,6 +158,12 @@ kbd{display:inline-block;min-width:18px;padding:0 5px;border:1px solid #5c5042;b
 .bbtn.active{background:#4d3d22;border-color:var(--gold2);box-shadow:0 0 0 1px var(--gold2) inset,0 0 10px #ffd16644}
 .bbtn.cant .cost{color:var(--warn)}
 .bbtn.locked{opacity:.45;cursor:not-allowed}
+.bsearch{display:flex;align-items:center;gap:6px;margin:0 0 8px}
+.bsearch #bsearch-btn{flex:0 0 auto;padding:4px 9px;font-size:12px}
+.bsearch input{flex:1 1 auto;min-width:0;background:#1d1914;border:1px solid var(--gold2);border-radius:6px;color:#f3e7cf;padding:5px 8px;font-size:13px;outline:none}
+.bsearch.on #bsearch-btn span{display:none}
+.bsearch #bsearch-n{font-size:11px;white-space:nowrap}
+.bbtn.sfound{display:none}
 .bbtn .t{display:flex;align-items:center;gap:6px;font-weight:800;font-size:13px}
 .bbtn .t img{width:18px;height:18px;image-rendering:pixelated;border-radius:3px}
 .bbtn .cost{font-size:11px;color:var(--gold2)}

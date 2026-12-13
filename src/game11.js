@@ -74,6 +74,7 @@ function unrestFactors() {
   if (uniformActive()) f.push(['🧥 군복 지급', -0.5]);
   if (hasTech('social_contract')) f.push(['📜 사회계약론', -1.5]);   // v3.10
   const ch = churchCount(); if (ch) f.push([`⛪ 성당 ${ch}곳 (위로·구호)`, -CHURCH.per * ch]);   // v3.8
+  const mo = monasteryCount(); if (mo) f.push([`✝️ 수도원 ${mo}곳 (기도·구호)`, -0.5 * mo]);   // v3.11 성당의 1/4
   return f;
 }
 function unrestDelta() { return unrestFactors().reduce((s, [, v]) => s + v, 0); }

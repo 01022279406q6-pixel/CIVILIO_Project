@@ -49,13 +49,15 @@ function handleAutoRoadClick(c, r) {
   if (!sb || h.building === sb) { autoRoadSource = { c: h.c, r: h.r }; return; }
   const plan = planAutoRoad(autoRoadSource, h);
   if (!plan) { notify('두 시설을 잇는 빈 경로가 없습니다. (잠긴 땅·다른 건물로 막힘)', 'warn', true); return; }
-  const tier = ROAD_TIERS[autoRoadTier], cost = plan.newTiles.length * tier.cost;
+  const tier = ROAD_TIERS[autoRoadTier], cost = plan.newTiles.length * tier.cost, rock = plan.newTiles.length * (tier.rock || 0);
   if (state.gold < cost) { notify(`금화가 부족합니다. (필요 💰${cost})`, 'warn', true); return; }
+  if ((state.stone || 0) < rock) { notify(`돌이 부족합니다. (${tier.name} ${plan.newTiles.length}칸 = 돌 ${rock} · 채석장에서 캠)`, 'warn', true); return; }   // v3.11
   for (const p of plan.newTiles) {
     if (!placeBuilding(p.c, p.r, 'belt', 0, true, true)) continue;
     grid[p.r][p.c].road = autoRoadTier; state.gold -= tier.cost; state.counters.consumed.gold += tier.cost;
+    if (tier.rock) { state.stone -= tier.rock; state.counters.consumed.stone += tier.rock; }
   }
-  notify(plan.newTiles.length ? `🛣️ 자동 도로 부설: ${tier.name} ${plan.newTiles.length}칸 (💰${cost})` : '이미 도로로 연결되어 있습니다.', 'good', true);
+  notify(plan.newTiles.length ? `🛣️ 자동 도로 부설: ${tier.name} ${plan.newTiles.length}칸 (💰${cost}${rock ? ` · 돌 ${rock}` : ''})` : '이미 도로로 연결되어 있습니다.', 'good', true);
   autoRoadSource = null; refreshModeHud();
 }
 
@@ -81,13 +83,13 @@ function selectBuilding(pos) {
 }
 function roadTierButtons(auto) {
   const cur = auto ? autoRoadTier : roadTier, fn = auto ? 'setAutoRoadTier' : 'setRoadTier';
-  return `<span class="tiers">${ROAD_ORDER.map(k => `<button class="tierbtn${k === cur ? ' on' : ''}" onclick="${fn}('${k}', true)" title="${ROAD_TIERS[k].desc}"><img src="${ART['t_' + k].src}" alt="">${ROAD_TIERS[k].name} <small>💰${ROAD_TIERS[k].cost}</small></button>`).join('')}</span>`;
+  return `<span class="tiers">${ROAD_ORDER.map(k => `<button class="tierbtn${k === cur ? ' on' : ''}" onclick="${fn}('${k}', true)" title="${ROAD_TIERS[k].desc}"><img src="${ART['t_' + k].src}" alt="">${ROAD_TIERS[k].name} <small>${roadCostText(k)}</small></button>`).join('')}</span>`;
 }
 function refreshModeHud() {
   const t = state.selectedTool, el = document.getElementById('mode-text');
   let html;
   if (!t) html = '🔍 <b>조사 모드</b> — 시설을 클릭해 정보 확인 · 숫자키로 건설 · <kbd>H</kbd> 도움말';
-  else if (t === 'belt') html = `🛤️ <b>${ROAD_TIERS[roadTier].name}</b> 💰${ROAD_TIERS[roadTier].cost}/칸 — 드래그로 연속 설치 · 기존 길 위로 끌면 업그레이드 · <kbd>1</kbd> 등급 전환 ${roadTierButtons()}`;
+  else if (t === 'belt') html = `🛤️ <b>${ROAD_TIERS[roadTier].name}</b> ${roadCostText(roadTier)}/칸 — 드래그로 연속 설치 · 기존 길 위로 끌면 업그레이드 · <kbd>1</kbd> 등급 전환 ${roadTierButtons()}`;
   else if (t === 'demolish') html = '🧨 <b>철거</b> — 클릭: 시설 철거(50% 환급) · 드래그: 길만 철거';
   else if (t === 'move-building') html = '↔️ <b>이동</b> — 새 위치를 클릭 · 우클릭 취소';
   else if (t === 'autoroad') html = (autoRoadSource ? '🛣️ <b>자동 도로</b> — 도착 시설을 클릭' : '🛣️ <b>자동 도로</b> — 출발 시설을 클릭') + ` · 까는 길 <kbd>1</kbd> ${roadTierButtons(true)}`;
@@ -302,6 +304,7 @@ function buildingSummaryHTML(h) {
   if (WORKER_BUILDING_TYPES.has(b.type) && st) s += ` · <span style="color:${STATUS_META[st].color}">${STATUS_META[st].label}</span>`;
   s += `<br><span class="muted">${info.desc}</span>`;
   if (b.type === 'farm' || b.type === 'mine') s += `<br>보관 스택: ${Math.floor(+b[(b.type === 'farm' ? 'wheat' : 'ore') + 'Stack'] || 0)}개`;
+  if (b.type === 'bakery') s += `<br>밀가루 ${Math.floor(b.altBuf || 0)}`;   // v3.11
   if (b.type === 'bakery' || b.type === 'smithy') s += `<br>원료 ${Math.floor(b.buffer || 0)} · 보관 ${Math.floor(+b[(b.type === 'bakery' ? 'bread' : 'gear') + 'Stack'] || 0)}`;
   if (WORKER_BUILDING_TYPES.has(b.type)) s += `<br><span class="muted">우선순위 ${PRIO_LABEL[prioOf(b)]} · <kbd>Z</kbd>/<kbd>C</kbd> 조정 · <kbd>X</kbd> 철거</span>`;
   return s;
@@ -322,8 +325,10 @@ function resourceTipHTML(k) {
     if (FOOD_VALUE[k]) s += `<br>식량 가치 ${FOOD_VALUE[k]} · 보유 식량 합계 ${foodTotal().toFixed(1)}<br><span class="muted">15초마다 식량 ${foodNeed().toFixed(1)} 소비 (달걀 → 빵 → 고기 순)</span>`;
     if (BUY_PRICE[k]) s += `<br><span class="muted">시장 구매 💰${BUY_PRICE[k]} · ${HIRE_COST[k]}개 → 영지민 1명</span>`;
     if (SELL_PRICE[k]) s += `<br><span class="muted">시장 단가 💰${sellPrice(k)}</span>`;
-    const sub = isEarlyModern() && { wood: 'plank', gear: 'powder' }[k];
-    if (sub) { const y = rates()[sub]; s += `<hr style="border-color:#4a3a28;margin:5px 0">${RES[sub].icon} <b>${RES[sub].name}</b> ${Math.floor(state[sub])}${y ? ` · 순변화 ${y.net >= 0 ? '+' : ''}${y.net.toFixed(1)}/분` : ''}<br><span class="muted">${sub === 'plank' ? '풍차 제재소: 목재 2 → 판자 3 · 근대 시설·요새 재료' : '화약 공방: 목재 2 → 화약 1 · 화승총병 징집 3 · 싸울 때 1인당 1'} · 단가 💰${sellPrice(sub)}</span>`; }
+    if (k === 'gold') s += `<br>🌾 장원 지대: 웨이브마다 생산물 가치의 ${Math.round(RENT_RATE * 100)}%${state.lastRent ? ` · 지난 웨이브 +${state.lastRent}` : ''}<br>💧 방앗간 사용료: 밀가루 2개 빻을 때마다 +1`;   // v3.11
+    if (k === 'stone') s += `<br><span class="muted">채석장(G)에서 캠 · 돌길 1 · 포장도로 2 · 성벽 수리 ${REPAIR_STONE} · 석공술 · 수도원·풍차</span>`;
+    const sub = k === 'wheat' ? 'flour' : isEarlyModern() && { wood: 'plank', gear: 'powder' }[k];   // v3.11 밀 칸 아래 밀가루
+    if (sub) { const y = rates()[sub]; s += `<hr style="border-color:#4a3a28;margin:5px 0">${RES[sub].icon} <b>${RES[sub].name}</b> ${Math.floor(state[sub])}${y ? ` · 순변화 ${y.net >= 0 ? '+' : ''}${y.net.toFixed(1)}/분` : ''}<br><span class="muted">${sub === 'flour' ? '물레방아·풍차: 밀 2 → 밀가루 2 · 빵집은 밀가루 1로 빵 1 (밀만 쓰면 밀 2)' : sub === 'plank' ? '풍차 제재소: 목재 2 → 판자 3 · 근대 시설·요새 재료' : '화약 공방: 목재 2 → 화약 1 · 화승총병 징집 3 · 싸울 때 1인당 1'} · 단가 💰${sellPrice(sub)}</span>`; }
     return s;
   }
   if (k === 'food') {

@@ -599,9 +599,9 @@ function routesOf(e) {
   return out;
 }
 
-const STACK_BADGE = { farm: ['wheatStack', '🌾'], mine: ['oreStack', '⛏️'], bakery: ['breadStack', '🍞'], smithy: ['gearStack', '⚔️'], coop: ['eggStack', '🥚'], pigsty: ['meatStack', '🍖'], stable: ['horseStack', '🐴'], lumber: ['woodStack', '목재'], potatofarm: ['potatoStack', '🥔'], sheepfarm: ['woolStack', '🐑'], weaver: ['clothStack', '🧶'] };
+const STACK_BADGE = { farm: ['wheatStack', '🌾'], mine: ['oreStack', '⛏️'], bakery: ['breadStack', '🍞'], smithy: ['gearStack', '⚔️'], coop: ['eggStack', '🥚'], pigsty: ['meatStack', '🍖'], stable: ['horseStack', '🐴'], lumber: ['woodStack', '목재'], potatofarm: ['potatoStack', '🥔'], sheepfarm: ['woolStack', '🐑'], weaver: ['clothStack', '🧶'] , quarry: ['stoneStack', '돌'], watermill: ['flourStack', '🥣'], windmill: ['flourStack', '🥣'] };
 // 운반하는 영지민
-const CARRIER = { wheat: 'c_wheat', ore: 'c_ore', bread: 'c_bread', gear: 'c_gear', egg: 'c_egg', meat: 'c_meat', horse: 'c_horse', wood: 'c_logs', potato: 'c_potato', wool: 'c_wool', cloth: 'c_cloth' };
+const CARRIER = { wheat: 'c_wheat', ore: 'c_ore', bread: 'c_bread', gear: 'c_gear', egg: 'c_egg', meat: 'c_meat', horse: 'c_horse', wood: 'c_logs', potato: 'c_potato', wool: 'c_wool', cloth: 'c_cloth', stone: 'c_ore', flour: 'c_wool' };   // v3.11 돌 = 돌덩이 짐 · 밀가루 = 흰 자루
 function drawCarrier(it) {
   const p = isoW(it.x, it.y);
   if (it._lx !== undefined && Math.abs(p.x - it._lx) > 0.05) it._face = p.x > it._lx ? 1 : -1;
@@ -795,7 +795,7 @@ function drawPreview() {
         if (plan) {
           ctx.globalAlpha = .8; drawRoads(plan.newTiles.map(p => ({ c: p.c, r: p.r, tier: autoRoadTier }))); ctx.globalAlpha = 1;
           for (const p of plan.newTiles) { diamondPath(p.c, p.r, 1, 1, 0.12); ctx.fillStyle = 'rgba(159,224,255,.22)'; ctx.fill(); }
-          badgeAt(c, r, 1, `${ROAD_TIERS[autoRoadTier].name} ${plan.newTiles.length}칸 · 💰${plan.newTiles.length * ROAD_TIERS[autoRoadTier].cost}`, '#9fe0ff');
+          badgeAt(c, r, 1, `${ROAD_TIERS[autoRoadTier].name} ${plan.newTiles.length}칸 · 💰${plan.newTiles.length * ROAD_TIERS[autoRoadTier].cost}${ROAD_TIERS[autoRoadTier].rock ? ` · 돌 ${plan.newTiles.length * ROAD_TIERS[autoRoadTier].rock}` : ''}`, '#9fe0ff');
         }
       }
     }
@@ -820,7 +820,7 @@ function drawPreview() {
       if (!ex && isUnlockedTile(c, r)) { ctx.globalAlpha = .75; drawRoads([{ c, r, tier: roadTier }]); ctx.globalAlpha = 1; }
       else if (ex && ex.building.type === 'belt' && ROAD_ORDER.indexOf(roadTier) > ROAD_ORDER.indexOf(roadOf(ex.building))) {
         ctx.globalAlpha = .8; drawRoads([{ c, r, tier: roadTier }]); ctx.globalAlpha = 1;
-        badgeAt(c, r, 1, `⬆ ${ROAD_TIERS[roadTier].name} 💰${ROAD_TIERS[roadTier].cost - ROAD_TIERS[roadOf(ex.building)].cost}`, '#9fe0ff');
+        badgeAt(c, r, 1, `⬆ ${ROAD_TIERS[roadTier].name} ${roadCostText(roadTier, roadOf(ex.building), true)}`, '#9fe0ff');
         return;
       }
     }

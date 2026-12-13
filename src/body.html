@@ -4,7 +4,7 @@
   <div class="start-panel">
     <div class="start-emblem">🏰</div><img class="start-hero" id="start-hero" alt="">
     <h1 class="civ-logo">Civilio</h1>
-    <div class="start-subtitle">KINGDOM BUILDER · v3.10.3 픽셀 영지</div>
+    <div class="start-subtitle">KINGDOM BUILDER · v3.11 픽셀 영지</div>
     <div class="start-divider"></div>
     <p class="start-description">황무지에서 시작해 영지를 발전시키고,<br>생산과 물류를 연결해 강력한 왕국을 건설하세요.</p>
     <div class="start-buttons">
@@ -24,7 +24,7 @@
 
 <div id="topbar">
   <button class="icon-btn" id="btn-drawer" onclick="setDrawer()" title="메뉴">☰</button>
-  <div class="brand"><span class="logo">🏰</span><div><h1 class="civ">Civilio</h1><small id="era-label">v3.10.3 · 🏰 봉건 시대</small></div></div>
+  <div class="brand"><span class="logo">🏰</span><div><h1 class="civ">Civilio</h1><small id="era-label">v3.11 · 🏰 봉건 시대</small></div></div>
   <div id="resources">
     <div class="chip" id="chip-gold" data-tip="gold"><span class="ico">💰</span><div><span class="v" id="res-gold">0</span><span class="s" id="rate-gold">—</span></div></div>
     <div class="chip" id="chip-wheat" data-tip="wheat"><span class="ico">🌾</span><div><span class="v" id="res-wheat">0</span><span class="s" id="rate-wheat">—</span></div></div>
@@ -32,6 +32,7 @@
     <div class="chip" id="chip-ore" data-tip="ore"><span class="ico">⛏️</span><div><span class="v" id="res-ore">0</span><span class="s" id="rate-ore">—</span></div></div>
     <div class="chip" id="chip-gear" data-tip="gear"><span class="ico">⚔️</span><div><span class="v" id="res-gear">0</span><span class="s" id="rate-gear">—</span></div></div>
     <div class="chip" id="chip-wood" data-tip="wood"><span class="ico"><img class="ri" id="ico-wood" alt="목재"></span><div><span class="v" id="res-wood">0</span><span class="s" id="rate-wood">—</span></div></div>
+    <div class="chip" id="chip-stone" data-tip="stone"><span class="ico" id="ico-stone"></span><div><span class="v" id="res-stone">0</span><span class="s" id="rate-stone">—</span></div></div>
     <div class="chip" id="chip-horse" data-tip="horse"><span class="ico">🐴</span><div><span class="v" id="res-horse">0</span><span class="s" id="rate-horse">—</span></div></div>
     <div class="chip" id="chip-pop" data-tip="pop"><span class="ico">👥</span><div><span class="v"><span id="res-pop">0</span><small class="muted" id="res-pop-cap"> / 0</small></span><span class="s" id="res-workers">—</span></div></div>
     <div class="chip" id="chip-army" data-tip="army"><span class="ico">🛡️</span><div><span class="v" id="res-army">0</span><span class="s">병사</span></div></div>
@@ -95,6 +96,7 @@
     </div>
 
     <div class="tab-body active" id="tab-build">
+      <div class="bsearch" id="bsearch"><button class="btn2" id="bsearch-btn" onclick="openBuildSearch()" title="시설 검색 (/) · Esc 또는 빈칸에서 Backspace로 닫기">🔍 <span>검색</span> <kbd>/</kbd></button><input id="build-search" type="search" autocomplete="off" spellcheck="false" placeholder="시설 이름 · 초성 (예: ㅊㅅㅈ)" style="display:none"><span class="muted" id="bsearch-n"></span></div>
       <div class="card" id="advice"><h4 style="font-size:12px;color:var(--gold);margin-bottom:5px">💡 다음에 할 일</h4><ul id="advice-list"></ul></div>
       <div class="sec"><h4>시설 건설 <span>숫자키로 선택 · 우클릭/Q 취소</span></h4>
         <div class="build-grid" id="build-buttons"></div>
@@ -128,8 +130,8 @@
           <button class="btn2 blue" id="btn-soldiermax" onclick="recruitMany('soldier',9999)" title="유휴 영지민 범위 안에서 최대 징집 (시설 인력은 건드리지 않음)">유휴 전부</button>
         </div>
       </div>
-      <div class="sec"><h4>🐎 기병 징집 <span>🐴 1 · ⚔️ 1 · 🍽️ 3 / 명</span></h4>
-        <div class="muted" style="font-size:11px;margin-bottom:6px">기병은 병사 1명이지만 전투력은 2배 — 습격 방어와 영지전 승률에 2배로 계산됩니다. 말은 마구간에서 생산하거나 시장에서 삽니다. 현재 전투력 <b id="cav-power">0</b></div>
+      <div class="sec"><h4>🐎 기병 징집 <span id="cav-cost">🐴 1 · ⚔️ 3 · 🍽️ 6 · 💰 200 / 명</span></h4>
+        <div class="muted" style="font-size:11px;margin-bottom:6px">기병은 병사 1명이지만 전투력은 2배 — 습격 방어와 영지전 승률에 2배로 계산됩니다. 보병보다 비싸지만 <b>마구간·철광산·대장간 1곳마다 금화 -10</b> (최저 40). 말은 마구간에서 생산하거나 시장에서 삽니다. 현재 전투력 <b id="cav-power">0</b></div>
         <div class="btn-row">
           <button class="btn2 blue" id="btn-cav" onclick="recruitCavalry();updateUI(true)">+1</button>
           <button class="btn2 blue" id="btn-cav5" onclick="recruitCavalryMany(5)">+5</button>

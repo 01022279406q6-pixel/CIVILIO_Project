@@ -8,7 +8,7 @@ import numpy as np
 from scipy import ndimage
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_W = 384   # 저장 너비(px) — 4×4 영주성은 더 크게
-BIG = {'ship_liner': 320, 'ship_liner_sunk': 320, 'ship_war': 320, 'ship_war_sunk': 320, 'br_stone': 256, 'br_pontoon': 256, 'top_church': 576, 'top_library': 576, 'top_sawmill': 576, 'top_starFort': 640, 'top_lordCastle': 640, 'top_castleSiege': 640, 'top_market': 512, 'top_smithy': 512}
+BIG = {'ship_liner': 320, 'ship_liner_sunk': 320, 'ship_war': 320, 'ship_war_sunk': 320, 'br_stone': 256, 'br_pontoon': 256, 'top_church': 576, 'top_library': 576, 'top_sawmill': 576, 'top_starFort': 640, 'top_lordCastle': 640, 'top_castleSiege': 640, 'top_market': 512, 'top_smithy': 512, 'top_monastery': 576}
 TOPS = {
     'top_farm':       dict(file='top_farm.webp'),
     'top_potatofarm': dict(file='top_potato.webp'),
@@ -45,6 +45,11 @@ TOPS = {
     'top_warehouse_e': dict(file='top_set10.webp', box=(1133, 72, 1717, 502)),
     'top_hangar':      dict(file='top_set10.webp', box=(283, 596, 867, 1028)),
     'top_library':     dict(file='top_set10.webp', box=(1133, 578, 1719, 1027)),
+    # v3.11 봉건 시대 — top_set11: 채석장 / top_set12: 수도원 / top_set13: 물레방아 · 풍차 (글자 아래 띠는 뺌)
+    'top_quarry':      dict(file='top_set11.webp', box=(262, 277, 1740, 1723)),
+    'top_monastery':   dict(file='top_set12.webp', box=(181, 261, 1824, 1720)),
+    'top_watermill':   dict(file='top_set13.webp', box=(133, 109, 932, 969)),
+    'top_windmill':    dict(file='top_set13.webp', box=(1070, 110, 1868, 969)),
     # 다리 (bridges.webp) — 다리 판만 잘라 강 1칸 + 양쪽 길 반 칸씩 덮음
     'br_stone':        dict(file='bridges.webp', box=(204, 412, 829, 700)),
     'br_pontoon':      dict(file='bridges.webp', box=(1142, 460, 1827, 700)),

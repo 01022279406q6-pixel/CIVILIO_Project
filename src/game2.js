@@ -23,7 +23,7 @@ function refreshSpeedUI() {
 // ── 상태 ───────────────────────────────────────────────
 function defaultState() {
   return {
-    gold: 300, wheat: 20, bread: 10, ore: 20, gear: 10, egg: 0, meat: 0, horse: 0, wood: 60, plank: 0, powder: 0, potato: 0, wool: 0, cloth: 0, foodCredit: 0,
+    gold: 300, wheat: 20, bread: 10, ore: 20, gear: 10, egg: 0, meat: 0, horse: 0, wood: 60, plank: 0, powder: 0, potato: 0, wool: 0, cloth: 0, stone: 40, flour: 0, foodCredit: 0, rentSnap: null, lastRent: 0,   // v3.11 돌·밀가루 · 장원 지대
     contract: null, contractT: 40, putoutAcc: 0, tradeT: 0,   // 중상주의 수출 계약 · 선대제 진행도
     pop: 15, popCap: 30, army: 5, wallHp: WALL_BASE,
     gameOver: false, kingdomEnded: false,
@@ -40,15 +40,15 @@ function defaultState() {
     weather: 'clear', weatherT: 150,   // 날씨: 처음엔 맑음, 남은 시간(초)
     tech: {}, research: null,
     policy: {
-      autoSell: { wheat: false, ore: false, bread: false, gear: false, egg: false, meat: false, horse: false, wood: false, plank: false, powder: false, potato: false, wool: false, cloth: false },
-      reserve: { wheat: 30, ore: 30, bread: 40, gear: 30, egg: 30, meat: 20, horse: 5, wood: 40, plank: 40, powder: 30, potato: 40, wool: 20, cloth: 20 },
+      autoSell: { wheat: false, ore: false, bread: false, gear: false, egg: false, meat: false, horse: false, wood: false, plank: false, powder: false, potato: false, wool: false, cloth: false, stone: false, flour: false },
+      reserve: { wheat: 30, ore: 30, bread: 40, gear: 30, egg: 30, meat: 20, horse: 5, wood: 40, plank: 40, powder: 30, potato: 40, wool: 20, cloth: 20, stone: 40, flour: 20 },
       tariff: 0, putout: true, uniform: false,   // 수입 관세 0~2 · 선대제(유휴 영지민이 양모 → 직물)
       tax: 0,   // 세율 0 징수 안 함 · 1 낮음 · 2 보통 · 3 높음 (재정 국가 연구)
       autoRecruit: false, recruitBreadReserve: 30,
       autoConscript: false, armyTarget: 20,
       autoRepair: false, repairGoldReserve: 1000
     },
-    counters: { produced: { wheat: 0, ore: 0, bread: 0, gear: 0, egg: 0, meat: 0, horse: 0, wood: 0, plank: 0, powder: 0, potato: 0, wool: 0, cloth: 0, gold: 0 }, consumed: { wheat: 0, ore: 0, bread: 0, gear: 0, egg: 0, meat: 0, horse: 0, wood: 0, plank: 0, powder: 0, potato: 0, wool: 0, cloth: 0, gold: 0 } }
+    counters: { produced: { wheat: 0, ore: 0, bread: 0, gear: 0, egg: 0, meat: 0, horse: 0, wood: 0, plank: 0, powder: 0, potato: 0, wool: 0, cloth: 0, stone: 0, flour: 0, gold: 0 }, consumed: { wheat: 0, ore: 0, bread: 0, gear: 0, egg: 0, meat: 0, horse: 0, wood: 0, plank: 0, powder: 0, potato: 0, wool: 0, cloth: 0, stone: 0, flour: 0, gold: 0 } }
   };
 }
 const state = defaultState();
@@ -56,7 +56,7 @@ const state = defaultState();
 const BUILDINGS = {
   belt:      { name: '길',       cost: 5,  color: '#9a8060', icon: '🟫', key: '1', desc: '운송 경로 · 드래그로 연속 건설 · 인구 소모 없음' },
   farm:      { name: '밀 농장',   cost: 30, color: '#8c7a36', icon: '🌾', key: '2', desc: '영지민 1 · 3초마다 밀 1 → 빵집', },
-  bakery:    { name: '빵집',     cost: 50, color: '#b56533', icon: '🍞', key: '3', desc: '영지민 1 · 밀 2 → 빵 1 (5초) → 영주성·창고' },
+  bakery:    { name: '빵집',     cost: 50, color: '#b56533', icon: '🍞', key: '3', desc: '영지민 1 · 밀가루 1 → 빵 1 (4초) · 밀가루가 없으면 밀 2 → 빵 1 (5초, 손절구) → 영주성·창고' },
   mine:      { name: '철광산',   cost: 40, color: '#4d5661', icon: '⛏️', key: '4', desc: '영지민 1 · 3초마다 철광석 1 → 대장간' },
   smithy:    { name: '대장간',   cost: 70, wood: 10, color: '#7a3b3b', icon: '⚔️', key: '5', desc: '영지민 1 · 철광석 2 → 무구 1 (5초) → 영주성·창고' },
   market:    { name: '시장',     cost: 60, wood: 10, color: '#2e6b4e', icon: '💰', key: '6', desc: '영지민 1 · 판매 활성화 (자동 판매 거점)' },
@@ -65,6 +65,11 @@ const BUILDINGS = {
   pigsty:    { name: '돼지 농장', cost: 70, wood: 8, color: '#8a5a4a', icon: '🐖', key: '⇧2', desc: '영지민 1 · 사료 밀 2 → 고기 1 (7초) → 영주성·창고 (식량 2)' },
   lumber:    { name: '벌목장',   cost: 35, color: '#7a5a34', icon: `<img class="ri" src="${ART.lumber.src}" alt="벌목장">`, key: '⇧4', desc: '영지민 1 · 숲 가장자리(잠긴 땅 2칸 이내)에만 · 4초마다 목재 1 → 영주성·창고' },
   stable:    { name: '마구간',   cost: 70, wood: 10, color: '#6a4a30', icon: '🐴', key: '⇧3', desc: '영지민 1 · 밀 2 → 말 1 (15초) → 영주성·창고 · 기병 징집·교역용' },
+  // ── v3.11 봉건 시대 추가 ──
+  quarry:    { name: '채석장',   cost: 45, wood: 10, color: '#8a867b', icon: STONE_ICON, key: 'G', fp: 2, desc: '영지민 1 · 5초마다 돌 1 → 영주성·창고 · 돌길·포장도로·성벽 수리·석공술·수도원 재료' },
+  watermill: { name: '물레방아', cost: 60, wood: 15, color: '#6a7a8a', icon: '💧', key: 'U', fp: 2, desc: '영지민 1 · <b>영지 사이 강가에만</b> (한 줄이 강 위) · 밀 2 → 밀가루 2 (3초) → 빵집 · 빻을 때마다 영주 사용료 금화 +1' },
+  windmill:  { name: '풍차',     cost: 90, wood: 20, stone: 10, color: '#c9b98a', icon: '🌬️', key: 'I', fp: 2, desc: '영지민 1 · 어디든 · 밀 2 → 밀가루 2 (5초) → 빵집 · 빻을 때마다 영주 사용료 금화 +1 (12세기 유럽 보급)' },
+  monastery: { name: '수도원',   cost: 400, wood: 30, stone: 40, color: '#8a8478', icon: '✝️', key: 'O', fp: 3, desc: '영지민 1 · <b>영지마다 1곳</b> · 연구 속도 +5% · 민심 +0.5 (15초마다, 초기 근대부터) · 필사와 기도 — 성당의 전 단계' },
   warehouse: { name: '창고',     cost: 80, wood: 15, color: '#6b5434', icon: '📦', key: '8', desc: '중앙 저장소 · 생산품 수납 · 연결된 공방에 원료 반출', tech: 'storage' },
   // ── 초기 근대 (era: 이 시대부터 건설 메뉴에 나타남) ──
   sawmill:   { name: '풍차 제재소', cost: 220, wood: 40, color: '#8a6a3a', icon: '🌬️', key: '⇧5', era: 'early_modern', tech: 'windsaw', desc: '영지민 1 · 목재 2 → 판자 3 (4초) · 1594년 네덜란드 풍력 제재소 — 손톱질보다 약 30배 빠름' },
@@ -78,8 +83,8 @@ const BUILDINGS = {
 // ── 길 등급 ── speed: 등급별 운반 속도 배율 (흙길 1.0 · 돌길 1.4 · 포장도로 1.8)
 const ROAD_TIERS = {
   dirt:  { name: '흙길',     cost: 5,  speed: 1.0, short: '흙', desc: '값싸게 빨리 까는 기본 길' },
-  stone: { name: '돌길',     cost: 15, speed: 1.4, short: '돌', desc: '자갈을 박아 넣은 튼튼한 길' },
-  paved: { name: '포장도로', cost: 30, speed: 1.8, short: '포장', desc: '경계석을 두른 다듬은 돌 포장길' }
+  stone: { name: '돌길',     cost: 10, rock: 1, speed: 1.4, short: '돌', desc: '자갈을 박아 넣은 튼튼한 길 · 칸마다 돌 1' },
+  paved: { name: '포장도로', cost: 20, rock: 2, speed: 1.8, short: '포장', desc: '경계석을 두른 다듬은 돌 포장길 · 칸마다 돌 2' }
 };
 const ROAD_ORDER = ['dirt', 'stone', 'paved'];
 let roadTier = 'dirt';
@@ -91,7 +96,7 @@ function setRoadTier(t, quiet) {
   if (typeof settings !== 'undefined') { settings.roadTier = t; saveSettings(); }
   if (document.getElementById('build-buttons')?.children.length) { initBuildMenu(); document.querySelectorAll('.bbtn').forEach(b => b.classList.toggle('active', b.dataset.tool === state.selectedTool)); }
   if (typeof refreshModeHud === 'function') refreshModeHud();
-  if (!quiet) toast(`🛤️ ${ROAD_TIERS[t].name} 선택 · 💰${ROAD_TIERS[t].cost}/칸`);
+  if (!quiet) toast(`🛤️ ${ROAD_TIERS[t].name} 선택 · ${roadCostText(t)}/칸`);
 }
 // 자동 도로가 까는 길 등급 (기본 흙길 · 수동 길 등급과 별도로 저장)
 let autoRoadTier = 'dirt';
@@ -100,7 +105,7 @@ function setAutoRoadTier(t, quiet) {
   autoRoadTier = t;
   if (typeof settings !== 'undefined') { settings.autoRoadTier = t; saveSettings(); }
   if (typeof refreshModeHud === 'function') refreshModeHud();
-  if (!quiet) toast(`🛣️ 자동 도로: ${ROAD_TIERS[t].name} · 💰${ROAD_TIERS[t].cost}/칸`);
+  if (!quiet) toast(`🛣️ 자동 도로: ${ROAD_TIERS[t].name} · ${roadCostText(t)}/칸`);
 }
 function cycleAutoRoadTier() { setAutoRoadTier(ROAD_ORDER[(ROAD_ORDER.indexOf(autoRoadTier) + 1) % ROAD_ORDER.length]); }
 function cycleRoadTier() { setRoadTier(ROAD_ORDER[(ROAD_ORDER.indexOf(roadTier) + 1) % ROAD_ORDER.length]); }
@@ -110,19 +115,20 @@ function upgradeRoad(c, r, tier, quiet) {
   if (!h || h.building.type !== 'belt') return false;
   const cur = roadOf(h.building);
   if (ROAD_ORDER.indexOf(tier) <= ROAD_ORDER.indexOf(cur)) return false;
-  const diff = ROAD_TIERS[tier].cost - ROAD_TIERS[cur].cost;
-  if (state.gold < diff) { if (!quiet) notify(`금화가 부족합니다. (필요 💰${diff})`, 'warn', true); return false; }
+  const diff = ROAD_TIERS[tier].cost - ROAD_TIERS[cur].cost, rock = (ROAD_TIERS[tier].rock || 0) - (ROAD_TIERS[cur].rock || 0);   // v3.11 돌
+  if (state.gold < diff || (state.stone || 0) < rock) { if (!quiet) notify(`${state.gold < diff ? '금화' : '돌'}가 부족합니다. (필요 ${roadCostText(tier, cur)})`, 'warn', true); return false; }
   state.gold -= diff; state.counters.consumed.gold += diff;
+  if (rock > 0) { state.stone -= rock; state.counters.consumed.stone += rock; }
   h.building.road = tier;
   if (!quiet) { addFloatingText(c, r, `${ROAD_TIERS[tier].name} -${diff}💰`, '#ffd166'); renderInspector(); }
   return true;
 }
-const BUILD_ORDER = ['belt', 'farm', 'bakery', 'mine', 'smithy', 'market', 'house', 'warehouse', 'coop', 'pigsty', 'stable', 'lumber', 'sawmill', 'powdermill', 'printshop', 'potatofarm', 'sheepfarm', 'weaver', 'townhouse'];
-const WORKER_BUILDING_TYPES = new Set(['farm', 'bakery', 'mine', 'smithy', 'market', 'coop', 'pigsty', 'stable', 'lumber', 'sawmill', 'powdermill', 'printshop', 'potatofarm', 'sheepfarm', 'weaver']);
+const BUILD_ORDER = ['belt', 'farm', 'bakery', 'mine', 'smithy', 'market', 'house', 'warehouse', 'coop', 'pigsty', 'stable', 'lumber', 'quarry', 'watermill', 'windmill', 'monastery', 'sawmill', 'powdermill', 'printshop', 'potatofarm', 'sheepfarm', 'weaver', 'townhouse'];
+const WORKER_BUILDING_TYPES = new Set(['farm', 'bakery', 'mine', 'smithy', 'market', 'coop', 'pigsty', 'stable', 'lumber', 'sawmill', 'powdermill', 'printshop', 'potatofarm', 'sheepfarm', 'weaver', 'quarry', 'watermill', 'windmill', 'monastery']);
 const STORAGE_TYPES = new Set(['lordCastle', 'warehouse']);
 // Civilio 회의록 "인력 회수 우선순위": 유휴 → 일반 제작(공방) → 일반 채취 → 식량 생산 순으로 회수
 // = 배정은 그 반대 순서. 값이 작을수록 먼저 배정(나중에 회수).
-const STAFF_RANK = { farm: 0, bakery: 0, coop: 0, pigsty: 0, mine: 1, smithy: 2, stable: 2, lumber: 1, market: 3, sawmill: 2, powdermill: 2, printshop: 3, potatofarm: 0, sheepfarm: 1, weaver: 2 };
+const STAFF_RANK = { farm: 0, bakery: 0, coop: 0, pigsty: 0, mine: 1, smithy: 2, stable: 2, lumber: 1, market: 3, sawmill: 2, powdermill: 2, printshop: 3, potatofarm: 0, sheepfarm: 1, weaver: 2, quarry: 1, watermill: 0, windmill: 0, monastery: 3 };
 const PRIO_LABEL = { 2: '높음', 1: '보통', 0: '낮음', '-1': '가동 중지' };
 
 const TECHS = [
@@ -131,16 +137,16 @@ const TECHS = [
     automates: '시설별 스택 관리 → 중앙 저장 체계' },
   { id: 'cart', icon: '🛒', name: '수레', cost: { gold: 300, gear: 5 }, time: 40,
     gives: '운송 속도 +60% · 스택 반출 속도 향상', automates: '도보 운반 → 수레 운반' },
-  { id: 'horsecart', icon: '🐎', name: '말 수레', cost: { gold: 450, horse: 6 }, time: 45, req: ['cart'],
-    gives: '돌길·포장도로에서 말이 수레를 끌어 운반 속도 +35% (흙길 +10%)', automates: '사람이 끄는 수레 → 말이 끄는 수레' },
+  { id: 'horsecart', icon: '🐎', name: '말 목사리', cost: { gold: 450, horse: 6 }, time: 45, req: ['cart'],
+    gives: '말 목사리를 채워 말이 숨막히지 않고 무거운 수레를 끎 — 돌길·포장도로 운반 속도 +35% (흙길 +10%)', automates: '사람이 끄는 수레 → 말이 끄는 수레 (10~12세기 말 목사리 보급)' },
   { id: 'roads', icon: '🛣️', name: '도로망', cost: { gold: 400 }, time: 45, req: ['cart'],
     gives: '자동 도로 연결 도구 (9) — 두 시설을 클릭하면 최단 도로 자동 부설', automates: '길을 한 칸씩 까는 작업 → 경로 자동 설정' },
   { id: 'writing', icon: '📜', name: '문자와 장부', cost: { gold: 350 }, time: 40,
     gives: '자동 판매 정책 — 보호량 초과분을 시장이 자동 판매', automates: '수동 판매 클릭 → 판매 정책' },
   { id: 'labor', icon: '👷', name: '길드 제도', cost: { gold: 500, bread: 20 }, time: 50, req: ['writing'],
     gives: '자동 모집 정책 — 식량 보호량을 지키며 주택 여유만큼 모집', automates: '모집 버튼 연타 → 길드가 도제를 받아 조건부 자동 모집 (중세 동업 조합)' },
-  { id: 'masonry', icon: '🧱', name: '석공술', cost: { gold: 600 }, time: 50,
-    gives: '성벽 수리량 2배 (HP +100) · 자동 수리 정책', automates: '성벽 수리 → 금화 보호량 기준 자동 수리' },
+  { id: 'masonry', icon: '🧱', name: '석공술', cost: { gold: 400, stone: 60 }, time: 50,
+    gives: '성벽 수리량 2배 (HP +100) · 자동 수리 정책 (수리마다 금화와 돌)', automates: '성벽 수리 → 금화 보호량 기준 자동 수리' },
   { id: 'conscription', icon: '🛡️', name: '봉건 징집', cost: { gold: 800, gear: 20 }, time: 60, req: ['labor'],
     gives: '자동 징집 정책 — 목표 병력 자동 유지 (시설 인력은 보호)', automates: '징집 버튼 → 봉신의 군역으로 목표 병력 유지' },
   // ── 시대 연구: 그 시대의 영지를 모두 차지하면 나타남. 3종을 모두 마치면 "시대 과제(모든 시설 개량)"가 내려온다 ──
@@ -274,6 +280,8 @@ function footprintValid(c, r, type, ignoreBuilding = null) {
   const s = buildingFootprint(type);
   if (type === 'lumber' && !nearForest(c, r, type)) return false;
   if (type === 'port' && !nearSea(c, r, type)) return false;   // v3.10 항구는 바닷가에만
+  if (type === 'watermill') return watermillValid(c, r, ignoreBuilding);   // v3.11 물레방아: 강가 (한 줄은 강 위)
+  if (type === 'monastery' && monasteryTaken(c, r, ignoreBuilding)) return false;   // v3.11 수도원: 영지마다 1곳
   for (let y = r; y < r + s.h; y++) for (let x = c; x < c + s.w; x++) {
     if (!isUnlockedTile(x, y)) return false;
     const o = getBuildingAt(x, y);
@@ -285,18 +293,21 @@ function buildBlockReason(type) {
   const info = BUILDINGS[type];
   if (!info) return '';
   if (info.tech && !hasTech(info.tech)) return `🔒 ${TECH_BY_ID[info.tech].name} 연구 필요`;
+  if (type === 'church' && !buildingsList.some(e => e.b.type === 'monastery')) return '수도원이 먼저 있어야 함 (성당은 수도원의 다음 단계)';   // v3.11
   if (type === 'house' && state.popCap >= getMaxPopCap()) return '인구 한도 최대치 — 고급 주택은 상한을 늘림';   // v3.10.2 고급 주택은 상한 자체를 늘리므로 막지 않음
   if (WORKER_BUILDING_TYPES.has(type) && unassignedWorkers() < 1) return '유휴 영지민 부족';
   if (state.gold < info.cost) return '금화 부족';
   if (info.wood && state.wood < info.wood) return `목재 부족 (필요 ${info.wood})`;
   if (info.plank && state.plank < info.plank) return `판자 부족 (필요 ${info.plank})`;
   if (info.cloth && state.cloth < info.cloth) return `직물 부족 (필요 ${info.cloth})`;
+  if (info.stone && (state.stone || 0) < info.stone) return `돌 부족 (필요 ${info.stone})`;   // v3.11
+  if (type === 'belt' && (ROAD_TIERS[roadTier].rock || 0) > (state.stone || 0)) return `돌 부족 (${ROAD_TIERS[roadTier].name} 칸마다 ${ROAD_TIERS[roadTier].rock})`;
   return '';
 }
 function placeBuilding(c, r, type, dir = 0, free = false, quiet = false) {
   if (BUILDINGS[type] && BUILDINGS[type].bridge) return placeBridge(c, r, BUILDINGS[type].bridge, quiet);   // v3.8 교량·가교 (강 위)
-  if (!isUnlockedTile(c, r)) return false;
-  if (!footprintValid(c, r, type)) return false;
+  if (!isUnlockedTile(c, r) && type !== 'watermill') return false;   // v3.11 물레방아는 왼쪽 위 칸이 강일 수 있음
+  if (!footprintValid(c, r, type)) { if (!quiet && !free) placeHint(c, r, type); return false; }
   const info = BUILDINGS[type];
   if (!info) return false;
   if (!free) {
@@ -310,6 +321,8 @@ function placeBuilding(c, r, type, dir = 0, free = false, quiet = false) {
     if (info.wood) { state.wood -= info.wood; state.counters.consumed.wood += info.wood; }
     if (info.plank) { state.plank -= info.plank; state.counters.consumed.plank += info.plank; }
     if (info.cloth) { state.cloth -= info.cloth; state.counters.consumed.cloth += info.cloth; }
+    if (info.stone) { state.stone -= info.stone; state.counters.consumed.stone += info.stone; }   // v3.11
+    if (type === 'belt' && ROAD_TIERS[roadTier].rock) { state.stone -= ROAD_TIERS[roadTier].rock; state.counters.consumed.stone += ROAD_TIERS[roadTier].rock; }
   }
   if (!free && typeof playSfx === 'function') playSfx('click', type === 'belt' ? 0.55 : 1);
   grid[r][c] = { type, footprintW: buildingFootprint(type).w, footprintH: buildingFootprint(type).h, dir, progress: 0, buffer: 0, cycle: 0 };
@@ -322,7 +335,7 @@ function placeBuilding(c, r, type, dir = 0, free = false, quiet = false) {
   return true;
 }
 function removeBuilding(c, r, quiet = false) {
-  if (!isUnlockedTile(c, r) && !(grid[r] && grid[r][c] && grid[r][c].bridge)) return false;
+  if (!isUnlockedTile(c, r) && !(grid[r] && grid[r][c] && grid[r][c].bridge) && getBuildingAt(c, r)?.building.type !== 'watermill') return false;
   const found = getBuildingAt(c, r);
   if (!found) return false;
   const b = found.building;
@@ -504,7 +517,7 @@ function findRoute(c, r, source, targetTypes) {
   routeCache.set(cacheKey, result);
   return result;
 }
-const SET_BAKERY = new Set(['bakery', 'stable', 'coop', 'pigsty']);   // 밀 → 빵집·마구간·양계장·돼지 농장(사료)
+const SET_BAKERY = new Set(['bakery', 'stable', 'coop', 'pigsty', 'watermill', 'windmill']);   // 밀 → 빵집·마구간·양계장·돼지 농장(사료) · v3.11 방앗간
 const SET_SMITHY = new Set(['smithy']);
 const FEED_CAP = 6;
 const FEED_LABEL = { 1: '▲ 높음', 0: '보통', '-1': '▼ 낮음' };
@@ -555,7 +568,7 @@ function rawRoute(b, c, r) {
   const all = findAllRoutes(c, r, b, b.type === 'farm' ? SET_BAKERY : SET_SMITHY);
   // 원료 우선순위(높음 1 · 보통 0 ·낮음 −1)가 높은 곳 먼저, 같으면 가까운 곳 먼저. 가득 찬(6개) 곳은 건너뜀
   const order = all.filter(t => prioOf(t.b) >= 0).sort((a, z) => feedPrioOf(z.b) - feedPrioOf(a.b));
-  const want = order.find(t => (+t.b.buffer || 0) < FEED_CAP);
+  const want = order.find(t => (+t.b.buffer || 0) < FEED_CAP && !(t.b.type === 'bakery' && (+t.b.altBuf || 0) >= 2));   // v3.11 밀가루를 받는 빵집엔 밀을 덜 보냄
   if (want) return { route: want.path, toStorage: false };
   if (all.length && !hasTech('storage')) return { route: all[0].path, toStorage: false };
   const primary = all.length ? all[0].path : null;

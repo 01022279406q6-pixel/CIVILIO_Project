@@ -227,7 +227,7 @@ function drawTopBuilding(type, c, r, opts = {}) {
   if (ak && sprites[ak]) {
     const a = ART[ak], img = sprites[ak], k = s.w * TILE_P / a.span, w = img.width * k, h = img.height * k, x0 = p.x - a.ax * k, y0 = p.y - a.ay * k;
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
-    const flip = type === 'house' && (c * 7 + r * 5) % 2 === 1;   // 주택은 좌우 반전으로 변화
+    const flip = (type === 'house' && (c * 7 + r * 5) % 2 === 1) || (type === 'watermill' && watermillFlip(c, r));   // 주택은 좌우 반전으로 변화 · v3.11 물레방아는 강 쪽으로
     if (flip) { ctx.save(); ctx.translate(p.x, 0); ctx.scale(-1, 1); ctx.drawImage(img, -a.ax * k, y0, w, h); ctx.restore(); }
     else ctx.drawImage(img, x0, y0, w, h);
     ctx.imageSmoothingEnabled = false;

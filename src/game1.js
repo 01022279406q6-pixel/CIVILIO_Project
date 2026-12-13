@@ -6,7 +6,7 @@
 //  · Civilio 방향(창고 중심 저장, 기아 규칙, 인력 회수 우선순위,
 //    단축키 체계, 상위 지도·통계·기술 발전도, 자동화의 자동화)을 접목
 // =====================================================================
-const GAME_VERSION = 'v3.10.3';
+const GAME_VERSION = 'v3.11';
 const SAVE_KEY_AUTO = 'kingdomBuilder.autosave';
 const SAVE_KEY_SLOT = n => 'kingdomBuilder.slot' + n;
 
@@ -54,11 +54,11 @@ const WAVE_INTERVAL = 45;
 const WALL_BASE = 1000;
 // 능보식 요새(별 모양 성채)로 개축하면 성벽 내구도 2배
 function wallMax() { return WALL_BASE * (state.starFort ? 2 : 1); }
-const REPAIR_COST = 350, REPAIR_WOOD = 25;   // 성벽 수리: 금화 + 목재
-const SELL_PRICE = { wheat: 6, ore: 10, bread: 14, gear: 30, egg: 5, meat: 18, horse: 70, wood: 5, plank: 8, powder: 30, potato: 7, wool: 6, cloth: 30 };
+const REPAIR_COST = 300, REPAIR_STONE = 20;   // 성벽 수리: 금화 + 돌 (v3.11 목재 → 채석장의 돌)
+const SELL_PRICE = { wheat: 6, ore: 10, bread: 14, gear: 30, egg: 5, meat: 18, horse: 70, wood: 5, plank: 8, powder: 30, potato: 7, wool: 6, cloth: 30, stone: 4, flour: 9 };
 // ── 축산물 (v2.4) · 시장 교역 ──
 const LIVESTOCK = ['egg', 'meat', 'horse'];                       // 양계장 · 돼지 농장 · 마구간 생산품
-const GOODS = ['wheat', 'ore', 'bread', 'gear', 'egg', 'meat', 'horse', 'wood', 'plank', 'powder', 'potato', 'wool', 'cloth'];   // 판자·화약·감자·양모·직물: 초기 근대
+const GOODS = ['wheat', 'ore', 'bread', 'gear', 'egg', 'meat', 'horse', 'wood', 'plank', 'powder', 'potato', 'wool', 'cloth', 'stone', 'flour'];   // 판자·화약·감자·양모·직물: 초기 근대 · 돌·밀가루: v3.11 봉건
 const BUY_PRICE = { egg: 9, meat: 32, horse: 120 };               // 시장에서 금화로 구매
 const HIRE_COST = { egg: 12, meat: 5, horse: 1 };                 // 이만큼 내주면 영지민 1명 합류 (인력 교환)
 // 식량 가치 — 15초마다 인구 10명당 식량 1 을 먹음. 값싼 것부터 소비 (달걀 → 빵 → 고기)
@@ -73,6 +73,11 @@ const PLANK_SVG = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' vi
 const PLANK_ICON = `<img class="ri" src="${PLANK_SVG}" alt="판자">`;
 const POWDER_SVG = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'><path fill='%23241a12' d='M4 2h8v1h1v10h-1v1H4v-1H3V3h1z'/><path fill='%237a5130' d='M4 3h8v10H4z'/><path fill='%239b6a3e' d='M5 3h2v10H5z'/><path fill='%23555b63' d='M4 5h8v1H4zM4 10h8v1H4z'/><path fill='%23111' d='M6 1h4v2H6z'/><path fill='%23e8e0c8' d='M7 7h2v2H7z'/><path fill='%23ffcc55' d='M10 0h1v1h-1z'/></svg>";
 const POWDER_ICON = `<img class="ri" src="${POWDER_SVG}" alt="화약">`;
+// v3.11 돌(다듬은 석재 블록) · 밀가루(자루) 픽셀 아이콘 — 🪨 이모지는 오래된 글꼴에서 네모로 보여 SVG
+const STONE_SVG = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'><path fill='%232a2622' d='M1 8h7v7H1zM8 8h7v7H8zM4 2h8v6H4z'/><path fill='%23a9a397' d='M2 9h5v5H2zM9 9h5v5H9zM5 3h6v4H5z'/><path fill='%23cfc9bb' d='M2 9h5v1H2zM9 9h5v1H9zM5 3h6v1H5z'/><path fill='%23847e72' d='M2 13h5v1H2zM9 13h5v1H9zM5 6h6v1H5z'/></svg>";
+const STONE_ICON = `<img class="ri" src="${STONE_SVG}" alt="돌">`;
+const FLOUR_SVG = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'><path fill='%233a2e1e' d='M5 1h6v2h1v1h1v2h1v8h-1v1H3v-1H2V6h1V4h1V3h1z'/><path fill='%23f2ead6' d='M4 5h8v9H4zM6 2h4v3H6z'/><path fill='%23d6c9a8' d='M4 12h8v2H4zM7 2h2v1H7z'/><path fill='%23c79a4a' d='M5 4h6v1H5z'/><path fill='%23e8c36a' d='M6 8h1v3H6zM8 7h1v4H8zM10 8h1v3h-1z'/></svg>";
+const FLOUR_ICON = `<img class="ri" src="${FLOUR_SVG}" alt="밀가루">`;
 const RES = {
   gold:  { icon: '💰', name: '금화' },
   wheat: { icon: '🌾', name: '밀' },
@@ -87,9 +92,11 @@ const RES = {
   powder:{ icon: POWDER_ICON, name: '화약' },
   potato:{ icon: '🥔', name: '감자' },
   wool:  { icon: '🐑', name: '양모' },
-  cloth: { icon: '🧶', name: '직물' }
+  cloth: { icon: '🧶', name: '직물' },
+  stone: { icon: STONE_ICON, name: '돌' },
+  flour: { icon: FLOUR_ICON, name: '밀가루' }
 };
-const ITEM_COLORS = { wheat: '#f2d36b', ore: '#9fb3c8', bread: '#e39b5a', gear: '#ff7b7b', egg: '#f4efe0', meat: '#d9776b', horse: '#a8744a', wood: '#9a6b3c', plank: '#d9b27a', powder: '#4a4a52', potato: '#c8a56a', wool: '#f2efe6', cloth: '#b84a3a' };
+const ITEM_COLORS = { wheat: '#f2d36b', ore: '#9fb3c8', bread: '#e39b5a', gear: '#ff7b7b', egg: '#f4efe0', meat: '#d9776b', horse: '#a8744a', wood: '#9a6b3c', plank: '#d9b27a', powder: '#4a4a52', potato: '#c8a56a', wool: '#f2efe6', cloth: '#b84a3a', stone: '#a9a397', flour: '#f2ead6' };
 
 function getEstateOrigin(index) {
   const [gx, gy] = ESTATE_POSITIONS[index] || ESTATE_POSITIONS[0];

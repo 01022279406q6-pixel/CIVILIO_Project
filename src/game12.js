@@ -11,7 +11,7 @@ const LIBRARY = { per: 0.2, max: 3 };   // 일하는 도서관 1곳당 연구 �
 
 Object.assign(BUILDINGS, {
   church:  { name: '성당',   cost: 900,  plank: 60, color: '#8a8478', icon: '⛪', key: '⇧[', era: 'enlightenment', fp: 3,
-    desc: `영지민 1 · 곳마다 15초에 민심 +${CHURCH.per} (최대 ${CHURCH.max}곳) · 교구 성당 — 위로와 구호` },
+    desc: `영지민 1 · 곳마다 15초에 민심 +${CHURCH.per} (최대 ${CHURCH.max}곳) · 교구 성당 — 위로와 구호 · 수도원이 1곳 이상 있어야 함 (v3.11)` },
   hangar:  { name: '격납고', cost: 700,  plank: 50, color: '#6b5a3a', icon: '🐎', key: '⇧]', era: 'enlightenment', fp: 2,
     desc: `영지민 1 · 곳마다 운송 속도 +${HANGAR.per * 100}% (최대 ${HANGAR.max}곳) · 역마차·짐마차 차고` },
   library: { name: '도서관', cost: 1200, plank: 40, color: '#b8a07a', icon: '📚', key: '⇧\\', era: 'enlightenment', fp: 3,
@@ -153,7 +153,7 @@ TECHS.push(
 for (const t of TECHS) TECH_BY_ID[t.id] = t;
 BUILDINGS.church.tech = 'reformation'; BUILDINGS.library.tech = 'encyclopedia'; BUILDINGS.hangar.tech = 'coaching';
 Object.assign(BUILDINGS.bridge_stone, { tech: 'civil_eng', era: 'enlightenment' });
-const TECH_EN = { storage: 'Storage', cart: 'Cart', horsecart: 'Horse Cart', roads: 'Road Network', writing: 'Writing & Ledgers', labor: 'Guilds', masonry: 'Masonry',
+const TECH_EN = { storage: 'Storage', cart: 'Cart', horsecart: 'Horse Collar', roads: 'Road Network', writing: 'Writing & Ledgers', labor: 'Guilds', masonry: 'Masonry',
   conscription: 'Feudal Levy', gunpowder: 'Gunpowder', printing: 'Printing', navigation: 'Navigation', banking: 'Banking & Credit', manufactory: 'Manufactory', science: 'Scientific Revolution',
   windsaw: 'Wind Sawmill', powder_works: 'Powder Works', pike_shot: 'Pike & Shot', press: 'Printing House', bastion: 'Bastion Fort', fiscal: 'Fiscal State', potato: 'New World Crops',
   putting_out: 'Putting-out System', mercantile: 'Mercantilism', drill: 'Dutch Drill', artillery: 'Cannon Founding', longnav: 'Ocean Navigation', electricity: 'Steam Engine',

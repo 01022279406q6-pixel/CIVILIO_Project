@@ -17,10 +17,12 @@ function drainStack(b, stackKey, kind, route, dt) {
 // 가공 시설: 원료 2 → 생산품 1
 const LUMBER_T = 4;
 // [생산품, 주기(초), 배율 함수] — 저장소까지 길이 필요
-const RAW_TO_STORAGE = { lumber: ['wood', LUMBER_T], potatofarm: ['potato', 4, () => potatoFarmMult()], sheepfarm: ['wool', 6] };
+const RAW_TO_STORAGE = { lumber: ['wood', LUMBER_T], potatofarm: ['potato', 4, () => potatoFarmMult()], sheepfarm: ['wool', 6], quarry: ['stone', 5] };   // v3.11 채석장
 // 가공 시설: 원료 need개 → 생산품 n개 (t초). 양계장·돼지 농장은 밀을 사료로 쓴다
 const PROCESSORS = {
-  bakery: { input: 'wheat', need: 2, output: 'bread', n: 1, t: 5 },
+  bakery: { input: 'wheat', need: 2, output: 'bread', n: 1, t: 5, alt: { input: 'flour', need: 1, t: 4 } },   // v3.11 밀가루가 있으면 밀가루 1 → 빵 1 (4초)
+  watermill: { input: 'wheat', need: 2, output: 'flour', n: 2, t: 3, fee: 1 },   // v3.11 물레방아 (강가) · 빻을 때 사용료
+  windmill:  { input: 'wheat', need: 2, output: 'flour', n: 2, t: 5, fee: 1 },   // v3.11 풍차
   smithy: { input: 'ore',   need: 2, output: 'gear',  n: 1, t: 5 },
   stable: { input: 'wheat', need: 2, output: 'horse', n: 1, t: 15 },
   coop:   { input: 'wheat', need: 1, output: 'egg',   n: 2, t: 8 },
@@ -50,28 +52,35 @@ function productionTick(b, c, r, dt, staffed) {
     drainStack(b, stackKey, kind, route, dt);
     setStatus(b, route ? 'ok' : 'noroute');
   } else if (PROCESSORS[b.type]) {
-    const { input, output, t: ptime, need, n } = PROCESSORS[b.type];
+    const P0 = PROCESSORS[b.type], { output, n, alt, fee } = P0;
     const stackKey = output + 'Stack';
-    const outRoute = storageRoute(b, c, r);
+    const storeRoute = storageRoute(b, c, r);
+    const outRoute = output === 'flour' ? (flourRoute(b, c, r) || storeRoute) : storeRoute;   // v3.11 밀가루는 빵집으로 먼저
     // 저장시설 기술: 저장소(영주성·창고)와 도로로 연결되어 있으면 중앙 재고의 원료를 꺼내 씀
-    if (hasTech('storage') && (b.buffer || 0) < Math.max(2, need) && state[input] >= 1 && outRoute) {
-      b.pullT = (b.pullT || 0) + dt;
-      if (b.pullT >= 0.5) { b.pullT = 0; state[input] -= 1; b.buffer = (b.buffer || 0) + 1; }
+    if (alt && hasTech('storage') && (b.altBuf || 0) < Math.max(2, alt.need) && state[alt.input] >= 1 && storeRoute) {   // v3.11 빵집: 밀가루 먼저
+      b.pullA = (b.pullA || 0) + dt;
+      if (b.pullA >= 0.5) { b.pullA = 0; state[alt.input] -= 1; b.altBuf = (b.altBuf || 0) + 1; }
     }
-    if ((b.buffer || 0) >= need) {
+    const useAlt = alt && (b.altBuf || 0) >= alt.need, R0 = useAlt ? alt : P0, { input, t: ptime, need } = R0, bufKey = useAlt ? 'altBuf' : 'buffer';
+    if (!useAlt && hasTech('storage') && (b.buffer || 0) < Math.max(2, P0.need) && state[P0.input] >= 1 && storeRoute && !(alt && state[alt.input] >= 1)) {
+      b.pullT = (b.pullT || 0) + dt;
+      if (b.pullT >= 0.5) { b.pullT = 0; state[P0.input] -= 1; b.buffer = (b.buffer || 0) + 1; }
+    }
+    if ((b[bufKey] || 0) >= need) {
       b.progress += dt / ptime * lvlMult(b); // 빵·무구 5초 (원본) · 말 15초 · 달걀 8초 · 고기 7초
       if (b.progress >= 1) {
-        b.buffer -= need; b.progress = 0; b.cycle = (b.cycle || 0) + 1;
+        b[bufKey] -= need; b.progress = 0; b.cycle = (b.cycle || 0) + 1;
         C[input] += need; P[output] += n;
         b[stackKey] = (+b[stackKey] || 0) + n;
+        if (fee) { state.gold += fee; P.gold += fee; }   // v3.11 방앗간 사용료 (영주의 방앗간 독점권)
       }
     }
     drainStack(b, stackKey, output, outRoute, dt);
-    if ((b.buffer || 0) < need && !(b.progress > 0)) setStatus(b, 'wait');
+    if ((b[bufKey] || 0) < need && !(b.progress > 0)) setStatus(b, 'wait');
     else setStatus(b, outRoute ? 'ok' : 'noroute');
   } else if (b.type === 'foundry') {
     foundryTick(b, c, r, dt);
-  } else if (b.type === 'market' || b.type === 'printshop' || b.type === 'drillground' || b.type === 'church' || b.type === 'hangar' || b.type === 'library') {
+  } else if (b.type === 'market' || b.type === 'printshop' || b.type === 'drillground' || b.type === 'church' || b.type === 'hangar' || b.type === 'library' || b.type === 'monastery') {
     setStatus(b, 'ok');
   }
 }
@@ -101,6 +110,7 @@ function moveItems(dt) {
       continue;
     }
     if (b && PROCESSORS[b.type] && PROCESSORS[b.type].input === it.kind) b.buffer = (b.buffer || 0) + 1;
+    else if (b && PROCESSORS[b.type] && PROCESSORS[b.type].alt && PROCESSORS[b.type].alt.input === it.kind) b.altBuf = (b.altBuf || 0) + 1;   // v3.11 빵집 ← 밀가루
     else if (RES[it.kind]) depositGood(it.kind, c, r); // 영주성·창고·기타 → 중앙 재고 (신대륙은 식민지 창고 → 여객선이 본국으로)
     items.splice(i, 1);
   }
@@ -153,6 +163,7 @@ function endWave() {
     const left = GRACE_WAVES - state.wave;
     notify(left > 0 ? `🕊️ 초반 유예 — Wave ${state.wave} 습격 없음 (유예 ${left}웨이브 남음)` : `🕊️ 초반 유예가 끝났습니다. 다음 웨이브부터 도적단이 습격합니다! 성벽과 병사를 준비하세요.`, left > 0 ? '' : 'warn', left === 0);
   } else { triggerRaid(); afterRaidEM(); }
+  collectRent();   // v3.11 장원 지대
   state.wave += 1; state.waveTimer = WAVE_INTERVAL;
   if (state.raidsEnabled && !inGrace() && !state.gameOver) {
     if (isStrongWave()) notify(`⚠️ 대습격 예고 — 이번 Wave ${state.wave}에는 도적단이 ${STRONG_MULT}배로 몰려옵니다! (${WAVE_INTERVAL}초 후)`, 'warn', true);
@@ -263,7 +274,7 @@ function update(dt) {
     state.waveTimer -= dt;
     strongRaidWarnings();
     if (state.waveTimer <= 0) endWave();
-  }
+  } else { state.rentT = (+state.rentT || 0) + dt; if (state.rentT >= WAVE_INTERVAL) { state.rentT = 0; collectRent(); } }   // v3.11 평화 모드에서도 지대는 웨이브 간격마다
   if (state.research) {
     state.research.progress += dt * researchMult();
     const t = TECH_BY_ID[state.research.id];
@@ -313,7 +324,7 @@ function runPolicies() {
     if (state.army < (+p.armyTarget || 0) && unassignedWorkers() >= 1 && canRecruitSoldier()) recruitSoldier(true);
   }
   if (hasTech('masonry') && p.autoRepair) {
-    if (state.wallHp <= wallMax() - repairAmount() && state.gold - REPAIR_COST >= (+p.repairGoldReserve || 0) && state.wood >= REPAIR_WOOD) repairWall(true);
+    if (state.wallHp <= wallMax() - repairAmount() && state.gold - REPAIR_COST >= (+p.repairGoldReserve || 0) && (state.stone || 0) >= REPAIR_STONE) repairWall(true);
   }
 }
 function takeSample() {
@@ -431,7 +442,11 @@ function sellManual(kind, amount) {
   updateUI(true);
 }
 // 기병: 병사(army)의 일부. 말 1 + 무구 1 + 식량 3으로 징집, 전투력 2배
-const CAVALRY = { horse: 1, gear: 1, food: 3 };
+// v3.11: 기병은 보병보다 비쌈 (말·갑옷·마구) — 금화는 마구간·철광산·대장간 1곳마다 깎임 (말과 쇠를 다루는 기반이 클수록 싸짐)
+const CAVALRY = { horse: 1, gear: 3, food: 6, gold: 200, per: 10, minGold: 40 };
+function cavBase() { let n = 0; for (const e of buildingsList) if (e.b.type === 'stable' || e.b.type === 'mine' || e.b.type === 'smithy') n++; return n; }
+function cavGold() { return Math.max(CAVALRY.minGold, CAVALRY.gold - CAVALRY.per * cavBase()); }
+function cavCostText() { return `말 ${CAVALRY.horse} · 무구 ${CAVALRY.gear} · 식량 ${CAVALRY.food} · 금화 ${cavGold()}`; }
 // 초기 근대: 화승총병(musket)은 전투력 2.5 — 단, 창병(보병) 1명이 총병 2명까지만 엄호하고, 쏠 화약이 있어야 함
 function pikeCount() { return Math.max(0, state.army - (state.cavalry || 0) - (state.musket || 0)); }
 function effMusket() { return Math.max(0, Math.min(state.musket || 0, pikeCount() * 2, Math.floor(state.powder || 0))); }
@@ -450,10 +465,11 @@ function loseTroops(n) {
   state.army -= n; state.cavalry = (state.cavalry || 0) - cav; state.musket = (state.musket || 0) - mus; clampCavalry();
   return n;
 }
-function canRecruitCavalry() { return availableWorkers() >= 1 && state.horse >= CAVALRY.horse && state.gear >= CAVALRY.gear && foodTotal() >= CAVALRY.food; }
+function canRecruitCavalry() { return availableWorkers() >= 1 && state.horse >= CAVALRY.horse && state.gear >= CAVALRY.gear && foodTotal() >= CAVALRY.food && state.gold >= cavGold(); }
 function recruitCavalry(silent = false) {
   if (availableWorkers() < 1) { if (!silent) notify('징집할 영지민이 없습니다.', 'warn'); return false; }
-  if (!canRecruitCavalry()) { if (!silent) notify(`기병 징집에는 말 ${CAVALRY.horse} · 무구 ${CAVALRY.gear} · 식량 ${CAVALRY.food}가 필요합니다.`, 'warn'); return false; }
+  if (!canRecruitCavalry()) { if (!silent) notify(`기병 징집에는 ${cavCostText()}가 필요합니다.`, 'warn'); return false; }
+  const cg = cavGold(); state.gold -= cg; state.counters.consumed.gold += cg;
   spendFood(CAVALRY.food); state.horse -= CAVALRY.horse; state.gear -= CAVALRY.gear;
   state.counters.consumed.horse += CAVALRY.horse; state.counters.consumed.gear += CAVALRY.gear;
   state.army += 1; state.cavalry = (state.cavalry || 0) + 1;
@@ -464,7 +480,7 @@ function recruitCavalryMany(n) {
   let done = 0;
   for (let i = 0; i < n; i++) { if (unassignedWorkers() < 1 || !recruitCavalry(true)) break; done++; }
   if (done) notify(`🐎 기병 ${done}명 징집 (기병 ${state.cavalry} · 전투력 ${armyPower()})`, 'good');
-  else notify(`기병 징집 조건이 맞지 않습니다. (유휴 영지민 · 말 ${CAVALRY.horse} · 무구 ${CAVALRY.gear} · 식량 ${CAVALRY.food})`, 'warn');
+  else notify(`기병 징집 조건이 맞지 않습니다. (유휴 영지민 · ${cavCostText()})`, 'warn');
   updateUI(true);
 }
 // 모집·징집 비용은 '식량 가치'로 낸다 (달걀 → 빵 → 고기 순 소비, 남는 값은 다음 식사로 이월)
@@ -521,12 +537,12 @@ function repairAmount() { return hasTech('masonry') ? 100 : 50; }
 function repairWall(silent = false) {
   if (state.gameOver) return;
   if (state.wallHp >= wallMax()) { if (!silent) notify('성벽은 이미 최대 내구도입니다.', 'warn'); return; }
-  if (state.gold < REPAIR_COST || state.wood < REPAIR_WOOD) { if (!silent) notify(`성벽 수리에는 금화 ${REPAIR_COST}과 목재 ${REPAIR_WOOD}이 필요합니다.`, 'warn'); return; }
+  if (state.gold < REPAIR_COST || (state.stone || 0) < REPAIR_STONE) { if (!silent) notify(`성벽 수리에는 금화 ${REPAIR_COST}과 돌 ${REPAIR_STONE}이 필요합니다. (돌은 채석장)`, 'warn'); return; }
   state.gold -= REPAIR_COST; state.counters.consumed.gold += REPAIR_COST;
-  state.wood -= REPAIR_WOOD; state.counters.consumed.wood += REPAIR_WOOD;
+  state.stone -= REPAIR_STONE; state.counters.consumed.stone += REPAIR_STONE;
   const restored = Math.min(repairAmount(), wallMax() - state.wallHp);
   state.wallHp += restored;
-  notify(`성벽 ${silent ? '자동 ' : ''}수리: 💰${REPAIR_COST} ${WOOD_ICON}${REPAIR_WOOD} → HP +${restored} (${state.wallHp}/${wallMax()})`, 'good');
+  notify(`성벽 ${silent ? '자동 ' : ''}수리: 💰${REPAIR_COST} ${STONE_ICON}${REPAIR_STONE} → HP +${restored} (${state.wallHp}/${wallMax()})`, 'good');
   updateUI(true);
 }
 

@@ -50,6 +50,38 @@ async function run(browser, label, url, ctxOpts = {}) {
   const cont = await p.isVisible('#btn-continue');
   check('이어하기 버튼', cont);
   if (cont) { await p.click('#btn-continue'); await p.waitForTimeout(500); check('불러오기 후 진행', await p.evaluate(() => gameStarted && buildingsList.length > 5)); }
+  const fe = await p.evaluate(() => {   // v3.11 봉건 시대 개편
+    const R = {}, st = (c, r) => new Set([`${c},${r}`]);
+    Object.assign(state, { gold: 1e5, wood: 2000, stone: 500, flour: 0 });
+    const o = getEstateOrigin(0), rc = o.c - 1;
+    R.river = isRiverTile(rc, o.r + 5); R.inland = !footprintValid(o.c + 8, o.r + 8, 'watermill');
+    let wm = null; for (let rr = o.r + 1; rr < o.r + 19 && !wm; rr++) if (placeBuilding(rc, rr, 'watermill', 0, false, true)) wm = { c: rc, r: rr };
+    R.wm = !!wm; R.flip = !!(wm && watermillFlip(wm.c, wm.r));
+    { const t0 = state.tech.reformation; state.tech.reformation = true; R.chBlocked = /수도원/.test(buildBlockReason('church')); state.tech.reformation = t0; }
+    const m1 = findFreeSpot(0, 'monastery'); R.mon1 = placeBuilding(m1.c, m1.r, 'monastery', 0, false, true); R.mon2 = !findFreeSpot(0, 'monastery');
+    const q = findFreeSpot(0, 'quarry'); R.quarry = placeBuilding(q.c, q.r, 'quarry', 0, false, true);
+    // 방앗간 사용료 · 빵집 밀가루 1 → 빵 1
+    const w = findFreeSpot(0, 'windmill'); placeBuilding(w.c, w.r, 'windmill', 0, false, true);
+    const wb = grid[w.r][w.c]; wb.buffer = 2; const g0 = state.gold; productionTick(wb, w.c, w.r, 5.1, st(w.c, w.r)); R.fee = state.gold - g0; R.flour = wb.flourStack;
+    const bk = findFreeSpot(0, 'bakery'); placeBuilding(bk.c, bk.r, 'bakery', 0, false, true);
+    const bb = grid[bk.r][bk.c]; bb.altBuf = 1; bb.buffer = 0; productionTick(bb, bk.c, bk.r, 4.1, st(bk.c, bk.r)); R.bread = bb.breadStack === 1 && bb.altBuf === 0;
+    // 장원 지대
+    state.rentSnap = producedValue() - 1000; const g1 = state.gold; collectRent(); R.rent = state.gold - g1;
+    // 기병 금화: 마구간 1곳마다 -10
+    const c0 = cavGold(), sb = findFreeSpot(0, 'stable'); if (sb) placeBuilding(sb.c, sb.r, 'stable', 0, true, true); R.cav = [c0 - cavGold(), CAVALRY.gear > 2];
+    // 돌길 = 돌 1 · 성벽 수리 = 돌
+    setRoadTier('stone', true); const s0 = state.stone, bt = findFreeSpot(0, 'belt'); placeBuilding(bt.c, bt.r, 'belt', 0, false, true); R.road = s0 - state.stone; setRoadTier('dirt', true);
+    state.wallHp = 500; state.stone = REPAIR_STONE; repairWall(true); R.repair = state.stone === 0 && state.wallHp > 500;
+    // 건설 검색
+    openBuildSearch(); const inp = document.getElementById('build-search'); inp.value = 'ㅊㅅㅈ'; inp.dispatchEvent(new Event('input'));
+    R.search = [...document.querySelectorAll('#build-buttons .bbtn:not(.sfound)')].map(b => b.dataset.tool).join();
+    inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); R.closed = inp.style.display === 'none' && !document.querySelector('#build-buttons .sfound');
+    R.collar = TECH_BY_ID.horsecart.name; R.monMult = monasteryMult() >= 1;
+    state.stone = 500;
+    return R;
+  });
+  check('v3.11: 물레방아(강가) · 수도원(영지당 1) · 채석장 · 방앗간 사용료 · 밀가루 빵 · 장원 지대 · 기병 금화 · 돌길·수리 · 검색 · 말 목사리',
+    fe.river && fe.inland && fe.chBlocked && fe.wm && fe.flip && fe.mon1 && fe.mon2 && fe.quarry && fe.fee === 1 && fe.flour === 2 && fe.bread && fe.rent === 100 && fe.cav[0] === 10 && fe.cav[1] && fe.road === 1 && fe.repair && fe.search === 'quarry' && fe.closed && fe.collar === '말 목사리' && fe.monMult, JSON.stringify(fe));
   const era = await p.evaluate(() => { const r0 = [WORLD_N, eraStage()]; settings.cheat = true; cheatNextEra(); const r1 = [state.era, WORLD_N, grid.length, MAX_ESTATES];
     writeSlot(SAVE_KEY_AUTO); settings.cheat = false; saveSettings(); return { r0, r1 }; });
   check('시대 전환 (봉건 3×3 → 초기 근대 4×4)', era.r0[0] === 3 && era.r1[0] === 'early_modern' && era.r1[1] === 4 && era.r1[2] === 87 && era.r1[3] === 16, JSON.stringify(era));
@@ -93,6 +125,7 @@ async function run(browser, label, url, ctxOpts = {}) {
     const f = buildingsList.find(e => e.b.type !== 'belt' && e.b.type !== 'lordCastle'); if (f) f.b.lvl = 2;
     for (const id of ['agri_rev', 'electricity', 'civil_eng']) state.tech[id] = true;
     const up = !!(f && canUpgradeNow(f.b) && upgradeBuilding(f.b, true) && f.b.lvl === 3);
+    if (!buildingsList.some(e => e.b.type === 'monastery')) { const sm = findFreeSpot(0, 'monastery'); placeBuilding(sm.c, sm.r, 'monastery', 0, true, true); }   // v3.11 성당은 수도원 다음
     const s = findFreeSpot(0, 'church'), ch = !!(s && placeBuilding(s.c, s.r, 'church', 0, false, true));
     return { era: state.era, noStone, stone, building, done, pont, slow, cross, menu, up, ch, ships: canOperateShip('liner', 0) };
   });
