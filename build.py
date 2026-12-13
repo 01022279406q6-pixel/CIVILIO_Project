@@ -49,3 +49,7 @@ if len(sys.argv) > 2 and sys.argv[1] == '--check':
 n = len(os.listdir(out_dir))
 print(f'web:    public/index.html {os.path.getsize(P("public", "index.html")):,} B + {n} asset files {total:,} B')
 print(f'single: build/kingdom_single.html {os.path.getsize(P("build", "kingdom_single.html")):,} B')
+# 3) 내려받기 파일 (Windows zip — desktop/build_exe.sh 로 만들어 downloads/ 에 둠) → public/download/
+if os.path.isdir(P('downloads')):
+    shutil.copytree(P('downloads'), P('public', 'download'), dirs_exist_ok=True)
+    print('download:', ', '.join(f'{f} {os.path.getsize(P("downloads", f)):,} B' for f in sorted(os.listdir(P('downloads')))))

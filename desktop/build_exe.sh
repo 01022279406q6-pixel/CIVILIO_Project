@@ -13,6 +13,7 @@ sed -i -E "s/\"(file_version|product_version)\": \"[0-9.]+\"/\"\1\": \"$N.0\"/; 
 GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-H windowsgui -s -w" -o dist/Civilio.exe .
 cp README_KO.txt "dist/읽어주세요.txt"
 sed -i "s/{VER}/$VER/g" "dist/읽어주세요.txt"
-rm -f "../build/Civilio-windows.zip"
+rm -f "../build/Civilio-windows.zip"; mkdir -p ../downloads
 python3 -c "import zipfile,sys; z=zipfile.ZipFile(sys.argv[1],'w',zipfile.ZIP_DEFLATED,compresslevel=9); [z.write('dist/'+n,n) for n in sys.argv[2:]]; z.close()" ../build/Civilio-windows.zip Civilio.exe 읽어주세요.txt   # 파이썬 zipfile: 한글 파일 이름에 UTF-8 표시를 붙여 윈도우 탐색기에서도 안 깨짐
 ls -l dist/Civilio.exe ../build/Civilio-windows.zip
+cp ../build/Civilio-windows.zip ../downloads/Civilio-windows.zip   # Vercel 이 public/download/ 으로 내보냄
