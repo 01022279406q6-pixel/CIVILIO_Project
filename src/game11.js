@@ -58,7 +58,12 @@ function foundryTick(b, c, r, dt) {
   setStatus(b, 'ok');
 }
 
-// ── 민심 (0 평온 ~ 100 봉기 직전) ──
+// ── 민심 ──
+//  v3.10.3: 화면의 민심은 높을수록 좋음 (100 평온 ~ 0 봉기 직전). 내부 값 state.unrest 는 예전 그대로 '불만'(0 평온 ~ 100 봉기 직전)이라
+//  저장 파일·계산은 바뀌지 않고, 보여 줄 때만 mood() = 100 - 불만 · 변화량은 부호를 뒤집어 표시함
+function mood(u = state.unrest ?? 20) { return Math.round(100 - u); }
+function moodIcon(u = state.unrest ?? 20) { return u >= 75 ? '🔥' : u >= 50 ? '😠' : u >= 25 ? '😐' : '😊'; }
+const moodSign = v => `${-v > 0 ? '+' : ''}${+(-v).toFixed(1)}`;   // 불만 변화량 → 민심 변화량 글자
 function unrestFactors() {
   const f = [], tax = state.policy.tax || 0;
   f.push([`🏛️ 세금 ${TAX[tax].name}`, [-2, -0.5, 1, 4][tax]]);
@@ -75,7 +80,7 @@ function unrestDelta() { return unrestFactors().reduce((s, [, v]) => s + v, 0); 
 function unrestBump(v, why) {
   if (!isEarlyModern()) return;
   state.unrest = Math.max(0, Math.min(100, (state.unrest ?? 20) + v));
-  if (why && v > 0) notify(`😠 민심 악화 (+${v}) — ${why} · 민심 ${Math.round(state.unrest)}/100`, 'warn');
+  if (why && v > 0) notify(`😠 민심 악화 (-${v}) — ${why} · 민심 ${mood()}/100`, 'warn');
 }
 function unrestLabel(u = state.unrest ?? 20) { return u >= 75 ? ['폭동 직전', 'bad'] : u >= 50 ? ['불온', 'bad'] : u >= 25 ? ['술렁임', 'warn'] : ['평온', 'good']; }
 
@@ -136,12 +141,12 @@ function renderEM3() {
     state.hired ? state.hired.waves : 0, state.gold >= hireCost(), state.wave, state.policy.uniform, state.uniformOk, Math.floor(state.cloth)].join('|');
   if (sig === em3Sig) return; em3Sig = sig;
   const lock = t => `<div class="muted" style="font-size:11px">🔒 ${TECH_BY_ID[t].icon} ${TECH_BY_ID[t].name} 연구 필요</div>`;
-  let h = `<h4>😠 민심 · 🎯 군비 <span>반란 · 훈련 · 포대 · 용병 · 군복</span></h4>`;
+  let h = `<h4>${moodIcon(u)} 민심 · 🎯 군비 <span>반란 · 훈련 · 포대 · 용병 · 군복</span></h4>`;
   // 민심
-  h += `<div class="card" style="margin-bottom:8px"><b>😠 민심</b> <span class="${uc}">${ul}</span> <small class="muted">${Math.round(u)}/100 · 15초마다 ${d > 0 ? '+' : ''}${d.toFixed(1)}</small>
-    <div class="pbar" style="margin:5px 0"><i style="width:${u}%;background:${u >= 75 ? '#e0533d' : u >= 50 ? '#e08a3d' : u >= 25 ? '#d8c04a' : '#6bc46b'}"></i></div>
-    <div class="muted" style="font-size:11px">${unrestFactors().map(([k, v]) => `${k} <b class="${v > 0 ? 'bad' : 'good'}">${v > 0 ? '+' : ''}${v}</b>`).join(' · ') || '변화 없음'}<br>
-    25 미만이면 습격은 용병단, <b>50 이상이면 반란군</b>(민심이 나쁠수록 세짐) · 75 이상이면 모든 시설 생산 -10% · 방어에 실패하면 +8</div></div>`;
+  h += `<div class="card" style="margin-bottom:8px"><b>${moodIcon(u)} 민심</b> <span class="${uc}">${ul}</span> <small class="muted">${mood(u)}/100 · 15초마다 ${d ? moodSign(d) : '±0'}</small>
+    <div class="pbar" style="margin:5px 0"><i style="width:${100 - u}%;background:${u >= 75 ? '#e0533d' : u >= 50 ? '#e08a3d' : u >= 25 ? '#d8c04a' : '#6bc46b'}"></i></div>
+    <div class="muted" style="font-size:11px">${unrestFactors().map(([k, v]) => `${k} <b class="${v > 0 ? 'bad' : 'good'}">${moodSign(v)}</b>`).join(' · ') || '변화 없음'}<br>
+    민심이 높을수록 좋음 · 75 넘으면 습격은 용병단, <b>50 이하면 반란군</b>(민심이 낮을수록 세짐) · 25 이하면 모든 시설 생산 -10% · 방어에 실패하면 -8</div></div>`;
   // 훈련장 · 포대
   h += `<div class="card" style="margin-bottom:8px"><b>🎯 군사 훈련장</b> `;
   h += hasTech('drill') ? `<small class="muted">일하는 ${drillCount()}/${DRILL.max}곳 · 전체 전투력 ×${(1 + DRILL.per * drillCount()).toFixed(1)}</small>` : lock('drill');
@@ -161,7 +166,7 @@ function renderEM3() {
   h += `<div style="margin-top:6px"><b>🧥 군복</b> `;
   if (hasTech('putting_out')) {
     const need = Math.max(1, Math.ceil(state.army / UNIFORM.per));
-    h += `<label class="toggle" style="margin:4px 0"><input type="checkbox" ${state.policy.uniform ? 'checked' : ''} onchange="setUniform(this.checked)"><div>병사에게 군복 지급<small>15초마다 직물 ${need} (병사 ${UNIFORM.per}명당 1) → 전투력 ×${UNIFORM.mult} · 민심 -0.5 ${state.policy.uniform ? (state.uniformOk ? '<span class="good">✔ 지급 중</span>' : '<span class="bad">직물 대기</span>') : ''}</small></div></label>`;
+    h += `<label class="toggle" style="margin:4px 0"><input type="checkbox" ${state.policy.uniform ? 'checked' : ''} onchange="setUniform(this.checked)"><div>병사에게 군복 지급<small>15초마다 직물 ${need} (병사 ${UNIFORM.per}명당 1) → 전투력 ×${UNIFORM.mult} · 민심 +0.5 ${state.policy.uniform ? (state.uniformOk ? '<span class="good">✔ 지급 중</span>' : '<span class="bad">직물 대기</span>') : ''}</small></div></label>`;
   } else h += lock('putting_out');
   h += `</div></div><div class="btn-row" style="margin-top:6px"><button class="btn2" onclick="showEraIntro()">⚓ 초기 근대 안내 다시 보기</button></div>`;
   el.innerHTML = h;
@@ -173,13 +178,13 @@ const EM_INTRO = [
   ['🌬️', '새 자원 — 판자 · 화약', '풍차 제재소(목재 → 판자) · 화약 공방(목재 → 화약). 판자는 근대 시설과 요새의 재료입니다.'],
   ['🔫', '창과 총', '화승총병은 강하지만 창병의 엄호와 화약이 필요합니다. 훈련장·군복·용병으로 군대를 키우세요.'],
   ['⭐', '별 모양 요새', '능보식 요새 연구 뒤 <b>영주성을 클릭 → ⬆️ 업그레이드</b>. 대포 주조 연구로 포대에 대포를 올립니다.'],
-  ['😠', '민심', '무거운 세금·빚·굶주림은 민심을 해칩니다. 민심이 50을 넘으면 <b>반란군</b>이 쳐들어옵니다. 인쇄소가 여론을 다독입니다.'],
+  ['😊', '민심', '민심은 높을수록 좋습니다 (100 평온 ~ 0 봉기 직전). 무거운 세금·빚·굶주림은 민심을 깎고, 50 이하로 떨어지면 <b>반란군</b>이 쳐들어옵니다. 인쇄소가 여론을 다독입니다.'],
   ['🚢', '돈 버는 법', '세금·국채(재정 국가) · 수출 계약·관세(중상주의) · 선대제(유휴 영지민이 양모 → 직물).'],
   ['🛡️', '적응 기간', `처음 4웨이브 동안은 적의 화승총·성벽 피해 보정이 서서히 붙습니다. 그 사이 요새와 총병을 준비하세요.`]
 ];
 function showEraIntro() {
   const m = document.getElementById('modal-eraintro'); if (!m) return;
-  m.innerHTML = `<h2>⚓ 초기 근대에 들어섰습니다 ${xBtn}</h2><div class="sub">새로 바뀌는 것 — 영지 탭의 <b>😠 민심 · 🎯 군비</b> 패널에서 다시 열 수 있습니다</div>
+  m.innerHTML = `<h2>⚓ 초기 근대에 들어섰습니다 ${xBtn}</h2><div class="sub">새로 바뀌는 것 — 영지 탭의 <b>😊 민심 · 🎯 군비</b> 패널에서 다시 열 수 있습니다</div>
     <div class="era-intro">${EM_INTRO.map(([i, t, d]) => `<div class="ei"><span>${i}</span><div><b>${t}</b><small>${d}</small></div></div>`).join('')}</div>
     <div class="btn-row" style="margin-top:12px"><button class="btn2 gold" onclick="closeModal()">시작하기</button></div>`;
   openModal('eraintro');

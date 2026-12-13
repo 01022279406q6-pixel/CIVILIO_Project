@@ -7,7 +7,7 @@ for (const [key, a] of Object.entries(ART)) if (a.rotor) { const img = new Image
 // ── 게임 속도 ──────────────────────────────────────────
 let gameSpeed = 1;
 let paused = false;
-function lvlMult(b) { return (1 + 0.15 * (b.lvl || 0)) * wattMult(b) * (state.policy && state.policy.tax === 3 ? 0.9 : 1) * ((state.unrest || 0) >= 75 ? 0.9 : 1); }   // 민심 75 이상: 폭동 직전 -10%   // 시대 과제 개량: 단계당 생산 +15% · 높은 세금: 불만으로 -10%
+function lvlMult(b) { return (1 + 0.15 * (b.lvl || 0)) * wattMult(b) * (state.policy && state.policy.tax === 3 ? 0.9 : 1) * ((state.unrest || 0) >= 75 ? 0.9 : 1); }   // 불만 75 이상(민심 25 이하): 폭동 직전 -10%   // 시대 과제 개량: 단계당 생산 +15% · 높은 세금: 불만으로 -10%
 function setGameSpeed(speed) {
   gameSpeed = [1, 3, 10, 30].includes(speed) ? speed : 1;
   paused = false;

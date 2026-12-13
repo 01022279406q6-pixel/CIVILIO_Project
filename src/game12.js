@@ -5,13 +5,13 @@
 //  · 격납고(마차 차고): 역마차·짐마차를 모아 두는 차고 — 운송망을 빠르게 굴림
 //  · 도서관: 백과사전(디드로, 1751~)과 공공 장서 — 지식이 쌓이는 곳
 //  · 석조 아치교 · 배다리(가교): 배를 줄로 엮고 판자를 깐 임시 다리 — 빨리 놓지만 출렁여서 느림
-const CHURCH = { per: 2, max: 3 };      // 일하는 성당 1곳당 민심 -2 (15초마다, 최대 3곳)
+const CHURCH = { per: 2, max: 3 };      // 일하는 성당 1곳당 민심 +2 (내부 불만 -2) · 15초마다, 최대 3곳
 const HANGAR = { per: 0.1, max: 3 };    // 일하는 격납고 1곳당 운송 속도 +10% (최대 3곳)
 const LIBRARY = { per: 0.2, max: 3 };   // 일하는 도서관 1곳당 연구 속도 +20% (최대 3곳)
 
 Object.assign(BUILDINGS, {
   church:  { name: '성당',   cost: 900,  plank: 60, color: '#8a8478', icon: '⛪', key: '⇧[', era: 'enlightenment', fp: 3,
-    desc: `영지민 1 · 곳마다 15초에 민심 -${CHURCH.per} (최대 ${CHURCH.max}곳) · 교구 성당 — 위로와 구호` },
+    desc: `영지민 1 · 곳마다 15초에 민심 +${CHURCH.per} (최대 ${CHURCH.max}곳) · 교구 성당 — 위로와 구호` },
   hangar:  { name: '격납고', cost: 700,  plank: 50, color: '#6b5a3a', icon: '🐎', key: '⇧]', era: 'enlightenment', fp: 2,
     desc: `영지민 1 · 곳마다 운송 속도 +${HANGAR.per * 100}% (최대 ${HANGAR.max}곳) · 역마차·짐마차 차고` },
   library: { name: '도서관', cost: 1200, plank: 40, color: '#b8a07a', icon: '📚', key: '⇧\\', era: 'enlightenment', fp: 3,

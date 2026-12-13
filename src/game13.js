@@ -383,7 +383,7 @@ TECHS.push(
   { id: 'watt', minEra: 'enlightenment', icon: '⚙️', name: '와트 증기 기관', cost: { gold: 7000, ore: 400, gear: 150 }, time: 100, req: ['civil_eng'],
     gives: '공업 시설(광산·대장간·벌목장·제재소·화약 공방·직조·주조소) 생산 +15%', automates: '뉴커먼 기관 → 분리 응축기로 석탄 1/4 (1776 와트·볼턴)' },
   { id: 'social_contract', minEra: 'enlightenment', icon: '📜', name: '사회계약론', cost: { gold: 5000, bread: 250, plank: 60 }, time: 80, req: ['encyclopedia'],
-    gives: '15초마다 민심 -1.5 (계몽 사상 — 왕과 백성의 약속)', automates: '왕권신수설 → 사회계약 (1762 루소)' }
+    gives: '15초마다 민심 +1.5 (계몽 사상 — 왕과 백성의 약속)', automates: '왕권신수설 → 사회계약 (1762 루소)' }
 );
 for (const t of TECHS) TECH_BY_ID[t.id] = t;
 Object.assign(TECH_EN, { chronometer: 'Marine Chronometer', copper: 'Copper Sheathing', watt: 'Watt Steam Engine', social_contract: 'The Social Contract' });

@@ -25,12 +25,12 @@ function isWinter() { return seasonsOn() && calendar().season.id === 'winter'; }
 // ── 습격 상대: 초기 근대에는 용병단 · 반란군 (화승총) ──
 function enemyMods(ri) {
   if (!isEarlyModern()) return ri;
-  // 민심으로 적이 정해짐: 25 미만 용병단 · 50 이상 반란군 · 그 사이는 번갈아
+  // 민심으로 적이 정해짐 (u = 내부 불만 값): 불만 25 미만(민심 75 초과) 용병단 · 불만 50 이상(민심 50 이하) 반란군 · 그 사이는 번갈아
   const u = state.unrest ?? 20, rebels = u >= 50 ? true : u < 25 ? false : ri.w % 2 === 0;
   ri.name = rebels ? '반란군' : '용병단'; ri.icon = rebels ? '✊' : '🎩';
   const k = emRamp(ri.w), gm = 1 + 0.2 * k;   // 적응 기간: 4웨이브에 걸쳐 보정이 서서히 붙음
   ri.power = Math.round(ri.power * gm); ri.notes.push(`🔫 화승총 ×${gm.toFixed(2)}${k < 1 ? ' (적응 기간)' : ''}`);
-  if (rebels && u > 30) { const m = 1 + (u - 30) / 200; ri.power = Math.round(ri.power * m); ri.notes.push(`😠 민심 ${Math.round(u)} ×${m.toFixed(2)}`); }
+  if (rebels && u > 30) { const m = 1 + (u - 30) / 200; ri.power = Math.round(ri.power * m); ri.notes.push(`😠 민심 ${mood(u)} ×${m.toFixed(2)}`); }
   if (!state.starFort) { ri.wallMult = 1 + 0.5 * k; ri.shotOver = 0.1 * k; ri.notes.push(`🧱 능보 없음: 성벽 피해 ×${ri.wallMult.toFixed(2)} · ${Math.round(ri.shotOver * 100)}%가 성벽 너머로 사격`); }
   { const w = warshipCut(ri.power); if (w) { ri.power -= w; ri.notes.push(`⚓ 함선 ${Math.min(SHIPS.warship.max, fleet().warship)}척 함포 지원 -${w}`); } }   // v3.10
   const sh = cannonShots();

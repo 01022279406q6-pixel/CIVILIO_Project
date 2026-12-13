@@ -66,12 +66,12 @@ async function run(browser, label, url, ctxOpts = {}) {
   check('초기 근대: 제재소·화약 공방·인쇄소 · 화승총병 · 별 모양 요새', em.menu && em.m && em.fort && em.pow > 11, JSON.stringify(em));
   const em3 = await p.evaluate(() => {
     const base = armyPower(); state.cannon = 3; const r0 = raidInfo();
-    Object.assign(state, { unrest: 70 }); const r1 = raidInfo(); state.unrest = 10; const r2 = raidInfo();
+    Object.assign(state, { unrest: 70 }); const r1 = raidInfo(); const mood70 = mood(); state.unrest = 10; const r2 = raidInfo();   // v3.10.3: 민심 표시 = 100 - 불만
     state.gold = 99999; hireMercs(); const hired = armyPower() - base;
     const s = findFreeSpot(0, 'drillground'), placed = !!(s && placeBuilding(s.c, s.r, 'drillground', 0, false, true));
-    return { cannons: r0.cannons, rebels: r1.name, merc: r2.name, hired, placed, menu: ['drillground', 'foundry'].every(k => BUILD_ORDER.includes(k)), slots: cannonSlots() };
+    return { mood70, moodTxt: /민심 \+2/.test(BUILDINGS.church.desc) && moodSign(-1.5) === '+1.5', cannons: r0.cannons, rebels: r1.name, merc: r2.name, hired, placed, menu: ['drillground', 'foundry'].every(k => BUILD_ORDER.includes(k)), slots: cannonSlots() };
   });
-  check('v3.6: 포대 · 민심(반란군/용병단) · 용병 고용 · 훈련장', em3.cannons === 3 && em3.rebels === '반란군' && em3.merc === '용병단' && em3.hired > 0 && em3.placed && em3.menu && em3.slots === 6, JSON.stringify(em3));
+  check('v3.6: 포대 · 민심(반란군/용병단) · 용병 고용 · 훈련장', em3.mood70 === 30 && em3.moodTxt && em3.cannons === 3 && em3.rebels === '반란군' && em3.merc === '용병단' && em3.hired > 0 && em3.placed && em3.menu && em3.slots === 6, JSON.stringify(em3));
   const rv = await p.evaluate(() => {
     const { xs, ys } = riverLines(), c0 = xs[0], r0 = ys[0];
     return { lines: xs.length + ys.length, river: isRiverTile(c0, 5) && isRiverTile(5, r0), notEstate: !isRiverTile(5, 5), flow: JSON.stringify(riverFlow(c0, 5)), canals: Array.isArray(state.canals), dig: canDigCanal(c0 - 1, 5), track: !!(typeof BGM_TRACKS !== 'undefined' && BGM_TRACKS.enlightenment) };
