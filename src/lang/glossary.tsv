@@ -1,0 +1,178 @@
+%% 핵심 용어 — 사람이 정한 번역 (기계 번역보다 우선). 칸: ko	en	zh	ja	de	fr	ru
+금화	Gold	金币	金貨	Gold	Or	Золото
+밀	Wheat	小麦	小麦	Weizen	Blé	Пшеница
+빵	Bread	面包	パン	Brot	Pain	Хлеб
+철광석	Iron Ore	铁矿石	鉄鉱石	Eisenerz	Minerai de fer	Железная руда
+무구	Arms	武具	武具	Waffen	Armes	Оружие
+달걀	Eggs	鸡蛋	卵	Eier	Œufs	Яйца
+고기	Meat	肉	肉	Fleisch	Viande	Мясо
+말	Horses	马	馬	Pferde	Chevaux	Лошади
+목재	Wood	木材	木材	Holz	Bois	Древесина
+판자	Planks	木板	板材	Bretter	Planches	Доски
+화약	Gunpowder	火药	火薬	Schießpulver	Poudre	Порох
+감자	Potatoes	土豆	ジャガイモ	Kartoffeln	Pommes de terre	Картофель
+양모	Wool	羊毛	羊毛	Wolle	Laine	Шерсть
+직물	Cloth	布料	織物	Stoff	Tissu	Ткань
+돌	Stone	石料	石材	Stein	Pierre	Камень
+밀가루	Flour	面粉	小麦粉	Mehl	Farine	Мука
+길	Road	道路	道	Straße	Route	Дорога
+흙길	Dirt Road	土路	土の道	Feldweg	Chemin de terre	Грунтовая дорога
+돌길	Stone Road	石板路	石畳の道	Steinweg	Chemin pavé	Каменная дорога
+포장도로	Paved Road	铺装道路	舗装道路	Pflasterstraße	Route pavée	Мощёная дорога
+포장	Paving	铺装	舗装	Pflaster	Pavage	Мощение
+밀 농장	Wheat Farm	小麦农场	小麦農場	Weizenfarm	Ferme à blé	Пшеничная ферма
+빵집	Bakery	面包房	パン屋	Bäckerei	Boulangerie	Пекарня
+철광산	Iron Mine	铁矿场	鉄鉱山	Eisenmine	Mine de fer	Железный рудник
+대장간	Smithy	铁匠铺	鍛冶屋	Schmiede	Forge	Кузница
+시장	Market	市场	市場	Markt	Marché	Рынок
+영지 주택	House	民居	領民の家	Wohnhaus	Maison	Жилой дом
+주택	House	民居	住宅	Wohnhaus	Maison	Дом
+고급 주택	Manor House	高级住宅	高級住宅	Herrenhaus	Demeure	Особняк
+벌목장	Lumber Camp	伐木场	伐採所	Holzfällerlager	Camp de bûcherons	Лагерь лесорубов
+물레방아	Watermill	水车磨坊	水車小屋	Wassermühle	Moulin à eau	Водяная мельница
+풍차	Windmill	风车磨坊	風車	Windmühle	Moulin à vent	Ветряная мельница
+방앗간	Mill	磨坊	製粉所	Mühle	Moulin	Мельница
+양계장	Chicken Coop	养鸡场	養鶏場	Hühnerstall	Poulailler	Курятник
+돼지 농장	Pig Farm	养猪场	養豚場	Schweinefarm	Porcherie	Свиноферма
+마구간	Stable	马厩	厩舎	Pferdestall	Écurie	Конюшня
+채석장	Quarry	采石场	採石場	Steinbruch	Carrière	Каменоломня
+수도원	Monastery	修道院	修道院	Kloster	Monastère	Монастырь
+창고	Warehouse	仓库	倉庫	Lagerhaus	Entrepôt	Склад
+영주성	Castle	领主城堡	領主の城	Burg	Château	Замок
+군사 훈련장	Training Ground	军事训练场	練兵場	Exerzierplatz	Terrain d'exercice	Учебный плац
+대포 주조소	Cannon Foundry	火炮铸造厂	大砲鋳造所	Kanonengießerei	Fonderie de canons	Пушечная литейня
+풍차 제재소	Wind Sawmill	风力锯木厂	風車製材所	Windsägemühle	Scierie à vent	Ветряная лесопилка
+화약 공방	Powder Mill	火药工坊	火薬工房	Pulvermühle	Poudrerie	Пороховая мельница
+인쇄소	Print Shop	印刷所	印刷所	Druckerei	Imprimerie	Типография
+능보식 요새	Star Fort	棱堡要塞	稜堡式要塞	Sternfestung	Fort bastionné	Бастионная крепость
+양 목장	Sheep Farm	牧羊场	羊牧場	Schaffarm	Bergerie	Овчарня
+직조 공방	Weavery	织布工坊	織物工房	Weberei	Atelier de tissage	Ткацкая мастерская
+감자 농장	Potato Farm	土豆农场	ジャガイモ農場	Kartoffelfarm	Ferme à pommes de terre	Картофельная ферма
+도서관	Library	图书馆	図書館	Bibliothek	Bibliothèque	Библиотека
+성당	Cathedral	大教堂	大聖堂	Kathedrale	Cathédrale	Собор
+항구	Harbor	港口	港	Hafen	Port	Гавань
+교량	Bridge	桥梁	橋	Brücke	Pont	Мост
+가교	Pontoon Bridge	浮桥	仮橋	Behelfsbrücke	Pont provisoire	Понтонный мост
+함선	Ship	舰船	船	Schiff	Navire	Корабль
+여객선	Passenger Ship	客船	旅客船	Passagierschiff	Navire de passagers	Пассажирское судно
+수레	Cart	手推车	荷車	Karren	Charrette	Телега
+저장시설	Storage	储藏设施	貯蔵施設	Lagerhaltung	Entreposage	Хранилища
+문자와 장부	Writing & Ledgers	文字与账簿	文字と帳簿	Schrift und Buchführung	Écriture et registres	Письменность и учёт
+석공술	Masonry	石工术	石工術	Steinmetzkunst	Maçonnerie	Каменное дело
+말 목사리	Horse Collar	马轭	馬の首輪	Kummet	Collier d'épaule	Хомут
+길드 제도	Guild System	行会制度	ギルド制度	Zunftwesen	Système des guildes	Цеховая система
+봉건 징집	Feudal Levy	封建征召	封建徴兵	Feudales Aufgebot	Ost féodal	Феодальное ополчение
+인쇄술	Printing Press	印刷术	印刷術	Buchdruck	Typographie	Книгопечатание
+화약 무기	Gunpowder Weapons	火药武器	火薬兵器	Feuerwaffen	Armes à poudre	Огнестрельное оружие
+창과 총	Pike and Shot	长矛与火枪	槍と銃	Pike und Muskete	Piques et mousquets	Пики и мушкеты
+파이크 앤 샷	Pike & Shot	长矛火枪方阵	パイク・アンド・ショット	Pike and Shot	Pike and shot	Пика и мушкет
+네덜란드식 훈련	Dutch Drill	荷兰式操练	オランダ式教練	Oranische Heeresreform	Exercice hollandais	Голландская муштра
+대포 주조	Cannon Casting	铸炮	大砲鋳造	Kanonenguss	Fonte de canons	Литьё пушек
+재정 국가	Fiscal State	财政国家	財政国家	Steuerstaat	État fiscal	Фискальное государство
+선대제	Putting-out System	包买制	問屋制	Verlagssystem	Système domestique	Раздаточная система
+매뉴팩처	Manufactory	工场手工业	マニュファクチュア	Manufaktur	Manufacture	Мануфактура
+중상주의	Mercantilism	重商主义	重商主義	Merkantilismus	Mercantilisme	Меркантилизм
+은행과 신용	Banking & Credit	银行与信用	銀行と信用	Banken und Kredit	Banque et crédit	Банки и кредит
+종교 관용	Religious Tolerance	宗教宽容	宗教的寛容	Religiöse Toleranz	Tolérance religieuse	Веротерпимость
+항해술	Navigation	航海术	航海術	Navigation	Navigation	Мореплавание
+과학 혁명	Scientific Revolution	科学革命	科学革命	Wissenschaftliche Revolution	Révolution scientifique	Научная революция
+농업 혁명	Agricultural Revolution	农业革命	農業革命	Agrarrevolution	Révolution agricole	Аграрная революция
+백과전서	Encyclopédie	百科全书	百科全書	Enzyklopädie	Encyclopédie	Энциклопедия
+사회계약론	The Social Contract	社会契约论	社会契約論	Gesellschaftsvertrag	Du contrat social	Общественный договор
+와트 증기 기관	Watt Steam Engine	瓦特蒸汽机	ワット蒸気機関	Watt'sche Dampfmaschine	Machine de Watt	Паровая машина Уатта
+증기 기관 보급	Steam Power	蒸汽机普及	蒸気機関の普及	Dampfkraft	Diffusion de la vapeur	Распространение пара
+토목 공학	Civil Engineering	土木工程	土木工学	Bauingenieurwesen	Génie civil	Гражданское строительство
+경도 측정	Longitude	经度测量	経度測定	Längengradbestimmung	Mesure de la longitude	Определение долготы
+크로노미터	Chronometer	航海天文钟	クロノメーター	Chronometer	Chronomètre	Хронометр
+동판 선체	Copper Sheathing	铜包船体	銅張り船体	Kupferbeschlag	Doublage en cuivre	Медная обшивка
+역마차 운송	Stagecoaches	驿马车运输	駅馬車輸送	Postkutschen	Diligences	Дилижансы
+신대륙 작물	New World Crops	新大陆作物	新大陸の作物	Neuweltpflanzen	Cultures du Nouveau Monde	Культуры Нового Света
+신대륙	New World	新大陆	新大陸	Neue Welt	Nouveau Monde	Новый Свет
+도로망	Road Network	道路网	道路網	Straßennetz	Réseau routier	Дорожная сеть
+기술 연구	Research	技术研究	技術研究	Forschung	Recherche	Исследования
+연구	Research	研究	研究	Forschung	Recherche	Исследование
+봉건 시대	Feudal Age	封建时代	封建時代	Feudalzeit	Âge féodal	Феодальная эпоха
+초기 근대	Early Modern Age	近代早期	近世	Frühe Neuzeit	Époque moderne	Раннее Новое время
+계몽 시대	Age of Enlightenment	启蒙时代	啓蒙時代	Zeitalter der Aufklärung	Siècle des Lumières	Эпоха Просвещения
+봄	Spring	春	春	Frühling	Printemps	Весна
+여름	Summer	夏	夏	Sommer	Été	Лето
+가을	Autumn	秋	秋	Herbst	Automne	Осень
+겨울	Winter	冬	冬	Winter	Hiver	Зима
+맑음	Clear	晴	晴れ	Klar	Dégagé	Ясно
+비	Rain	雨	雨	Regen	Pluie	Дождь
+눈	Snow	雪	雪	Schnee	Neige	Снег
+축산	Livestock	畜牧	畜産	Viehzucht	Élevage	Животноводство
+석재	Stonework	石工	石工	Steinbau	Pierre	Камень
+신앙	Faith	信仰	信仰	Glaube	Foi	Вера
+단계	Stage	阶段	段階	Stufe	Palier	Этап
+건설	Build	建造	建設	Bauen	Construire	Стройка
+영지	Estate	领地	領地	Lehen	Domaine	Владения
+교역	Trade	贸易	交易	Handel	Commerce	Торговля
+기록	Log	记录	記録	Chronik	Journal	Журнал
+영지민	Villagers	领民	領民	Untertanen	Villageois	Жители
+유휴	Idle	空闲	待機	Untätig	Inactifs	Свободны
+필요	Needed	需要	必要	Benötigt	Requis	Нужно
+인구	Population	人口	人口	Bevölkerung	Population	Население
+병사	Soldiers	士兵	兵士	Soldaten	Soldats	Солдаты
+식량	Food	粮食	食料	Nahrung	Nourriture	Еда
+성벽	Wall	城墙	城壁	Mauer	Rempart	Стена
+도적단	Bandits	盗贼团	盗賊団	Banditen	Brigands	Разбойники
+습격	Raid	袭击	襲撃	Überfall	Raid	Набег
+대습격	Great Raid	大袭击	大襲撃	Großangriff	Grand raid	Большой набег
+라이벌 영주	Rival Lord	敌对领主	ライバル領主	Rivalisierender Fürst	Seigneur rival	Соперник
+결전	Decisive Battle	决战	決戦	Entscheidungsschlacht	Bataille décisive	Решающая битва
+기습 원정	Surprise Expedition	奇袭远征	奇襲遠征	Überraschungsfeldzug	Expédition surprise	Внезапный поход
+설정	Settings	设置	設定	Einstellungen	Paramètres	Настройки
+도움말	Help	帮助	ヘルプ	Hilfe	Aide	Справка
+새 게임	New Game	新游戏	ニューゲーム	Neues Spiel	Nouvelle partie	Новая игра
+이어하기	Continue	继续游戏	つづきから	Fortsetzen	Continuer	Продолжить
+패치노트	Patch Notes	更新日志	パッチノート	Patchnotes	Notes de version	Список изменений
+튜토리얼	Tutorial	教程	チュートリアル	Tutorial	Tutoriel	Обучение
+다음 해금	Next unlock	下一项解锁	次の解放	Nächste Freischaltung	Prochain déblocage	Следующее открытие
+시설 건설	Buildings	建造设施	施設建設	Gebäude	Bâtiments	Постройки
+검색	Search	搜索	検索	Suche	Rechercher	Поиск
+다음에 할 일	What to do next	下一步	次にやること	Nächste Schritte	À faire ensuite	Что делать дальше
+미니맵	Minimap	小地图	ミニマップ	Minikarte	Mini-carte	Миникарта
+물류	Logistics	物流	物流	Logistik	Logistique	Логистика
+조사 모드	Inspect mode	查看模式	調査モード	Inspektionsmodus	Mode inspection	Режим осмотра
+즉시 습격	Raid now	立即袭击	今すぐ襲撃	Angriff jetzt	Raid immédiat	Набег сейчас
+유예	Grace	缓冲期	猶予	Schonfrist	Répit	Передышка
+픽셀 영지	Pixel Estate	像素领地	ピクセル領地	Pixel-Lehen	Domaine pixel	Пиксельные владения
+양계장·돼지 농장·마구간	Coop · Pig Farm · Stable	养鸡场·养猪场·马厩	養鶏場・養豚場・厩舎	Hühnerstall · Schweinefarm · Pferdestall	Poulailler · Porcherie · Écurie	Курятник · Свиноферма · Конюшня
+펼치기	Expand	展开	展開	Aufklappen	Déplier	Развернуть
+접기	Collapse	收起	たたむ	Einklappen	Replier	Свернуть
+웨이브	Wave	波次	ウェーブ	Welle	Vague	Волна
+#초	{0}s	{0}秒	{0}秒	{0} s	{0} s	{0} с
+#초 남음	{0}s left	剩余{0}秒	残り{0}秒	noch {0} s	{0} s restantes	осталось {0} с
+#일	{0} d	{0}天	{0}日	{0} T.	{0} j	{0} д
+#명	{0}	{0}人	{0}人	{0}	{0}	{0} чел.
+#곳	{0}	{0}处	{0}か所	{0}	{0}	{0}
+#년	Year {0}	第{0}年	{0}年目	Jahr {0}	An {0}	Год {0}
+단축키	Hotkey	快捷键	ショートカット	Taste	Raccourci	Клавиша
+불가	not possible	不可	不可	nicht möglich	impossible	нельзя
+제안	Offer	提议	提案	Angebot	Offre	Предложение
+전환	Switch	切换	切替	Wechseln	Changer	Переключить
+등급 전환	Switch tier	切换等级	等級切替	Stufe wechseln	Changer de niveau	Сменить уровень
+비용	Cost	费用	費用	Kosten	Coût	Стоимость
+선행	Requires	前置	前提	Benötigt	Prérequis	Требует
+해금	Unlock	解锁	解放	Freischaltung	Déblocage	Открытие
+모두 마치면	when all are done	全部完成后	すべて終えると	wenn alles erledigt ist	une fois tout terminé	когда всё готово
+을 모으면	gather it and	收集后	集めると	sammeln, dann	rassemblez-le et	соберите, и
+을 냄	gives	产出	を出す	liefert	donne	даёт
+를 불러왔습니다.	loaded.	已读取。	を読み込みました。	geladen.	chargé.	загружено.
+도로로 연결하면 생산품이 이곳으로 모입니다.	Connect by road and output gathers here.	用道路连接后，产品会汇集到这里。	道でつなぐと生産品がここに集まります。	Per Straße verbunden, sammeln sich die Waren hier.	Reliez par la route et la production arrive ici.	Соедините дорогой — продукция соберётся здесь.
+들어섰습니다	have entered	已进入	入りました	ist angebrochen	commence	наступила
+필요한	requiring	需要的	必要な	benötigte	nécessitant	требующие
+수 있음	possible	可以	可能	möglich	possible	можно
+건널 수 있음	can cross	可以通过	渡れる	überquerbar	franchissable	можно пересечь
+적 #	Enemy {0}	敌人 {0}	敵 {0}	Feind {0}	Ennemi {0}	Враг {0}
+#초당 #	{1} per {0}s	每{0}秒{1}	{0}秒ごとに{1}	{1} pro {0} s	{1} par {0} s	{1} за {0} с
+대포 #/#문	Cannons {0}/{1}	火炮 {0}/{1}门	大砲 {0}/{1}門	Kanonen {0}/{1}	Canons {0}/{1}	Пушки {0}/{1}
+넘어올 적 약 #	enemies climbing ≈ {0}	越墙敌人约 {0}	越えてくる敵 約{0}	übersteigende Feinde ≈ {0}	ennemis franchissant ≈ {0}	перелезут врагов ≈ {0}
+열렸습니다! 영지 판이 #	opened! The estate board is now {0}	已开放！领地版图变为 {0}	が開かれました！領地盤は{0}	ist offen! Das Lehensbrett ist jetzt {0}	est ouvert ! Le domaine fait maintenant {0}	открыто! Поле владений теперь {0}
+#년 #이 왔습니다	Year {0}: {1} has come	第{0}年 {1}来了	{0}年目 {1}が来ました	Jahr {0}: {1} ist da	An {0} : {1} est arrivé	Год {0}: пришла {1}
+#년 #이 왔습니다	Year {0}: {1} has come	第{0}年 {1}来了	{0}年目 {1}が来ました	Jahr {0}: {1} ist da	An {0} : {1} est arrivé	Год {0}: пришла {1}
+#년 #가 왔습니다	Year {0}: {1} has come	第{0}年 {1}来了	{0}年目 {1}が来ました	Jahr {0}: {1} ist da	An {0} : {1} est arrivé	Год {0}: пришла {1}
+#이 내리기 시작합니다	{0} has begun to fall	开始下{0}了	{0}が降り始めました	{0} setzt ein	{0} commence à tomber	Начался {0}
+#가 내리기 시작합니다	{0} has begun to fall	开始下{0}了	{0}が降り始めました	{0} setzt ein	{0} commence à tomber	Начался {0}
+#년 # #일	Year {0} · {1} day {2}	第{0}年 {1}第{2}天	{0}年目 {1}{2}日	Jahr {0} · {1} Tag {2}	An {0} · {1} jour {2}	Год {0} · {1}, день {2}

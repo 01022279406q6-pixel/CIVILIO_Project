@@ -87,7 +87,11 @@ function buildMatches(q, key) {
   const b = BUILDINGS[key]; if (!b) return false;
   q = q.replace(/\s+/g, '').toLowerCase(); if (!q) return true;
   const nm = ((key === 'belt' ? '길 흙길 돌길 포장도로 도로' : b.name) + (SEARCH_ALIAS[key] || '')).replace(/\s+/g, '').toLowerCase();
-  return nm.includes(q) || choseong(nm).includes(q) || key.toLowerCase().includes(q);
+  if (nm.includes(q) || choseong(nm).includes(q) || key.toLowerCase().includes(q)) return true;
+  // 다른 언어로 볼 때는 화면에 보이는 번역 이름(과 별칭 낱말)으로도 찾음
+  if (typeof I18N === 'undefined' || I18N.lang === 'ko') return false;
+  const words = (key === 'belt' ? ['흙길', '돌길', '포장도로', '도로'] : [b.name]).concat((SEARCH_ALIAS[key] || '').trim().split(/\s+/).filter(Boolean));
+  return words.some(w => tr(w).replace(/\s+/g, '').toLowerCase().includes(q));
 }
 function applyBuildSearch() {
   const inp = document.getElementById('build-search'); if (!inp) return;

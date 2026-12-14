@@ -162,6 +162,7 @@ function renderHelp() {
 
 function renderSettings() {
   document.getElementById('modal-settings').innerHTML = `<h2>⚙️ 설정 ${xBtn}</h2><div class="sub">게임 진행 방식과 편의 기능 · ⏸ 설정창이 열려 있는 동안 게임이 멈춥니다</div>
+    <div class="toggle lang-row"><div><b><span data-noi18n>🌐 Language</span>${I18N.lang === 'en' ? '' : ' · 언어'}</b><small>메뉴·툴팁·연구·건물 이름 등 화면의 글자를 이 언어로 보여줍니다.</small></div>${langPickerHTML()}</div>
     <label class="toggle"><input type="checkbox" ${state.raidsEnabled ? 'checked' : ''} onchange="setRaids(this.checked)"><div>⚔️ 도적단 습격<small>끄면 평화 모드 — Civilio 방향처럼 위협 없이 생산·물류 설계에 집중합니다.</small></div></label>
     <label class="toggle"><input type="checkbox" ${settings.autosave ? 'checked' : ''} onchange="settings.autosave=this.checked;saveSettings()"><div>💾 자동 저장 (30초마다, 브라우저)<small>${storageOK ? '시작 화면의 "이어하기"로 복구할 수 있습니다.' : '<span class="warn">이 환경에서는 브라우저 저장소를 쓸 수 없습니다.</span>'}</small></div></label>
     <label class="toggle"><input type="checkbox" ${settings.toasts ? 'checked' : ''} onchange="settings.toasts=this.checked;saveSettings()"><div>🔔 화면 알림<small>습격·기아·연구 완료 등 중요한 사건을 화면 위쪽에 띄웁니다.</small></div></label>
@@ -533,7 +534,7 @@ function openSaveLoad(mode) {
   const fileRow = mode === 'save'
     ? `<div class="slot"><div class="nm"><b>📄 파일로 내보내기</b><small>JSON 파일로 내려받아 다른 기기에서 이어할 수 있습니다.</small></div></div>
        <div style="display:flex;gap:8px"><input type="text" id="save-name" value="kingdom_save_${stamp}"><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="exportFile()">내보내기</button></div>`
-    : `<div class="slot"><div class="nm"><b>📄 파일에서 불러오기</b><small>v2.1 ~ v3.14 저장 파일(.json) 모두 지원합니다.</small></div><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="document.getElementById('save-file-input').click()">파일 선택</button></div>`;
+    : `<div class="slot"><div class="nm"><b>📄 파일에서 불러오기</b><small>v2.1 ~ v3.15 저장 파일(.json) 모두 지원합니다.</small></div><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="document.getElementById('save-file-input').click()">파일 선택</button></div>`;
   el.innerHTML = `<h2>${mode === 'save' ? '💾 저장' : '📂 불러오기'} ${xBtn}</h2><div class="sub">브라우저 슬롯은 이 기기·브라우저에만 남습니다.</div>${rows}<div style="margin-top:12px">${fileRow}</div>`;
   openModal('saveload');
 }
@@ -776,7 +777,7 @@ requestAnimationFrame(loop);
 //  v3.13: 지을 시설은 건설 칸 버튼이 반짝이고(✦), 지도에는 '여기에 짓기' 자리가 깜빡임
 const tutBtn = k => state.selectedTool === k ? null : document.getElementById('tool-' + k);
 const TUT_STEPS = [
-  { title: '길 도구 고르기', text: '영지를 위에서 내려다봅니다 (휠로 확대, 끌어서 이동). 물자는 <b>길</b>을 따라 옮겨집니다. 오른쪽 건설 칸에서 반짝이는 <b>흙길</b> 버튼을 누르거나 <kbd>1</kbd> 키를 누르세요.',
+  { title: '길 도구 고르기', text: '영지를 위에서 내려다봅니다 (휠로 확대, 끌어서 이동). 물자는 길을 따라 옮겨집니다. 오른쪽 건설 칸에서 반짝이는 <b>흙길</b> 버튼을 누르거나 <kbd>1</kbd> 키를 누르세요.',
     el: () => document.getElementById('tool-belt'), done: () => state.selectedTool === 'belt' || anyBakeryLinked() },
   { title: '빵집 → 영주성 잇기', text: '빛나는 <b>빵집</b>에서 <b>영주성</b>까지 마우스로 끌어 길을 까세요. 빵이 영주성 창고로 모이면 영지민이 먹을 수 있습니다.',
     world: () => ['bakery', 'lordCastle'], done: () => anyBakeryLinked() },
@@ -863,7 +864,14 @@ function drawTutorialMarks() {
 }
 
 // ── 패치노트 (시작 화면) ─────────────────────────────
+const PATCH_TR = 3;   // 번역하는 최근 패치노트 수 (tools/i18n 추출기도 같은 수를 씀)
 const PATCH_NOTES = [
+  { v: 'v3.15', date: '2026-12-14', title: '다국어 지원', groups: [
+    ['🌐 언어', [
+      '한국어 · English · 简体中文 · 日本語 · Deutsch · Français · Русский 중에서 고를 수 있음',
+      '설정 맨 위와 시작 화면 오른쪽 위에서 바꿀 수 있고, 처음 실행할 때는 브라우저 언어를 따라감',
+      '메뉴 · 툴팁 · 연구 · 건물 이름 · 튜토리얼 · 지도 위 글씨까지 번역',
+      '언어마다 줄바꿈 규칙과 글꼴을 맞춤 (영어·독일어·프랑스어·러시아어는 단어 단위 줄바꿈과 하이픈, 중국어·일본어는 문장부호 규칙)']]]},
   { v: 'v3.14', date: '2026-12-14', title: '해금 안내 카드 접기 · 치우기', groups: [
     ['🔓 다음 해금 카드', [
       '카드 오른쪽 <b>▾</b>로 한 줄로 접기 (접으면 남은 단계 아이콘만 표시, 누르면 다시 펼침)',
@@ -1143,6 +1151,8 @@ const PATCH_NOTES = [
 function patchNotesHTML(openFirst = 1) {
   const block = (n, open) => `<details class="pn"${open ? ' open' : ''}><summary><b>${n.v}</b> ${n.title}${n.date ? ` <small>${n.date}</small>` : ''}</summary>
     ${n.groups.map(([h, li]) => `${h ? `<div class="pn-h">${h}</div>` : ''}<ul>${li.map(x => `<li>${x}</li>`).join('')}</ul>`).join('')}</details>`;
+  // v3.15 다국어: 번역해 둔 최근 3개만, 그 이전 기록은 한국어로만 있다고 안내
+  if (typeof I18N !== 'undefined' && I18N.lang !== 'ko') return PATCH_NOTES.slice(0, PATCH_TR).map((n, i) => block(n, i < openFirst)).join('') + `<div class="pn-h" style="opacity:.7">이전 패치노트는 한국어로만 제공됩니다</div>`;
   return PATCH_NOTES.map((n, i) => block(n, i < openFirst)).join('');
 }
 function renderPatchNotes() {

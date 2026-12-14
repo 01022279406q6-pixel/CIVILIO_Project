@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Civilio v3.14 — 픽셀 영지</title>
+<title>Civilio v3.15 — 픽셀 영지</title>
 <meta name="claude:search" content="중세 영지를 위에서 내려다보는 탑 뷰 픽셀 아트로 경영하는 브라우저 자동화 건설 게임. 농장·제빵소·광산·대장간을 도로로 잇고 창고에 자원을 모아 습격을 막고 영지를 넓힌다. 캐릭터 없이 공장형 물류 라인과 인력 우선순위, 기술 발전도로 자동화를 키우는 팩토리오풍 타일 게임.">
 <style>
 :root{
@@ -145,6 +145,8 @@ kbd{display:inline-block;min-width:18px;padding:0 5px;border:1px solid #5c5042;b
 .tab-body::-webkit-scrollbar-thumb,#log-box::-webkit-scrollbar-thumb{background:#4a3d2c;border-radius:4px}
 .sec h4{font-size:12px;color:var(--gold);margin-bottom:7px;display:flex;justify-content:space-between;align-items:center;letter-spacing:.2px}
 .sec h4 span{color:var(--dim);font-weight:400;font-size:11px}
+html:not([lang=ko]) .sec h4{gap:10px;hyphens:none;-webkit-hyphens:none;overflow-wrap:normal}
+html:not([lang=ko]) .sec h4 span{text-align:right;min-width:0}
 .card{background:#1a1713;border:1px solid var(--line);border-radius:var(--r);padding:10px}
 #advice{border-color:#6a5a33;background:linear-gradient(135deg,#2a2416,#1d1a14)}
 #advice li{list-style:none;padding:2px 0;font-size:12px;line-height:1.5}
@@ -438,5 +440,16 @@ body{overscroll-behavior:none}
 #battle canvas{display:block;width:720px;max-width:92vw;height:auto;border-radius:6px;image-rendering:auto}
 #battle .bt-head,#battle .bt-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;margin:4px 2px 8px;color:#f0e2c0}
 #battle .bt-foot{margin:8px 2px 2px}#battle #bt-t{color:var(--gold);font-weight:700}#battle .bt-foot .btn2{flex:none;padding:5px 12px}
+/* v3.15 다국어 — 언어 고르기 · 언어별 줄바꿈과 글꼴 */
+.start-lang{position:absolute;top:10px;right:12px;z-index:3;font-size:13px;color:#e8d9b0}
+select.lang-pick{background:#13110e;border:1px solid #8a6d3b;color:#f3e2b5;border-radius:4px;padding:4px 6px;font:inherit;font-size:13px;cursor:pointer;max-width:150px}
+.lang-row>div{flex:1}.lang-row{border-bottom:1px solid #6b5a36;padding-bottom:12px;margin-bottom:4px}
+html:not([lang=ko]) body{word-break:normal;overflow-wrap:break-word}
+html[lang=en] body,html[lang=de] body,html[lang=fr] body,html[lang=ru] body{-webkit-hyphens:auto;hyphens:auto}
+html[lang=ja] body,html[lang=zh-CN] body{line-break:strict;overflow-wrap:anywhere}
+html[lang=zh-CN] body{font-family:'Microsoft YaHei','PingFang SC','Noto Sans SC','Source Han Sans SC','Galmuri11',sans-serif}
+html[lang=ja] body{font-family:'Galmuri11','Yu Gothic UI','Meiryo','Hiragino Sans','Noto Sans JP',sans-serif}
+html:not([lang=ko]) .bbtn .d{padding-bottom:9px}html:not([lang=ko]) .bbtn .t{padding-right:18px;line-height:1.2}html:not([lang=ko]) .bbtn .t span,html:not([lang=ko]) .bbtn .t b{overflow-wrap:anywhere}
+html[lang=ru] body{font-family:'Galmuri11','Segoe UI','Roboto','Noto Sans',sans-serif}
 </style>
 </head>

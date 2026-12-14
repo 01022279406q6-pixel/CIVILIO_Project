@@ -12,7 +12,14 @@ rd = lambda p: open(p, encoding='utf-8').read()
 head = rd(P('src', 'head.html'))
 body = rd(P('src', 'body.html'))
 assets_js = ''.join(rd(P('assets', f)) for f in ('sprites.js', 'units.js', 'tops.js', 'bgm.js', 'sfx.js'))
-js = ''.join(rd(P('src', f'game{i}.js')) for i in (1, 2, 11, 12, 3, 4, 5, 6, 7, 8, 9, 10, 13, 14, 15, 16))   # game15(v3.12 라이벌 영주) · game14(v3.11 봉건 개편)는 맨 마지막   # game13(v3.10 신대륙)은 맨 뒤 — 영지전·지도 일부를 신대륙 개척으로 바꿈   # game11(v3.6 시설·기술 정의)은 game2 바로 뒤 — 첫 화면 그리기 전에 상수가 있어야 함
+# v3.15 다국어: src/lang/<언어>.json (한국어 원문 조각 → 번역) 을 한 표로 묶어 게임 코드 맨 앞에 넣음
+import json as _json
+LANG_CODES = ('en', 'zh', 'ja', 'de', 'fr', 'ru')
+_tables = {l: _json.load(open(P('src', 'lang', l + '.json'), encoding='utf-8')) for l in LANG_CODES if os.path.exists(P('src', 'lang', l + '.json'))}
+_keys = sorted(set().union(*[t.keys() for t in _tables.values()])) if _tables else []
+_data = {'keys': _keys, **{l: [_tables.get(l, {}).get(k, '') for k in _keys] for l in LANG_CODES}}
+i18n_js = rd(P('src', 'i18n.js')) + 'var I18N_DATA = ' + _json.dumps(_data, ensure_ascii=False, separators=(',', ':')) + ';\nsetLang(i18nDetect(), false);\n'
+js = i18n_js + ''.join(rd(P('src', f'game{i}.js')) for i in (1, 2, 11, 12, 3, 4, 5, 6, 7, 8, 9, 10, 13, 14, 15, 16))   # game15(v3.12 라이벌 영주) · game14(v3.11 봉건 개편)는 맨 마지막   # game13(v3.10 신대륙)은 맨 뒤 — 영지전·지도 일부를 신대륙 개척으로 바꿈   # game11(v3.6 시설·기술 정의)은 game2 바로 뒤 — 첫 화면 그리기 전에 상수가 있어야 함
 MARK = "// ── 스프라이트 (사용자 제공 픽셀 아트) ─────────────────\n"
 assert MARK in js, 'sprite marker missing'
 

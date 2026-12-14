@@ -23,7 +23,7 @@ const check = (name, ok, info = '') => { console.log(`${ok ? '✅' : '❌'} ${na
 
 async function run(browser, label, url, ctxOpts = {}) {
   console.log(`\n── ${label} (${url})`);
-  const ctx = await browser.newContext(ctxOpts), p = await ctx.newPage(), errs = [];
+  const ctx = await browser.newContext({ locale: 'ko-KR', ...ctxOpts }), p = await ctx.newPage(), errs = [];
   p.on('pageerror', e => errs.push(e.message));
   await p.goto(url); await p.evaluate(() => localStorage.clear()); await p.reload();
   await p.click('text=새 게임'); await p.waitForTimeout(800);
@@ -209,6 +209,19 @@ async function run(browser, label, url, ctxOpts = {}) {
   check('v3.10: 바다(5칸) · 항구 · 여객선 · 신대륙 개척 · 항로 교역 · 침몰 · 저장 이전 · 연구명', sea.size === '113x113' && sea.gap === 5 && sea.seaTile && sea.bridgeSea && sea.next && sea.noWar && sea.port && sea.inland
     && sea.build && sea.liner === 1 && sea.elig && sea.sailing === 1 && sea.estates === 17 && sea.colonyPort === 1 && sea.idle === 1 && sea.colonyDeposit && sea.traded >= 40 && sea.sunk && sea.card
     && sea.ghost === true && sea.townCap === '15,40' && sea.quest && sea.names === '신대륙 영지 1/신대륙 영지 9' && sea.techs && sea.renamed === '증기 기관 보급,종교 관용,길드 제도,봉건 징집' && sea.migrate, JSON.stringify(sea));
+  const lg = await p.evaluate(async () => {   // v3.15 다국어
+    const HAN = /[가-힣]/, txt = sel => (document.querySelector(sel) || {}).innerText || '';
+    const r = { langs: Object.keys(I18N_DATA).filter(k => k !== 'keys').sort().join(',') };
+    for (const l of ['en', 'de', 'ja']) {
+      setLang(l, false); initBuildMenu(); openModal('settings'); await new Promise(f => setTimeout(f, 50));
+      r[l] = !HAN.test((txt('#build-buttons') + txt('#modal-settings')).replace('한국어', '')) && document.documentElement.lang.startsWith(l) && !!document.querySelector('#modal-settings select.lang-pick');
+      closeModal();
+    }
+    setLang('en', false); r.search = buildMatches('bakery', 'bakery') && buildMatches('dirt', 'belt');
+    setLang('ko', false); initBuildMenu(); r.back = /시설 건설/.test(document.body.innerText) && !buildMatches('bakery', 'farm');
+    return r;
+  });
+  check('v3.15: 다국어 — 7개 언어 · 영어/독일어/일본어 화면에 한글 없음 · 번역 이름 검색 · 한국어 복귀', lg.langs === 'de,en,fr,ja,ru,zh' && lg.en && lg.de && lg.ja && lg.search && lg.back, JSON.stringify(lg));
   check('페이지 오류 없음', errs.length === 0, errs.slice(0, 3).join(' | '));
   await ctx.close();
 }
