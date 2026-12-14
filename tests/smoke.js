@@ -64,10 +64,14 @@ async function run(browser, label, url, ctxOpts = {}) {
     unlockTick(); R.livestock = ['coop', 'pigsty', 'stable'].every(buildingUnlocked) && !document.getElementById('tool-stable').classList.contains('slot-empty');
     state.tech.storage = true; unlockTick(); R.monWait = !buildingUnlocked('monastery'); state.tech.writing = true; unlockTick(); R.mon = buildingUnlocked('monastery');
     R.card = document.getElementById('unlock-card').textContent.includes('석재');
+    { const card = document.getElementById('unlock-card'), tab = document.getElementById('unlock-tab'), h0 = card.offsetHeight;
+      setUnlockCard('fold'); R.fold = card.offsetHeight > 0 && card.offsetHeight < h0 && !card.textContent.includes('석재 ·');
+      setUnlockCard('hide'); R.hide = card.style.display === 'none' && tab.style.display !== 'none' && settings.unlockCard === 'hide';
+      tab.click(); R.reopen = card.style.display !== 'none' && tab.style.display === 'none' && unlockCardMode() === 'open'; }
     state.tech = { ...tech, storage: true, writing: true }; state.unlocks = { livestock: true, stonework: true, monastic: true, ...saved }; unlockTick(); initBuildMenu();
     return R;
   });
-  check('v3.13: 단계 해금 — 빈칸 · 기본 시설 · 축산(밀 농장 3·방앗간·빵집) · 수도원(기초 연구 2) · 해금 카드', Object.values(ul).every(Boolean), JSON.stringify(ul));
+  check('v3.13: 단계 해금 — 빈칸 · 기본 시설 · 축산(밀 농장 3·방앗간·빵집) · 수도원(기초 연구 2) · 해금 카드(접기·치우기)', Object.values(ul).every(Boolean), JSON.stringify(ul));
   const fe = await p.evaluate(() => {   // v3.11 봉건 시대 개편
     const R = {}, st = (c, r) => new Set([`${c},${r}`]);
     Object.assign(state, { gold: 1e5, wood: 2000, stone: 500, flour: 0 });

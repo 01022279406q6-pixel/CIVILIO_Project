@@ -166,6 +166,7 @@ function renderSettings() {
     <label class="toggle"><input type="checkbox" ${settings.autosave ? 'checked' : ''} onchange="settings.autosave=this.checked;saveSettings()"><div>💾 자동 저장 (30초마다, 브라우저)<small>${storageOK ? '시작 화면의 "이어하기"로 복구할 수 있습니다.' : '<span class="warn">이 환경에서는 브라우저 저장소를 쓸 수 없습니다.</span>'}</small></div></label>
     <label class="toggle"><input type="checkbox" ${settings.toasts ? 'checked' : ''} onchange="settings.toasts=this.checked;saveSettings()"><div>🔔 화면 알림<small>습격·기아·연구 완료 등 중요한 사건을 화면 위쪽에 띄웁니다.</small></div></label>
     <label class="toggle"><input type="checkbox" ${settings.weatherOn !== false ? 'checked' : ''} onchange="setWeatherOn(this.checked)"><div>🌦️ 날씨·계절 변화<small>🌸봄 → 🌞여름 → 🍂가을 → ⛄겨울이 순환하고(하루 30초 · 계절 5일), 맑음이 기본에 가끔 🌧️ 비(밀 +20%, 흙길 진흙) · ❄️ 눈(겨울만, 밀 −25%, 운반 느려짐)이 내립니다. 끄면 항상 맑음·보정 없음.</small></div></label>
+    <label class="toggle"><input type="checkbox" ${unlockCardMode() !== 'hide' ? 'checked' : ''} onchange="setUnlockCard(this.checked ? 'open' : 'hide')"><div>🔓 다음 해금 안내 카드<small>건설 탭 위에 다음 단계 해금 조건을 보여줍니다. 카드의 ▾로 한 줄로 접고, ✕로 옆으로 치울 수 있어요(오른쪽 🔓 탭으로 다시 열기).</small></div></label>
     <h4 style="color:var(--gold);margin:14px 0 6px">🎚️ 소리 <span class="muted" style="font-weight:normal;font-size:11px">— <kbd>B</kbd> 전체 켜기/끄기</span></h4>
     ${soundRow('soundOn', 'masterVol', '🔊', '전체 소리', '모든 소리의 최종 음량')}
     ${soundRow('bgmOn', 'bgmVol', '🎵', '배경음', `지금: ${({ early_modern: 'The New Era (초기 근대)', enlightenment: 'Steam and Light (계몽 시대)' })[currentEra().bgm] || 'CIVILIO — Kingdom Building (봉건 시대)'} · 시대가 바뀌면 곡도 바뀜 (기본 30%)`)}
@@ -532,7 +533,7 @@ function openSaveLoad(mode) {
   const fileRow = mode === 'save'
     ? `<div class="slot"><div class="nm"><b>📄 파일로 내보내기</b><small>JSON 파일로 내려받아 다른 기기에서 이어할 수 있습니다.</small></div></div>
        <div style="display:flex;gap:8px"><input type="text" id="save-name" value="kingdom_save_${stamp}"><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="exportFile()">내보내기</button></div>`
-    : `<div class="slot"><div class="nm"><b>📄 파일에서 불러오기</b><small>v2.1 ~ v3.13 저장 파일(.json) 모두 지원합니다.</small></div><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="document.getElementById('save-file-input').click()">파일 선택</button></div>`;
+    : `<div class="slot"><div class="nm"><b>📄 파일에서 불러오기</b><small>v2.1 ~ v3.14 저장 파일(.json) 모두 지원합니다.</small></div><button class="btn2 gold" style="flex:0 0 auto;padding:6px 14px" onclick="document.getElementById('save-file-input').click()">파일 선택</button></div>`;
   el.innerHTML = `<h2>${mode === 'save' ? '💾 저장' : '📂 불러오기'} ${xBtn}</h2><div class="sub">브라우저 슬롯은 이 기기·브라우저에만 남습니다.</div>${rows}<div style="margin-top:12px">${fileRow}</div>`;
   openModal('saveload');
 }
@@ -789,7 +790,7 @@ const TUT_STEPS = [
   { title: '밀 → 방앗간 → 빵집 잇기', text: '흙길로 <b>밀 농장 → 방앗간</b>, <b>방앗간 → 빵집</b>을 이으세요 (빛나는 시설들). 첫 밀가루가 나오면 다음으로 넘어갑니다.',
     world: () => ['farm', 'watermill', 'windmill', 'bakery'], el: () => tutBtn('belt'), done: () => (state.counters.produced.flour || 0) >= 1 },
   { title: '새 시설 해금!', text: () => `밀 농장 3 · 방앗간 1 · 빵집 1을 갖추면 <b>🐖 축산</b> 단계(양계장 · 돼지 농장 · 마구간)가 열립니다${tierOpen(UNLOCK_TIERS[0]) ? ' — <b class="good">열렸습니다!</b> 건설 칸에서 반짝이는 새 시설을 확인하세요' : ''}. 건설 칸 맨 위 <b>🔓 다음 해금</b> 카드에서 다음 조건을 볼 수 있습니다 (🪨 석재: 벌목장 1 · 주택 4 → 채석장).`,
-    tab: 'build', el: () => document.getElementById('unlock-card'), ack: true, done: () => tut.ack && tierOpen(UNLOCK_TIERS[0]) },
+    tab: 'build', el: () => unlockCardMode() === 'hide' ? document.getElementById('unlock-tab') : document.getElementById('unlock-card'), ack: true, done: () => tut.ack && tierOpen(UNLOCK_TIERS[0]) },
   { title: '기술 연구', text: '위쪽 <b>🔬 연구</b> 칸(또는 <kbd>T</kbd>)에서 기술을 하나 연구하세요. 기술은 창고·수레·자동화를 열어 줍니다. <b>저장시설</b>과 <b>문자와 장부</b>를 모두 마치면 <b>✝️ 수도원</b>이 열립니다.',
     el: () => document.getElementById('research-pill'), done: () => !!state.research || Object.keys(state.tech).length > 0 }
 ];
@@ -863,6 +864,11 @@ function drawTutorialMarks() {
 
 // ── 패치노트 (시작 화면) ─────────────────────────────
 const PATCH_NOTES = [
+  { v: 'v3.14', date: '2026-12-14', title: '해금 안내 카드 접기 · 치우기', groups: [
+    ['🔓 다음 해금 카드', [
+      '카드 오른쪽 <b>▾</b>로 한 줄로 접기 (접으면 남은 단계 아이콘만 표시, 누르면 다시 펼침)',
+      '<b>✕</b>로 옆으로 치우기 — 화면 오른쪽 가장자리에 작은 <b>🔓</b> 탭만 남고, 누르면 다시 열림',
+      '설정 → <b>🔓 다음 해금 안내 카드</b>에서 켜고 끌 수 있고, 고른 상태는 다음 판에도 유지']]]},
   { v: 'v3.13', date: '2026-12-13', title: '단계 해금 · 보이는 튜토리얼', groups: [
     ['🔓 봉건 시대 단계 해금', [
       '처음 건설 칸에는 <b>기본 시설만</b>: 길 · 밀 농장 · 빵집 · 철광산 · 대장간 · 시장 · 주택 · 벌목장 · 물레방아 · 풍차. 아직 열리지 않은 시설은 이름·그림 없는 <b>빈칸(？)</b>',

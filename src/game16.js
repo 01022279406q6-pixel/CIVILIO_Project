@@ -36,10 +36,27 @@ function renderUnlockCard() {
   const next = UNLOCK_TIERS.filter(T => !tierOpen(T));
   const sig = next.map(T => T.id + ':' + tierProgress(T).join()).join('|');
   if (sig === unlockSig) return; unlockSig = sig;
-  if (!next.length) { el.style.display = 'none'; return; }
+  if (!next.length) { el.style.display = 'none'; const t = document.getElementById('unlock-tab'); if (t) t.style.display = 'none'; return; }
+  const mode = unlockCardMode();
+  const tab = document.getElementById('unlock-tab');
+  if (tab) { tab.style.display = mode === 'hide' ? '' : 'none'; tab.title = `다음 해금 ${next.length}단계 — 눌러서 안내 카드 다시 보기`; }
+  if (mode === 'hide') { el.style.display = 'none'; return; }
   el.style.display = '';
-  el.innerHTML = `<h4 style="font-size:12px;color:var(--gold);margin-bottom:4px">🔓 다음 해금 <small class="muted" style="font-weight:400">조건을 채우면 건설 칸에 새 시설이 나타남</small></h4>` + next.map(T =>
+  el.classList.toggle('folded', mode === 'fold');
+  const btns = `<span class="unl-btns"><button class="unl-b" onclick="setUnlockCard('${mode === 'fold' ? 'open' : 'fold'}')" title="${mode === 'fold' ? '펼치기' : '접기'}">${mode === 'fold' ? '▸' : '▾'}</button><button class="unl-b" onclick="setUnlockCard('hide')" title="옆으로 치우기 (설정에서 다시 켤 수 있음)">✕</button></span>`;
+  if (mode === 'fold') {
+    el.innerHTML = `<h4 class="unl-h" onclick="if(event.target.tagName!=='BUTTON')setUnlockCard('open')">🔓 다음 해금 <small class="muted" style="font-weight:400">${next.map(T => T.icon).join(' ')} · ${next.length}단계 남음</small>${btns}</h4>`;
+    return;
+  }
+  el.innerHTML = `<h4 class="unl-h">🔓 다음 해금 <small class="muted" style="font-weight:400">조건을 채우면 건설 칸에 새 시설이 나타남</small>${btns}</h4>` + next.map(T =>
     `<div class="unl" title="${T.types.length}곳 해금"><b>${T.icon} ${T.name}</b> · ${tierProgress(T).join(' · ')}${T.tech ? ' 연구' : ''}</div>`).join('');
+}
+// 해금 안내 카드: open(펼침) · fold(한 줄로 접기) · hide(옆으로 치움 — 작은 🔓 탭만 남음). 설정에 저장돼 다음 판에도 유지
+function unlockCardMode() { const m = typeof settings !== 'undefined' && settings.unlockCard; return m === 'fold' || m === 'hide' ? m : 'open'; }
+function setUnlockCard(m) {
+  if (typeof settings !== 'undefined') { settings.unlockCard = m; saveSettings(); }
+  unlockSig = ''; renderUnlockCard();
+  if (m === 'hide') toast('🔓 해금 안내를 옆으로 치웠어요 — 오른쪽 🔓 탭이나 설정에서 다시 볼 수 있음');
 }
 // 막 열린 시설 버튼 반짝임 (시간이 지나거나 눌러 보면 꺼짐)
 function sparkleTick() {
